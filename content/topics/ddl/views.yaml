@@ -1,0 +1,184 @@
+id: views
+group: ddl
+title: {en: "Views: CREATE VIEW", cs: "Pohledy: CREATE VIEW"}
+tables: [customer, rental, movie, copy, employee]
+lecture: "L8; study material chapter 16"
+
+overview:
+  what:
+    en: "A **view** is a saved query that behaves like a table. The view stores no data – only its `SELECT`. Every time you read from the view, the query runs again, so the view always shows **current** data (a *virtual table*)."
+    cs: "**Pohled** (view) je uložený dotaz, který se chová jako tabulka. Pohled neukládá žádná data – jen svůj `SELECT`. Pokaždé, když z pohledu čteš, dotaz se provede znovu, takže pohled ukazuje vždy **aktuální** data (*virtuální tabulka*)."
+  why:
+    en: |
+      - **Simplicity** – a complicated query is written once and then used like a simple table.
+      - **Security** – a user can get access to a view with only some columns or rows (e.g. employees without salaries), not to the whole table.
+      - **Stability for applications** – the application reads from the view; when the tables change, only the view must be updated.
+    cs: |
+      - **Jednoduchost** – složitý dotaz se napíše jednou a pak se používá jako jednoduchá tabulka.
+      - **Bezpečnost** – uživatel může dostat přístup k pohledu jen s některými sloupci nebo řádky (např. zaměstnanci bez platů), ne k celé tabulce.
+      - **Stabilita pro aplikace** – aplikace čte z pohledu; když se tabulky změní, stačí upravit pohled.
+  when:
+    en: "For queries that are used often, and to limit what a user can see. Not for speed – a normal view is not faster than its query."
+    cs: "Pro dotazy, které se často používají, a pro omezení toho, co uživatel vidí. Ne kvůli rychlosti – běžný pohled není rychlejší než jeho dotaz."
+
+theory:
+  en: |
+    ```sql
+    CREATE [OR REPLACE] VIEW view_name [(column1, column2, ...)] AS
+    SELECT ...
+    [WITH [LOCAL | CASCADED] CHECK OPTION];
+
+    DROP VIEW view_name;
+    ```
+  cs: |
+    ```sql
+    CREATE [OR REPLACE] VIEW nazev_pohledu [(sloupec1, sloupec2, ...)] AS
+    SELECT ...
+    [WITH [LOCAL | CASCADED] CHECK OPTION];
+
+    DROP VIEW nazev_pohledu;
+    ```
+
+examples:
+  - id: views-prague
+    doc_check: false
+    title: {en: "A simple view", cs: "Jednoduchý pohled"}
+    task:
+      en: "Create a view that contains only customers living in Prague, and use it like a table."
+      cs: "Vytvoř pohled, který obsahuje jen zákazníky bydlící v Praze, a použij ho jako tabulku."
+    sql: |
+      CREATE VIEW prague_customers AS
+      SELECT customer_n, name, address
+      FROM customer
+      WHERE address LIKE 'Praha%';
+
+      SELECT * FROM {{y|prague_customers}};
+    after:
+      en: "Remove the view with `DROP VIEW prague_customers;` – the data in `customer` is not touched."
+      cs: "Pohled odstraníš příkazem `DROP VIEW prague_customers;` – data v `customer` zůstanou netknutá."
+
+  - id: views-current
+    doc_check: false
+    title: {en: "A view always shows current data", cs: "Pohled ukazuje vždy aktuální data"}
+    task:
+      en: "Create the view, then add a new Prague customer and read the view again."
+      cs: "Vytvoř pohled, pak přidej nového pražského zákazníka a přečti pohled znovu."
+    sql: |
+      CREATE VIEW prague_customers AS
+      SELECT customer_n, name, address
+      FROM customer
+      WHERE address LIKE 'Praha%';
+
+      INSERT INTO customer VALUES (107, 'Nováková E.', 'Praha 10, Ruská 8');
+
+      SELECT * FROM prague_customers;
+    result:
+      highlight:
+        - {rows: "customer_n = 107", color: yellow}
+      legend:
+        en: "Yellow: the customer inserted **after** the view was created – the view runs its query every time."
+        cs: "Žlutě: zákazník vložený **po** vytvoření pohledu – pohled svůj dotaz spouští pokaždé znovu."
+    after:
+      en: "Compare with `CREATE TABLE … AS SELECT` (page *INSERT*), which stores a copy of the data at one moment."
+      cs: "Srovnej s `CREATE TABLE … AS SELECT` (stránka *INSERT*), který uloží kopii dat v jednom okamžiku."
+
+  - id: views-grouping
+    title: {en: "A view with grouping", cs: "Pohled se seskupením"}
+    task:
+      en: "Create a view with the number of rentals of each customer and use it to find customers with more than one rental."
+      cs: "Vytvoř pohled s počtem výpůjček každého zákazníka a pomocí něj najdi zákazníky s více než jednou výpůjčkou."
+    sql: |
+      CREATE VIEW customer_rentals (customer_n, rentals_count) AS
+      SELECT customer_n, COUNT(*)
+      FROM rental
+      GROUP BY customer_n;
+
+      SELECT * FROM customer_rentals
+      WHERE rentals_count > 1;
+    after:
+      en: "The column names of the view are given in parentheses after its name. The second query is very simple – the complicated part is hidden in the view."
+      cs: "Názvy sloupců pohledu jsou v závorkách za jeho názvem. Druhý dotaz je velmi jednoduchý – složitá část je schovaná v pohledu."
+
+  - id: views-update
+    doc_check: false
+    title: {en: "Changing data through a view", cs: "Změna dat přes pohled"}
+    intro:
+      en: "INSERT, UPDATE and DELETE can be used on a **simple (updatable) view**: one table, no `GROUP BY`, no aggregate functions, no `DISTINCT`, no joins, no computed columns. The change is made in the underlying table."
+      cs: "INSERT, UPDATE a DELETE lze použít na **jednoduchý (aktualizovatelný) pohled**: jedna tabulka, žádné `GROUP BY`, žádné agregační funkce, žádné `DISTINCT`, žádná spojení, žádné počítané sloupce. Změna se provede v podkladové tabulce."
+    task: {en: "Change the address of the customer 102 through the view (PostgreSQL).", cs: "Změň adresu zákazníka 102 přes pohled (PostgreSQL)."}
+    sql: |
+      CREATE VIEW prague_customers AS
+      SELECT customer_n, name, address
+      FROM customer
+      WHERE address LIKE 'Praha%';
+
+      -- OK: changes the row in the table customer
+      UPDATE prague_customers SET address = 'Praha 4, Na Pankráci 7'
+      WHERE customer_n = 102;
+    engines: [postgres]
+    stored_result:
+      message: "UPDATE 1"
+    after:
+      en: "`UPDATE customer_rentals SET rentals_count = 5;` would fail – that view uses GROUP BY, so a row of the view does not correspond to one row of a table."
+      cs: "`UPDATE customer_rentals SET rentals_count = 5;` by selhal – tento pohled používá GROUP BY, takže řádek pohledu neodpovídá jednomu řádku tabulky."
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "In SQLite all views are read-only: *cannot modify prague_customers because it is a view*. Changes through views need INSTEAD OF triggers there."
+          cs: "V SQLite jsou všechny pohledy jen pro čtení: *cannot modify prague_customers because it is a view*. Změny přes pohledy tam vyžadují triggery INSTEAD OF."
+
+  - id: views-check-option
+    doc_check: false
+    title: {en: "WITH CHECK OPTION", cs: "WITH CHECK OPTION"}
+    intro:
+      en: "Through `prague_customers` we could insert a customer from Brno – the row would be saved in `customer`, but it would **disappear from the view**. `WITH CHECK OPTION` prevents this: rows changed through the view must still satisfy its WHERE."
+      cs: "Přes `prague_customers` bychom mohli vložit zákazníka z Brna – řádek by se uložil do `customer`, ale **z pohledu by zmizel**. `WITH CHECK OPTION` tomu zabrání: řádky změněné přes pohled musí dál splňovat jeho WHERE."
+    task: {en: "Insert a customer from Brno through the view (PostgreSQL).", cs: "Vlož přes pohled zákazníka z Brna (PostgreSQL)."}
+    sql: |
+      CREATE VIEW prague_customers AS
+      SELECT customer_n, name, address
+      FROM customer
+      WHERE address LIKE 'Praha%'
+      {{y|WITH CHECK OPTION}};
+
+      INSERT INTO prague_customers VALUES (109, 'Brňák B.', {{r|'Brno, Jánská 1'}});
+    engines: [postgres]
+    expect_error: true
+    stored_result:
+      error: 'ERROR:  new row violates check option for view "prague_customers"'
+    boxes:
+      - type: oracle
+        text:
+          en: "Oracle also offers `WITH READ ONLY` – no changes at all through the view. (In PostgreSQL you achieve this by granting only SELECT on the view.) Changes through complex views can be implemented with **INSTEAD OF triggers** (Oracle and PostgreSQL)."
+          cs: "Oracle nabízí i `WITH READ ONLY` – přes pohled nejsou povoleny žádné změny. (V PostgreSQL toho dosáhneš tím, že na pohled přidělíš jen právo SELECT.) Změny přes složité pohledy lze realizovat **triggery INSTEAD OF** (Oracle i PostgreSQL)."
+      - type: warning
+        title: {en: "Views are not faster", cs: "Pohledy nejsou rychlejší"}
+        text:
+          en: "A normal view does not store results, so it is not faster than its query. Stored (pre-computed) results are offered by a **materialized view**: `CREATE MATERIALIZED VIEW … AS SELECT …;`, refreshed with `REFRESH MATERIALIZED VIEW name;`. Its data is only as fresh as its last refresh (PostgreSQL, Oracle; not SQLite)."
+          cs: "Běžný pohled neukládá výsledky, takže není rychlejší než jeho dotaz. Uložené (předpočítané) výsledky nabízí **materializovaný pohled**: `CREATE MATERIALIZED VIEW … AS SELECT …;`, obnovuje se příkazem `REFRESH MATERIALIZED VIEW název;`. Jeho data jsou jen tak čerstvá jako poslední obnovení (PostgreSQL, Oracle; ne SQLite)."
+
+exercises:
+  - id: views-ex-1
+    task:
+      en: "Create a view movie_info with the movie name, director, year and number of copies (also 0). Then select from it the movies with no copies."
+      cs: "Vytvoř pohled movie_info s názvem filmu, režisérem, rokem a počtem kopií (i 0). Pak z něj vyber filmy bez kopií."
+    solution: |
+      CREATE VIEW movie_info AS
+      SELECT m.name_m, m.director, m.year, COUNT(c.copy_n) AS copies
+      FROM movie m LEFT JOIN copy c ON (m.name_m = c.name_m)
+      GROUP BY m.name_m, m.director, m.year;
+
+      SELECT name_m FROM movie_info WHERE copies = 0 ORDER BY name_m;
+    hint: {en: "LEFT JOIN + GROUP BY + COUNT(c.copy_n) inside the view; then a simple SELECT with WHERE.", cs: "V pohledu LEFT JOIN + GROUP BY + COUNT(c.copy_n); pak jednoduchý SELECT s WHERE."}
+  - id: views-ex-2
+    task:
+      en: "Create a view public_employee that shows employees without the birth number and salary. Show all its rows."
+      cs: "Vytvoř pohled public_employee, který ukazuje zaměstnance bez rodného čísla a platu. Zobraz všechny jeho řádky."
+    solution: |
+      CREATE VIEW public_employee AS
+      SELECT personal_n, name, address
+      FROM employee;
+
+      SELECT * FROM public_employee;
+    hint: {en: "List only the columns that may be seen.", cs: "Vyber jen sloupce, které smí být vidět."}

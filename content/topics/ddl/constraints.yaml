@@ -1,0 +1,201 @@
+id: constraints
+group: ddl
+title: {en: "Integrity constraints", cs: "Integritní omezení"}
+tables: [movie, customer, employee, cinema]
+lecture: "L8; study material 17.3, 17.5"
+
+overview:
+  what:
+    en: "**Integrity constraints** (IC) are rules that the database checks on **every** INSERT, UPDATE and DELETE: NOT NULL, DEFAULT, UNIQUE, PRIMARY KEY, FOREIGN KEY and CHECK."
+    cs: "**Integritní omezení** (IO) jsou pravidla, která databáze kontroluje při **každém** INSERT, UPDATE a DELETE: NOT NULL, DEFAULT, UNIQUE, PRIMARY KEY, FOREIGN KEY a CHECK."
+  why:
+    en: "They keep the data correct – no matter which application or user changes it. A wrong value never gets into the table: the command fails and nothing is changed."
+    cs: "Udržují data správná – bez ohledu na to, která aplikace nebo který uživatel je mění. Chybná hodnota se do tabulky nikdy nedostane: příkaz selže a nic se nezmění."
+  when:
+    en: "Always when you create a table: every rule you know about the data (\"the year is between 1890 and 2100\", \"every copy belongs to an existing movie\") should be a constraint."
+    cs: "Vždy, když vytváříš tabulku: každé pravidlo, které o datech znáš („rok je mezi 1890 a 2100“, „každá kopie patří k existujícímu filmu“), má být integritním omezením."
+
+theory:
+  en: |
+    | Constraint | Meaning | Example |
+    |---|---|---|
+    | `NOT NULL` | the value must be filled | `name VARCHAR(40) NOT NULL` |
+    | `DEFAULT` | value used when none is given (strictly speaking not a constraint, but written the same way) | `price DECIMAL(6,2) DEFAULT 0` |
+    | `UNIQUE` | no two rows may have the same value (NULLs are allowed) | `birth_number CHAR(10) UNIQUE` |
+    | `PRIMARY KEY` | identifies the row: UNIQUE + NOT NULL; only one per table | `customer_n INTEGER PRIMARY KEY` |
+    | `FOREIGN KEY` / `REFERENCES` | the value must exist in another table (or be NULL) | `name_m VARCHAR(40) REFERENCES movie` |
+    | `CHECK` | the value must satisfy a condition | `CHECK (year BETWEEN 1890 AND 2100)` |
+
+    A constraint can be written in two places:
+
+    - **column constraint** – right after the column: `customer_n INTEGER PRIMARY KEY`,
+    - **table constraint** – after all columns: `PRIMARY KEY (copy_n, personal_n, customer_n)`. Constraints on **more columns** (composite keys, a CHECK comparing two columns) must be table constraints.
+
+    `NOT NULL` is in fact a special case of CHECK: `CHECK (name IS NOT NULL)`.
+  cs: |
+    | Omezení | Význam | Příklad |
+    |---|---|---|
+    | `NOT NULL` | hodnota musí být vyplněná | `name VARCHAR(40) NOT NULL` |
+    | `DEFAULT` | hodnota použitá, když žádná není zadána (přesně vzato nejde o omezení, ale zapisuje se stejně) | `price DECIMAL(6,2) DEFAULT 0` |
+    | `UNIQUE` | žádné dva řádky nesmí mít stejnou hodnotu (NULL je povoleno) | `birth_number CHAR(10) UNIQUE` |
+    | `PRIMARY KEY` | identifikuje řádek: UNIQUE + NOT NULL; jen jeden v tabulce | `customer_n INTEGER PRIMARY KEY` |
+    | `FOREIGN KEY` / `REFERENCES` | hodnota musí existovat v jiné tabulce (nebo být NULL) | `name_m VARCHAR(40) REFERENCES movie` |
+    | `CHECK` | hodnota musí splňovat podmínku | `CHECK (year BETWEEN 1890 AND 2100)` |
+
+    Omezení lze zapsat na dvě místa:
+
+    - **omezení sloupce** – hned za sloupec: `customer_n INTEGER PRIMARY KEY`,
+    - **omezení tabulky** – za všechny sloupce: `PRIMARY KEY (copy_n, personal_n, customer_n)`. Omezení na **více sloupců** (složené klíče, CHECK porovnávající dva sloupce) musí být omezení tabulky.
+
+    `NOT NULL` je vlastně zvláštní případ CHECK: `CHECK (name IS NOT NULL)`.
+
+examples:
+  - id: constraints-ticket
+    doc_check: false
+    title: {en: "All kinds of constraints in one table", cs: "Všechny druhy omezení v jedné tabulce"}
+    task:
+      en: "Create a table of tickets and insert a ticket without a price."
+      cs: "Vytvoř tabulku vstupenek a vlož vstupenku bez ceny."
+    sql: |
+      CREATE TABLE ticket (
+          ticket_id   INTEGER      CONSTRAINT ticket_pk PRIMARY KEY,
+          name_c      VARCHAR(30)  NOT NULL REFERENCES cinema,
+          seat        VARCHAR(5)   NOT NULL,
+          perf_date   DATE         NOT NULL,
+          price       DECIMAL(6,2) {{y|DEFAULT 150}}
+                                   CONSTRAINT ticket_price_ck CHECK (price >= 0),
+          CONSTRAINT ticket_seat_uq UNIQUE (name_c, perf_date, seat)  -- one seat sold once
+      );
+
+      INSERT INTO ticket (ticket_id, name_c, seat, perf_date)
+      VALUES (1, 'Mir', 'A1', '2026-12-01');
+
+      SELECT * FROM ticket;
+    result:
+      highlight:
+        - {cells: {column: price, color: yellow}}
+      legend:
+        en: "Yellow: the price was not given, so it got the DEFAULT value 150."
+        cs: "Žlutě: cena nebyla zadána, proto dostala hodnotu DEFAULT 150."
+
+  - id: constraints-named-check
+    doc_check: false
+    title: {en: "A named constraint in the error message", cs: "Pojmenované omezení v chybové hlášce"}
+    task: {en: "Insert a ticket with a negative price.", cs: "Vlož vstupenku se zápornou cenou."}
+    sql: |
+      CREATE TABLE ticket (
+          ticket_id  INTEGER PRIMARY KEY,
+          price      DECIMAL(6,2) CONSTRAINT ticket_price_ck CHECK (price >= 0)
+      );
+
+      INSERT INTO ticket VALUES (2, {{r|-20}});
+    expect_error: true
+    after:
+      en: "The message names the broken rule `ticket_price_ck` – that is why naming the constraints is useful."
+      cs: "Hláška jmenuje porušené pravidlo `ticket_price_ck` – proto se vyplatí omezení pojmenovávat."
+
+  - id: constraints-check
+    doc_check: false
+    title: {en: "Constraints of our database at work", cs: "Omezení naší databáze v akci"}
+    intro:
+      en: "The table `movie` has `CHECK (year BETWEEN 1890 AND 2100)` and `director … NOT NULL`. Each of the following commands breaks one rule."
+      cs: "Tabulka `movie` má `CHECK (year BETWEEN 1890 AND 2100)` a `director … NOT NULL`. Každý z následujících příkazů porušuje jedno pravidlo."
+    task: {en: "CHECK: a movie from the year 3000.", cs: "CHECK: film z roku 3000."}
+    sql: |
+      INSERT INTO movie (name_m, director, year)
+      VALUES ('Budoucnost', 'Novák J.', {{r|3000}});
+    expect_error: true
+
+  - id: constraints-not-null
+    doc_check: false
+    task: {en: "NOT NULL: a movie without a director.", cs: "NOT NULL: film bez režiséra."}
+    sql: |
+      INSERT INTO movie (name_m, year)
+      VALUES ('Bez režiséra', 1950);
+    expect_error: true
+
+  - id: constraints-unique
+    doc_check: false
+    task:
+      en: "UNIQUE: give the employee 2 the same birth number as the employee 1 has."
+      cs: "UNIQUE: dej zaměstnanci 2 stejné rodné číslo, jaké má zaměstnanec 1."
+    sql: |
+      UPDATE employee
+      SET birth_number = '8001011234'
+      WHERE personal_n = 2;
+    expect_error: true
+    after:
+      en: "Constraints are checked on UPDATE too, not only on INSERT. Several employees may have NULL in `birth_number` – UNIQUE allows NULLs."
+      cs: "Omezení se kontrolují i při UPDATE, nejen při INSERT. Víc zaměstnanců smí mít v `birth_number` NULL – UNIQUE hodnoty NULL dovoluje."
+
+  - id: constraints-two-columns
+    doc_check: false
+    title: {en: "CHECK comparing two columns", cs: "CHECK porovnávající dva sloupce"}
+    task:
+      en: "A rental period: the return date must not be earlier than the rental date."
+      cs: "Doba výpůjčky: datum vrácení nesmí být dřívější než datum půjčení."
+    sql: |
+      CREATE TABLE loan (
+          loan_id    INTEGER PRIMARY KEY,
+          date_from  DATE NOT NULL,
+          date_to    DATE,
+          CONSTRAINT loan_dates_ck CHECK (date_to >= date_from)   -- table constraint
+      );
+
+      INSERT INTO loan VALUES (1, '2026-12-01', NULL);          -- OK: NULL makes CHECK UNKNOWN
+      INSERT INTO loan VALUES (2, '2026-12-01', '2026-11-20');  -- error
+    expect_error: true
+    after:
+      en: "The first row is accepted: with `date_to` NULL the condition is UNKNOWN, and CHECK refuses only FALSE. The second row breaks the rule."
+      cs: "První řádek projde: při `date_to` NULL je podmínka UNKNOWN a CHECK odmítá jen FALSE. Druhý řádek pravidlo porušuje."
+
+  - id: constraints-deferred
+    doc_check: false
+    title: {en: "When are constraints checked?", cs: "Kdy se omezení kontrolují?"}
+    intro:
+      en: |
+        - By default a constraint is checked **immediately** (`IMMEDIATE`) – after each command.
+        - A constraint can be declared `DEFERRABLE`; then it can be checked only **at the end of the transaction** (`DEFERRED`), at COMMIT. This helps when two rows refer to each other and must be inserted in two steps.
+        - In a session we can switch: `SET CONSTRAINTS ALL DEFERRED;` or `SET CONSTRAINTS name IMMEDIATE;`.
+      cs: |
+        - Ve výchozím stavu se omezení kontroluje **okamžitě** (`IMMEDIATE`) – po každém příkazu.
+        - Omezení lze deklarovat jako `DEFERRABLE`; pak ho lze kontrolovat až **na konci transakce** (`DEFERRED`), při COMMIT. Pomůže to, když se dva řádky odkazují navzájem a musí se vložit ve dvou krocích.
+        - V relaci lze přepnout: `SET CONSTRAINTS ALL DEFERRED;` nebo `SET CONSTRAINTS název IMMEDIATE;`.
+    task: {en: "A deferrable foreign key (PostgreSQL).", cs: "Odložitelný cizí klíč (PostgreSQL)."}
+    sql: |
+      ALTER TABLE copy ADD CONSTRAINT copy_movie_fk2
+          FOREIGN KEY (name_m) REFERENCES movie
+          DEFERRABLE INITIALLY IMMEDIATE;
+    engines: [postgres]
+    stored_result:
+      message: "ALTER TABLE"
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite cannot add a constraint to an existing table (`ALTER TABLE … ADD CONSTRAINT`). Deferrable foreign keys must be written directly in `CREATE TABLE`: `REFERENCES movie DEFERRABLE INITIALLY DEFERRED`."
+          cs: "SQLite neumí přidat omezení do existující tabulky (`ALTER TABLE … ADD CONSTRAINT`). Odložitelné cizí klíče se musí zapsat přímo v `CREATE TABLE`: `REFERENCES movie DEFERRABLE INITIALLY DEFERRED`."
+      - type: oracle
+        title: {en: "Temporarily turning constraints off", cs: "Dočasné vypnutí omezení"}
+        text:
+          en: "Oracle can disable a constraint and enable it again: `ALTER TABLE copy DISABLE CONSTRAINT copy_movie_fk;` … `ENABLE CONSTRAINT copy_movie_fk;` (optionally `ENABLE NOVALIDATE` – do not check the existing rows). PostgreSQL has no DISABLE CONSTRAINT; drop the constraint and add it again, or use deferred constraints."
+          cs: "Oracle umí omezení vypnout a znovu zapnout: `ALTER TABLE copy DISABLE CONSTRAINT copy_movie_fk;` … `ENABLE CONSTRAINT copy_movie_fk;` (případně `ENABLE NOVALIDATE` – nekontrolovat existující řádky). PostgreSQL DISABLE CONSTRAINT nemá; omezení odstraň a znovu přidej, nebo použij odložená omezení."
+
+exercises:
+  - id: constraints-ex-1
+    doc_check: false
+    task:
+      en: "Create a table membership: customer_n (primary key, reference to customer), level (up to 10 characters, required, only 'silver' or 'gold') and since (date, default '2026-01-01'). Insert the customer 101 with the level gold, without a date."
+      cs: "Vytvoř tabulku membership: customer_n (primární klíč, odkaz na customer), level (až 10 znaků, povinný, jen 'silver' nebo 'gold') a since (datum, výchozí hodnota '2026-01-01'). Vlož zákazníka 101 s úrovní gold, bez data."
+    solution: |
+      CREATE TABLE membership (
+          customer_n  INTEGER PRIMARY KEY REFERENCES customer,
+          level       VARCHAR(10) NOT NULL CHECK (level IN ('silver', 'gold')),
+          since       DATE DEFAULT '2026-01-01'
+      );
+
+      INSERT INTO membership (customer_n, level) VALUES (101, 'gold');
+    check_query: SELECT * FROM membership;
+    hint:
+      en: "`CHECK (level IN ('silver', 'gold'))`, `DEFAULT '2026-01-01'`; in the INSERT list only the columns you fill."
+      cs: "`CHECK (level IN ('silver', 'gold'))`, `DEFAULT '2026-01-01'`; v INSERT uveď jen sloupce, které vyplňuješ."

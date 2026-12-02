@@ -1,0 +1,132 @@
+id: drop
+group: ddl
+title: {en: "Deleting tables: DROP and TRUNCATE", cs: "Smazání tabulek: DROP a TRUNCATE"}
+tables: [cinema, movie_cast, reservation]
+lecture: "L8; study material 17.7"
+
+overview:
+  what:
+    en: "`DROP TABLE` deletes the whole table – its structure **and** all its data. `TRUNCATE` deletes all rows quickly, but the table stays."
+    cs: "`DROP TABLE` smaže celou tabulku – její strukturu **i** všechna data. `TRUNCATE` rychle smaže všechny řádky, ale tabulka zůstane."
+  why:
+    en: "Tables that are no longer needed (temporary tables, old versions) should not stay in the database. `TRUNCATE` empties a big table much faster than `DELETE`."
+    cs: "Tabulky, které už nepotřebujeme (dočasné, staré verze), nemají v databázi zůstávat. `TRUNCATE` vyprázdní velkou tabulku mnohem rychleji než `DELETE`."
+  when:
+    en: "Rarely and carefully – in autocommit mode there is no way back. Compare: `DELETE FROM t` removes (some) rows, `TRUNCATE t` removes all rows, `DROP TABLE t` removes the table itself."
+    cs: "Zřídka a opatrně – v režimu autocommit není cesty zpět. Srovnej: `DELETE FROM t` odstraní (některé) řádky, `TRUNCATE t` odstraní všechny řádky, `DROP TABLE t` odstraní samotnou tabulku."
+
+theory:
+  en: |
+    ```sql
+    DROP TABLE table_name;              -- fails if other objects depend on the table
+    DROP TABLE table_name CASCADE;      -- also drops dependent foreign keys, views (PostgreSQL)
+    DROP TABLE IF EXISTS table_name;    -- no error if the table does not exist
+    TRUNCATE TABLE table_name;          -- delete all rows, keep the table
+    ```
+
+    | Command | Removes | WHERE? | Data back with ROLLBACK? |
+    |---|---|---|---|
+    | `DELETE FROM t` | rows | yes | yes |
+    | `TRUNCATE TABLE t` | all rows | no | PostgreSQL yes, Oracle no (DDL, implicit COMMIT) |
+    | `DROP TABLE t` | the table | no | PostgreSQL yes, Oracle no |
+  cs: |
+    ```sql
+    DROP TABLE nazev_tabulky;              -- selže, pokud na tabulce závisí jiné objekty
+    DROP TABLE nazev_tabulky CASCADE;      -- smaže i závislé cizí klíče, pohledy (PostgreSQL)
+    DROP TABLE IF EXISTS nazev_tabulky;    -- žádná chyba, pokud tabulka neexistuje
+    TRUNCATE TABLE nazev_tabulky;          -- smaže všechny řádky, tabulka zůstane
+    ```
+
+    | Příkaz | Odstraní | WHERE? | Data zpět pomocí ROLLBACK? |
+    |---|---|---|---|
+    | `DELETE FROM t` | řádky | ano | ano |
+    | `TRUNCATE TABLE t` | všechny řádky | ne | PostgreSQL ano, Oracle ne (DDL, implicitní COMMIT) |
+    | `DROP TABLE t` | tabulku | ne | PostgreSQL ano, Oracle ne |
+
+examples:
+  - id: drop-cinema-error
+    doc_check: false
+    title: {en: "A table that others depend on", cs: "Tabulka, na které závisí jiné"}
+    task: {en: "Delete the table cinema.", cs: "Smaž tabulku cinema."}
+    sql: |
+      DROP TABLE cinema;
+    expect_error: true
+    after:
+      en: "The table `performance` refers to `cinema` with a foreign key, so the table cannot simply disappear."
+      cs: "Tabulka `performance` se na `cinema` odkazuje cizím klíčem, takže tabulka nemůže jen tak zmizet."
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "PostgreSQL reports *cannot drop table cinema because other objects depend on it* and offers `DROP TABLE cinema CASCADE`. SQLite has no `CASCADE` for DROP; it tries to delete the rows first and the foreign keys of `performance` stop it."
+          cs: "PostgreSQL hlásí *cannot drop table cinema because other objects depend on it* a nabídne `DROP TABLE cinema CASCADE`. SQLite `CASCADE` u DROP nemá; nejdřív se pokusí smazat řádky a zastaví ho cizí klíče tabulky `performance`."
+      - type: oracle
+        text:
+          en: "In Oracle: `DROP TABLE cinema CASCADE CONSTRAINTS;` (drops the foreign keys pointing to the table). Oracle also moves dropped tables to a recycle bin; `DROP TABLE … PURGE` deletes them for good."
+          cs: "V Oracle: `DROP TABLE cinema CASCADE CONSTRAINTS;` (smaže cizí klíče odkazující na tabulku). Oracle také přesouvá smazané tabulky do koše; `DROP TABLE … PURGE` je smaže definitivně."
+
+  - id: drop-movie-cast
+    doc_check: false
+    title: {en: "After DROP the table is gone", cs: "Po DROP je tabulka pryč"}
+    task:
+      en: "Delete the table movie_cast (no other table refers to it) and try to read from it."
+      cs: "Smaž tabulku movie_cast (žádná jiná tabulka se na ni neodkazuje) a zkus z ní číst."
+    sql: |
+      DROP TABLE movie_cast;
+
+      SELECT * FROM movie_cast;
+    expect_error: true
+    boxes:
+      - type: warning
+        text:
+          en: "`DROP TABLE` deletes the table **including all its data**, and in autocommit mode there is no way back. On this site you can restore the original database in *Settings*; in a real database only a backup helps."
+          cs: "`DROP TABLE` smaže tabulku **včetně všech dat** a v režimu autocommit není cesty zpět. Na tomto webu obnovíš původní databázi v *Nastavení*; ve skutečné databázi pomůže jen záloha."
+
+  - id: drop-if-exists
+    doc_check: false
+    title: {en: "IF EXISTS", cs: "IF EXISTS"}
+    task: {en: "Delete a table that does not exist – without an error.", cs: "Smaž tabulku, která neexistuje – bez chyby."}
+    sql: |
+      DROP TABLE IF EXISTS old_prices;
+    after:
+      en: "Useful in scripts that can run repeatedly: `DROP TABLE IF EXISTS t; CREATE TABLE t (…);`."
+      cs: "Hodí se ve skriptech, které se spouští opakovaně: `DROP TABLE IF EXISTS t; CREATE TABLE t (…);`."
+
+  - id: drop-truncate
+    doc_check: false
+    title: {en: "TRUNCATE", cs: "TRUNCATE"}
+    task: {en: "Delete all reservations, keep the table.", cs: "Smaž všechny rezervace, tabulka zůstane."}
+    sql: |
+      TRUNCATE TABLE reservation;
+    engines: [postgres]
+    stored_result:
+      message: "TRUNCATE TABLE"
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite has no `TRUNCATE`; `DELETE FROM reservation;` (without WHERE) does the same – SQLite even optimises it into a fast \"truncate\"."
+          cs: "SQLite `TRUNCATE` nemá; `DELETE FROM reservation;` (bez WHERE) udělá totéž – SQLite ho dokonce interně urychlí na rychlé „truncate“."
+
+exercises:
+  - id: drop-ex-1
+    doc_check: false
+    task:
+      en: "Delete all rows of the table reservation, but keep the table (write it so that it works in SQLite too)."
+      cs: "Smaž všechny řádky tabulky reservation, ale tabulku ponech (zapiš to tak, aby to fungovalo i v SQLite)."
+    solution: |
+      DELETE FROM reservation;
+    check_query: SELECT COUNT(*) AS reservations FROM reservation;
+    hint: {en: "DELETE without WHERE.", cs: "DELETE bez WHERE."}
+  - id: drop-ex-2
+    doc_check: false
+    task:
+      en: "Create a backup copy of the table customer called customer_backup (with all rows), then delete the customers from Brno in the backup."
+      cs: "Vytvoř záložní kopii tabulky customer s názvem customer_backup (se všemi řádky), pak v záloze smaž zákazníky z Brna."
+    solution: |
+      CREATE TABLE customer_backup AS
+      SELECT * FROM customer;
+
+      DELETE FROM customer_backup WHERE address LIKE 'Brno%';
+    check_query: SELECT * FROM customer_backup ORDER BY customer_n;
+    hint: {en: "`CREATE TABLE … AS SELECT …`, then DELETE with LIKE.", cs: "`CREATE TABLE … AS SELECT …`, pak DELETE s LIKE."}

@@ -1,0 +1,145 @@
+id: indexes
+group: ddl
+title: {en: "Indexes: CREATE INDEX", cs: "Indexy: CREATE INDEX"}
+tables: [movie, cinema, rental]
+
+overview:
+  what:
+    en: "An **index** is an auxiliary structure (usually a B-tree) that lets the database find rows by the value of a column without reading the whole table – like the index at the end of a book."
+    cs: "**Index** je pomocná struktura (obvykle B-strom), díky které databáze najde řádky podle hodnoty sloupce, aniž by četla celou tabulku – jako rejstřík na konci knihy."
+  why:
+    en: "In a table with millions of rows, `WHERE director = 'Frič M.'` without an index means reading every row. With an index the database jumps directly to the right rows. A **unique** index also guarantees that a value occurs only once."
+    cs: "V tabulce s miliony řádků znamená `WHERE director = 'Frič M.'` bez indexu přečíst každý řádek. S indexem databáze skočí přímo na správné řádky. **Unikátní** index navíc zaručí, že se hodnota vyskytne jen jednou."
+  when:
+    en: "On columns often used in `WHERE`, in joins (foreign keys!) and in `ORDER BY`. Not on everything: each index takes space and slows down every INSERT, UPDATE and DELETE, because the index must be updated too."
+    cs: "Na sloupce často používané ve `WHERE`, ve spojeních (cizí klíče!) a v `ORDER BY`. Ne na všechno: každý index zabírá místo a zpomaluje každý INSERT, UPDATE a DELETE, protože se musí upravit i index."
+
+theory:
+  en: |
+    ```sql
+    CREATE [UNIQUE] INDEX index_name ON table (column1 [, column2 ...]);
+    DROP INDEX index_name;
+    ```
+
+    - The **primary key** and every **UNIQUE** constraint get an index automatically.
+    - A **foreign key** does **not** get an index automatically (PostgreSQL, Oracle) – index it yourself if you join by it often.
+    - An index on more columns `(a, b)` helps conditions on `a`, or on `a` and `b` – but not on `b` alone (like a phone book sorted by surname and then first name).
+    - The index is not part of the SQL standard and the data is the same with or without it; it only changes **how fast** the database finds it. Which index to use is decided by the **optimizer**.
+    - Indexes are not mentioned in the lectures; this page is extra.
+  cs: |
+    ```sql
+    CREATE [UNIQUE] INDEX nazev_indexu ON tabulka (sloupec1 [, sloupec2 ...]);
+    DROP INDEX nazev_indexu;
+    ```
+
+    - **Primární klíč** a každé omezení **UNIQUE** dostanou index automaticky.
+    - **Cizí klíč** index automaticky **nedostane** (PostgreSQL, Oracle) – pokud podle něj často spojuješ, vytvoř ho sám.
+    - Index na více sloupcích `(a, b)` pomůže podmínkám na `a`, nebo na `a` a `b` – ale ne na samotné `b` (jako telefonní seznam seřazený podle příjmení a pak jména).
+    - Index není součástí standardu SQL a data jsou s ním i bez něj stejná; mění jen to, **jak rychle** je databáze najde. Který index použít, rozhoduje **optimalizátor**.
+    - Indexy v přednáškách nejsou; tato stránka je navíc.
+
+examples:
+  - id: index-scan
+    doc_check: false
+    title: {en: "How does the database search? Without an index", cs: "Jak databáze hledá? Bez indexu"}
+    intro:
+      en: "`EXPLAIN` shows the **plan** – how the database is going to run the query, without running it. SQLite writes `EXPLAIN QUERY PLAN`, PostgreSQL and Oracle `EXPLAIN` (with a different output)."
+      cs: "`EXPLAIN` ukáže **plán** – jak databáze dotaz provede, aniž by ho spustila. SQLite píše `EXPLAIN QUERY PLAN`, PostgreSQL a Oracle `EXPLAIN` (s jiným výstupem)."
+    task: {en: "The plan of a search by director, without an index.", cs: "Plán hledání podle režiséra, bez indexu."}
+    sql: |
+      EXPLAIN QUERY PLAN
+      SELECT * FROM movie WHERE director = 'Frič M.';
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: red}}
+      legend:
+        en: "Red: `SCAN` – the whole table is read row by row."
+        cs: "Červeně: `SCAN` – celá tabulka se čte řádek po řádku."
+
+  - id: index-search
+    doc_check: false
+    title: {en: "With an index", cs: "S indexem"}
+    task: {en: "Create an index on director and show the plan again.", cs: "Vytvoř index na režiséra a znovu zobraz plán."}
+    sql: |
+      CREATE INDEX movie_director_ix ON movie (director);
+
+      EXPLAIN QUERY PLAN
+      SELECT * FROM movie WHERE director = 'Frič M.';
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: green}}
+      legend:
+        en: "Green: `SEARCH … USING INDEX` – the database finds the rows through the index."
+        cs: "Zeleně: `SEARCH … USING INDEX` – databáze najde řádky pomocí indexu."
+    after:
+      en: "With our 10 movies the difference cannot be measured. With millions of rows it is the difference between seconds and milliseconds. PostgreSQL may even ignore the index on a tiny table – reading 10 rows is faster than using the index."
+      cs: "U našich 10 filmů rozdíl nezměříš. U milionů řádků je to rozdíl mezi sekundami a milisekundami. PostgreSQL může u malé tabulky index dokonce ignorovat – přečíst 10 řádků je rychlejší než použít index."
+
+  - id: index-explain-pg
+    doc_check: false
+    title: {en: "EXPLAIN in PostgreSQL", cs: "EXPLAIN v PostgreSQL"}
+    task: {en: "The same plan in PostgreSQL on a big table.", cs: "Stejný plán v PostgreSQL nad velkou tabulkou."}
+    sql: |
+      EXPLAIN
+      SELECT * FROM movie WHERE director = 'Frič M.';
+    engines: [postgres]
+    stored_result:
+      columns: ["QUERY PLAN"]
+      rows:
+        - ["Index Scan using movie_director_ix on movie  (cost=0.42..8.44 rows=1 width=40)"]
+        - ["  Index Cond: ((director)::text = 'Frič M.'::text)"]
+    boxes:
+      - type: tip
+        text:
+          en: "An illustrative output of PostgreSQL for a large table with the index `movie_director_ix`; without the index it would show `Seq Scan on movie`. The numbers (cost, rows) are the optimizer's estimates."
+          cs: "Ilustrativní výstup PostgreSQL pro velkou tabulku s indexem `movie_director_ix`; bez indexu by ukázal `Seq Scan on movie`. Čísla (cost, rows) jsou odhady optimalizátoru."
+
+  - id: index-unique
+    doc_check: false
+    title: {en: "A unique index", cs: "Unikátní index"}
+    task:
+      en: "Two cinemas must not have the same address: create a unique index and try to break it."
+      cs: "Dvě kina nesmí mít stejnou adresu: vytvoř unikátní index a zkus ho porušit."
+    sql: |
+      CREATE UNIQUE INDEX cinema_address_ux ON cinema (address);
+
+      INSERT INTO cinema (name_c, address)
+      VALUES ('Nové kino', {{r|'Praha 1, Vodičkova 36'}});   -- the address of Lucerna
+    expect_error: true
+    after:
+      en: "A unique index works like a UNIQUE constraint. In SQLite it is the way to add uniqueness to an existing table (SQLite cannot `ALTER TABLE … ADD CONSTRAINT`)."
+      cs: "Unikátní index funguje jako omezení UNIQUE. V SQLite je to způsob, jak přidat jedinečnost do existující tabulky (SQLite neumí `ALTER TABLE … ADD CONSTRAINT`)."
+
+  - id: index-composite
+    doc_check: false
+    title: {en: "An index on more columns", cs: "Index na více sloupcích"}
+    task:
+      en: "An index for searching rentals of a customer, sorted by the return date."
+      cs: "Index pro hledání výpůjček zákazníka seřazených podle data vrácení."
+    sql: |
+      CREATE INDEX rental_customer_date_ix ON rental (customer_n, date_r);
+
+      EXPLAIN QUERY PLAN
+      SELECT * FROM rental WHERE customer_n = 102 ORDER BY date_r;
+    engines: [sqlite]
+    after:
+      en: "The index helps both the condition on `customer_n` and the sorting by `date_r` (no extra sort step is needed). For `WHERE date_r = …` alone it would not help – `date_r` is the second column."
+      cs: "Index pomůže jak podmínce na `customer_n`, tak řazení podle `date_r` (není potřeba další krok řazení). Pro samotné `WHERE date_r = …` by nepomohl – `date_r` je druhý sloupec."
+
+exercises:
+  - id: indexes-ex-1
+    doc_check: false
+    engines: [sqlite]
+    task:
+      en: "Create an index rental_customer_ix on the column customer_n of the table rental (a foreign key used in joins)."
+      cs: "Vytvoř index rental_customer_ix na sloupci customer_n tabulky rental (cizí klíč používaný ve spojeních)."
+    solution: |
+      CREATE INDEX rental_customer_ix ON rental (customer_n);
+    check_query: |
+      SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name = 'rental_customer_ix';
+    hint: {en: "`CREATE INDEX name ON table (column);`", cs: "`CREATE INDEX název ON tabulka (sloupec);`"}
+    note:
+      en: "The check looks into the SQLite system catalog `sqlite_master` (see *System catalog*)."
+      cs: "Kontrola se dívá do systémového katalogu SQLite `sqlite_master` (viz *Systémový katalog*)."

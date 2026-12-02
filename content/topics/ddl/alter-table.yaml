@@ -1,0 +1,144 @@
+id: alter-table
+group: ddl
+title: {en: "Changing a table: ALTER TABLE", cs: "Změna tabulky: ALTER TABLE"}
+tables: [cinema, customer, actor]
+lecture: "L8; study material 17.6"
+
+overview:
+  what:
+    en: "`ALTER TABLE` changes the structure of an existing table: adds, removes or renames columns, changes data types, adds or removes constraints, renames the table."
+    cs: "`ALTER TABLE` mění strukturu existující tabulky: přidává, odebírá a přejmenovává sloupce, mění datové typy, přidává a odebírá omezení, přejmenovává tabulku."
+  why:
+    en: "Requirements change: a new column is needed, a rule must be added. Dropping and creating the table again would lose its data."
+    cs: "Požadavky se mění: je potřeba nový sloupec, je třeba doplnit pravidlo. Smazáním a novým vytvořením tabulky bychom přišli o data."
+  when:
+    en: "When an existing table with data must change. Plan carefully – e.g. a new `NOT NULL` column needs a value for all existing rows."
+    cs: "Když se musí změnit existující tabulka s daty. Plánuj pečlivě – např. nový sloupec `NOT NULL` potřebuje hodnotu pro všechny existující řádky."
+
+theory:
+  en: |
+    | Command | Example (PostgreSQL) |
+    |---|---|
+    | add a column | `ALTER TABLE cinema ADD COLUMN seats INTEGER;` |
+    | drop a column | `ALTER TABLE cinema DROP COLUMN seats;` |
+    | rename a column | `ALTER TABLE cinema RENAME COLUMN manager_name TO manager;` |
+    | change the data type | `ALTER TABLE cinema ALTER COLUMN address TYPE VARCHAR(100);` |
+    | set / remove NOT NULL | `ALTER TABLE cinema ALTER COLUMN manager_name SET NOT NULL;` |
+    | add a constraint | `ALTER TABLE cinema ADD CONSTRAINT cinema_seats_ck CHECK (seats > 0);` |
+    | drop a constraint | `ALTER TABLE cinema DROP CONSTRAINT cinema_seats_ck;` |
+    | rename the table | `ALTER TABLE cinema RENAME TO movie_theatre;` |
+  cs: |
+    | Příkaz | Příklad (PostgreSQL) |
+    |---|---|
+    | přidat sloupec | `ALTER TABLE cinema ADD COLUMN seats INTEGER;` |
+    | odebrat sloupec | `ALTER TABLE cinema DROP COLUMN seats;` |
+    | přejmenovat sloupec | `ALTER TABLE cinema RENAME COLUMN manager_name TO manager;` |
+    | změnit datový typ | `ALTER TABLE cinema ALTER COLUMN address TYPE VARCHAR(100);` |
+    | nastavit / zrušit NOT NULL | `ALTER TABLE cinema ALTER COLUMN manager_name SET NOT NULL;` |
+    | přidat omezení | `ALTER TABLE cinema ADD CONSTRAINT cinema_seats_ck CHECK (seats > 0);` |
+    | odebrat omezení | `ALTER TABLE cinema DROP CONSTRAINT cinema_seats_ck;` |
+    | přejmenovat tabulku | `ALTER TABLE cinema RENAME TO movie_theatre;` |
+
+boxes:
+  - type: oracle
+    text:
+      en: "Oracle writes some of them differently, e.g. `ALTER TABLE cinema ADD seats INTEGER;` (no word COLUMN) and `ALTER TABLE cinema MODIFY address VARCHAR2(100);`."
+      cs: "Oracle některé zapisuje jinak, např. `ALTER TABLE cinema ADD seats INTEGER;` (bez slova COLUMN) a `ALTER TABLE cinema MODIFY address VARCHAR2(100);`."
+  - type: engine
+    engine: sqlite
+    text:
+      en: "SQLite supports only `ADD COLUMN`, `DROP COLUMN`, `RENAME COLUMN` and `RENAME TO`. Changing a type or adding a constraint to an existing table requires creating a new table and copying the data."
+      cs: "SQLite podporuje jen `ADD COLUMN`, `DROP COLUMN`, `RENAME COLUMN` a `RENAME TO`. Změna typu nebo přidání omezení do existující tabulky vyžaduje vytvořit novou tabulku a data do ní zkopírovat."
+
+examples:
+  - id: alter-add-column
+    doc_check: false
+    title: {en: "Adding a column", cs: "Přidání sloupce"}
+    task: {en: "Add the column email to the table customer.", cs: "Přidej do tabulky customer sloupec email."}
+    sql: |
+      ALTER TABLE customer ADD COLUMN email VARCHAR(60);
+
+      SELECT * FROM customer ORDER BY customer_n;
+    result:
+      highlight:
+        - {cells: {column: email, color: yellow}}
+      legend:
+        en: "Yellow: the new column – in the existing rows it is NULL (or its DEFAULT value, if it has one)."
+        cs: "Žlutě: nový sloupec – v existujících řádcích je NULL (nebo jeho hodnota DEFAULT, pokud nějakou má)."
+
+  - id: alter-add-column-default
+    doc_check: false
+    task:
+      en: "Add the column active with the default value 1 – the existing rows get it too."
+      cs: "Přidej sloupec active s výchozí hodnotou 1 – dostanou ji i existující řádky."
+    sql: |
+      ALTER TABLE customer ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+
+      SELECT customer_n, name, active FROM customer ORDER BY customer_n;
+    after:
+      en: "A new `NOT NULL` column without a DEFAULT would fail on a table with rows – the existing rows would have no value."
+      cs: "Nový sloupec `NOT NULL` bez DEFAULT by v tabulce s řádky selhal – existující řádky by neměly žádnou hodnotu."
+
+  - id: alter-rename-column
+    doc_check: false
+    title: {en: "Renaming and dropping a column", cs: "Přejmenování a odebrání sloupce"}
+    task: {en: "Rename the column manager_name of the table cinema to manager.", cs: "Přejmenuj sloupec manager_name tabulky cinema na manager."}
+    sql: |
+      ALTER TABLE cinema RENAME COLUMN manager_name TO manager;
+
+      SELECT * FROM cinema;
+
+  - id: alter-drop-column
+    doc_check: false
+    task: {en: "Drop the column specialization of the table actor.", cs: "Odeber sloupec specialization tabulky actor."}
+    sql: |
+      ALTER TABLE actor DROP COLUMN specialization;
+
+      SELECT * FROM actor ORDER BY actor_n;
+    after:
+      en: "The data in the column is lost. A column used in a constraint, an index or a view cannot be dropped this simply."
+      cs: "Data ve sloupci se ztratí. Sloupec použitý v omezení, indexu nebo pohledu nelze takto jednoduše odebrat."
+
+  - id: alter-type-constraint
+    doc_check: false
+    title: {en: "Changing a type, adding a constraint", cs: "Změna typu, přidání omezení"}
+    task:
+      en: "Make the column address longer and do not allow two cinemas at the same address (PostgreSQL)."
+      cs: "Prodluž sloupec address a nedovol dvě kina na stejné adrese (PostgreSQL)."
+    sql: |
+      ALTER TABLE cinema ALTER COLUMN address TYPE VARCHAR(100);
+      ALTER TABLE cinema ADD CONSTRAINT cinema_address_uq UNIQUE (address);
+    engines: [postgres]
+    stored_result:
+      message: "ALTER TABLE"
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite does not support these two commands. A unique rule can be added with a unique index instead: `CREATE UNIQUE INDEX cinema_address_ux ON cinema (address);` (see *CREATE INDEX*)."
+          cs: "SQLite tyto dva příkazy nepodporuje. Pravidlo jedinečnosti lze místo toho přidat unikátním indexem: `CREATE UNIQUE INDEX cinema_address_ux ON cinema (address);` (viz *CREATE INDEX*)."
+
+exercises:
+  - id: alter-table-ex-1
+    task:
+      en: "Add to the table cinema a column seats (integer) with a check that the number is greater than 0. Set 350 seats for Lucerna and show the table."
+      cs: "Přidej do tabulky cinema sloupec seats (celé číslo) s kontrolou, že je číslo větší než 0. Nastav kinu Lucerna 350 míst a zobraz tabulku."
+    solution: |
+      ALTER TABLE cinema ADD COLUMN seats INTEGER
+          CONSTRAINT cinema_seats_ck CHECK (seats > 0);
+
+      UPDATE cinema SET seats = 350 WHERE name_c = 'Lucerna';
+      SELECT * FROM cinema ORDER BY name_c;
+    check_query: SELECT * FROM cinema ORDER BY name_c;
+    hint: {en: "A CHECK can be written right in `ADD COLUMN`; then an UPDATE.", cs: "CHECK lze zapsat přímo v `ADD COLUMN`; pak UPDATE."}
+  - id: alter-table-ex-2
+    doc_check: false
+    task:
+      en: "Add to the table customer a column phone (up to 20 characters) and set the phone '777 123 456' for the customer 103."
+      cs: "Přidej do tabulky customer sloupec phone (až 20 znaků) a zákazníkovi 103 nastav telefon '777 123 456'."
+    solution: |
+      ALTER TABLE customer ADD COLUMN phone VARCHAR(20);
+
+      UPDATE customer SET phone = '777 123 456' WHERE customer_n = 103;
+    check_query: SELECT * FROM customer ORDER BY customer_n;
+    hint: {en: "`ALTER TABLE … ADD COLUMN …`, then `UPDATE … WHERE customer_n = 103`.", cs: "`ALTER TABLE … ADD COLUMN …`, pak `UPDATE … WHERE customer_n = 103`."}

@@ -1,0 +1,197 @@
+id: foreign-keys
+group: ddl
+title: {en: "Foreign keys and referential actions", cs: "Cizí klíče a referenční akce"}
+tables: [customer, rental, movie, copy]
+lecture: "L8; study material 17.4"
+
+overview:
+  what:
+    en: "A **foreign key** connects a **child** row (e.g. a copy) with a **parent** row (its movie). **Referential actions** say what happens to the children when the parent is deleted or its key is changed."
+    cs: "**Cizí klíč** spojuje řádek **potomka** (např. kopii) s řádkem **rodiče** (jejím filmem). **Referenční akce** říkají, co se stane s potomky, když se rodič smaže nebo se změní jeho klíč."
+  why:
+    en: "Without a foreign key the database could contain rentals of customers who do not exist. The referential action decides whether such a delete fails, deletes the children too, or empties their reference."
+    cs: "Bez cizího klíče by databáze mohla obsahovat výpůjčky neexistujících zákazníků. Referenční akce rozhodne, zda takové smazání selže, smaže i potomky, nebo jejich odkaz vyprázdní."
+  when:
+    en: "Every column that points to another table should be a foreign key. Use `CASCADE` only where the child cannot exist without the parent (the items of an order)."
+    cs: "Každý sloupec, který ukazuje do jiné tabulky, má být cizí klíč. `CASCADE` použij jen tam, kde potomek bez rodiče nemůže existovat (položky objednávky)."
+
+theory:
+  en: |
+    ```sql
+    [CONSTRAINT name] FOREIGN KEY (column, ...)
+        REFERENCES parent_table [(column, ...)]
+        [ON DELETE action] [ON UPDATE action]
+
+    action:  NO ACTION | RESTRICT | CASCADE | SET NULL | SET DEFAULT
+    ```
+
+    | Action | What happens when the parent row is deleted (or its key changed) |
+    |---|---|
+    | `NO ACTION` (default) | the command fails if child rows exist (checked at the end of the command, or at COMMIT if the constraint is deferred) |
+    | `RESTRICT` | the command fails if child rows exist (checked immediately) |
+    | `CASCADE` | the child rows are deleted too (or their foreign key is changed too) |
+    | `SET NULL` | the foreign key in the child rows is set to NULL |
+    | `SET DEFAULT` | the foreign key in the child rows is set to its DEFAULT value |
+  cs: |
+    ```sql
+    [CONSTRAINT název] FOREIGN KEY (sloupec, ...)
+        REFERENCES rodicovska_tabulka [(sloupec, ...)]
+        [ON DELETE akce] [ON UPDATE akce]
+
+    akce:  NO ACTION | RESTRICT | CASCADE | SET NULL | SET DEFAULT
+    ```
+
+    | Akce | Co se stane, když se řádek rodiče smaže (nebo změní jeho klíč) |
+    |---|---|
+    | `NO ACTION` (výchozí) | příkaz selže, pokud existují potomci (kontroluje se na konci příkazu, u odloženého omezení při COMMIT) |
+    | `RESTRICT` | příkaz selže, pokud existují potomci (kontroluje se okamžitě) |
+    | `CASCADE` | smažou se i potomci (nebo se změní i jejich cizí klíč) |
+    | `SET NULL` | cizí klíč v řádcích potomků se nastaví na NULL |
+    | `SET DEFAULT` | cizí klíč v řádcích potomků se nastaví na hodnotu DEFAULT |
+
+examples:
+  - id: fk-no-action
+    doc_check: false
+    title: {en: "The default: the delete fails", cs: "Výchozí stav: smazání selže"}
+    task: {en: "Delete the customer 101, who has rentals.", cs: "Smaž zákazníka 101, který má výpůjčky."}
+    sql: |
+      DELETE FROM customer WHERE customer_n = 101;
+    expect_error: true
+    after:
+      en: "The foreign key `rental.customer_n REFERENCES customer` has no action, so `NO ACTION` applies – the database refuses to leave rentals of a customer who does not exist."
+      cs: "Cizí klíč `rental.customer_n REFERENCES customer` nemá žádnou akci, platí tedy `NO ACTION` – databáze odmítne nechat výpůjčky zákazníka, který neexistuje."
+
+  - id: fk-cascade
+    doc_check: false
+    title: {en: "ON DELETE CASCADE", cs: "ON DELETE CASCADE"}
+    intro:
+      en: "A demonstration with two small tables – orders and their items. Deleting an order should delete its items too:"
+      cs: "Ukázka se dvěma malými tabulkami – objednávky a jejich položky. Smazání objednávky má smazat i její položky:"
+    task: {en: "Delete the order 1.", cs: "Smaž objednávku 1."}
+    source:
+      sql: |
+        CREATE TABLE orders (
+            order_id  INTEGER PRIMARY KEY,
+            customer  VARCHAR(40)
+        );
+        CREATE TABLE order_items (
+            order_id  INTEGER REFERENCES orders ON DELETE CASCADE,
+            item      VARCHAR(20),
+            PRIMARY KEY (order_id, item)
+        );
+        INSERT INTO orders VALUES (1, 'Novák J.'), (2, 'Černá M.');
+        INSERT INTO order_items VALUES (1, 'DVD'), (1, 'popcorn'), (2, 'DVD');
+        SELECT * FROM order_items ORDER BY 1, 2;
+      caption: {en: "order_items before", cs: "order_items před"}
+      highlight:
+        - {rows: "order_id <> 1", color: green, else: removed}
+      legend:
+        en: "Red, crossed out: the items of order 1 – they are deleted together with the order."
+        cs: "Červeně přeškrtnuté: položky objednávky 1 – smažou se spolu s objednávkou."
+    sql: |
+      CREATE TABLE orders (
+          order_id  INTEGER PRIMARY KEY,
+          customer  VARCHAR(40)
+      );
+      CREATE TABLE order_items (
+          order_id  INTEGER REFERENCES orders {{y|ON DELETE CASCADE}},
+          item      VARCHAR(20),
+          PRIMARY KEY (order_id, item)
+      );
+      INSERT INTO orders VALUES (1, 'Novák J.'), (2, 'Černá M.');
+      INSERT INTO order_items VALUES (1, 'DVD'), (1, 'popcorn'), (2, 'DVD');
+
+      DELETE FROM orders WHERE order_id = 1;
+
+      SELECT * FROM order_items ORDER BY 1, 2;
+    result:
+      caption: {en: "order_items after", cs: "order_items po"}
+    layout: side-by-side
+    after:
+      en: "The items of order 1 were deleted automatically. Without `ON DELETE CASCADE` the DELETE would fail – like the delete of the customer 101 above."
+      cs: "Položky objednávky 1 se smazaly automaticky. Bez `ON DELETE CASCADE` by DELETE selhal – jako smazání zákazníka 101 výše."
+    boxes:
+      - type: warning
+        text:
+          en: "CASCADE is powerful and dangerous: one DELETE can remove rows from many tables. Use it only where the child really cannot exist without the parent (items of an order, yes; rentals of a customer, rather not)."
+          cs: "CASCADE je mocný a nebezpečný: jeden DELETE může odstranit řádky z mnoha tabulek. Používej ho jen tam, kde potomek bez rodiče opravdu nemůže existovat (položky objednávky ano; výpůjčky zákazníka spíš ne)."
+
+  - id: fk-set-null
+    doc_check: false
+    title: {en: "ON DELETE SET NULL", cs: "ON DELETE SET NULL"}
+    task:
+      en: "Each order may have an assigned employee. When the employee leaves, his orders stay, only without an employee."
+      cs: "Každá objednávka může mít přiděleného zaměstnance. Když zaměstnanec odejde, jeho objednávky zůstanou, jen bez zaměstnance."
+    sql: |
+      CREATE TABLE clerk (
+          clerk_id  INTEGER PRIMARY KEY,
+          name      VARCHAR(40)
+      );
+      CREATE TABLE orders (
+          order_id  INTEGER PRIMARY KEY,
+          clerk_id  INTEGER REFERENCES clerk {{y|ON DELETE SET NULL}}
+      );
+      INSERT INTO clerk VALUES (1, 'Malý P.'), (2, 'Veselá L.');
+      INSERT INTO orders VALUES (10, 1), (11, 2), (12, 1);
+
+      DELETE FROM clerk WHERE clerk_id = 1;
+
+      SELECT * FROM orders ORDER BY order_id;
+    result:
+      highlight:
+        - {cells: {column: clerk_id, where: "clerk_id IS NULL", color: yellow}}
+      legend:
+        en: "Yellow: orders of the deleted clerk 1 – the foreign key was set to NULL."
+        cs: "Žlutě: objednávky smazaného úředníka 1 – cizí klíč se nastavil na NULL."
+
+  - id: fk-update-cascade
+    doc_check: false
+    title: {en: "ON UPDATE CASCADE", cs: "ON UPDATE CASCADE"}
+    task:
+      en: "When the parent key changes, the children follow."
+      cs: "Když se změní klíč rodiče, potomci ho následují."
+    sql: |
+      CREATE TABLE orders (
+          order_id  INTEGER PRIMARY KEY
+      );
+      CREATE TABLE order_items (
+          order_id  INTEGER REFERENCES orders {{y|ON UPDATE CASCADE}},
+          item      VARCHAR(20)
+      );
+      INSERT INTO orders VALUES (1), (2);
+      INSERT INTO order_items VALUES (1, 'DVD'), (1, 'popcorn'), (2, 'DVD');
+
+      UPDATE orders SET order_id = 100 WHERE order_id = 1;
+
+      SELECT * FROM order_items ORDER BY order_id, item;
+    result:
+      highlight:
+        - {cells: {column: order_id, where: "order_id = 100", color: yellow}}
+      legend:
+        en: "Yellow: the foreign key changed together with the key of the parent."
+        cs: "Žlutě: cizí klíč se změnil spolu s klíčem rodiče."
+
+exercises:
+  - id: foreign-keys-ex-1
+    doc_check: false
+    task:
+      en: "Create the tables playlist (playlist_id primary key, name) and playlist_item (playlist_id referencing playlist with ON DELETE CASCADE, name_m referencing movie, primary key on both). Insert the playlist 1 with Kristián and Nevinná and the playlist 2 with Kristián. Then delete the playlist 1."
+      cs: "Vytvoř tabulky playlist (playlist_id primární klíč, name) a playlist_item (playlist_id odkazující na playlist s ON DELETE CASCADE, name_m odkazující na movie, primární klíč na obou). Vlož playlist 1 s filmy Kristián a Nevinná a playlist 2 s filmem Kristián. Pak playlist 1 smaž."
+    solution: |
+      CREATE TABLE playlist (
+          playlist_id  INTEGER PRIMARY KEY,
+          name         VARCHAR(40)
+      );
+      CREATE TABLE playlist_item (
+          playlist_id  INTEGER REFERENCES playlist ON DELETE CASCADE,
+          name_m       VARCHAR(40) REFERENCES movie,
+          PRIMARY KEY (playlist_id, name_m)
+      );
+      INSERT INTO playlist VALUES (1, 'Comedies'), (2, 'Best');
+      INSERT INTO playlist_item VALUES (1, 'Kristián'), (1, 'Nevinná'), (2, 'Kristián');
+
+      DELETE FROM playlist WHERE playlist_id = 1;
+    check_query: SELECT * FROM playlist_item ORDER BY playlist_id, name_m;
+    hint:
+      en: "After the delete only (2, Kristián) remains in playlist_item. The names of the playlists are up to you."
+      cs: "Po smazání zůstane v playlist_item jen (2, Kristián). Názvy playlistů jsou na tobě."

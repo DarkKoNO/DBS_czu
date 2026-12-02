@@ -1,0 +1,181 @@
+id: create-table
+group: ddl
+title: {en: "Creating tables: CREATE TABLE", cs: "Vytvoření tabulky: CREATE TABLE"}
+tables: [performance, cinema, movie, customer]
+lecture: "L8; study material 17.1–17.2"
+
+overview:
+  what:
+    en: "**DDL** (Data Definition Language) creates, changes and deletes the database objects themselves – tables, views, indexes … `CREATE TABLE` creates a new table: its columns, their data types and the rules (constraints) the data must follow."
+    cs: "**DDL** (Data Definition Language) vytváří, mění a maže samotné databázové objekty – tabulky, pohledy, indexy … `CREATE TABLE` vytvoří novou tabulku: její sloupce, jejich datové typy a pravidla (integritní omezení), která musí data splňovat."
+  why:
+    en: "Before we can store any data, the table must exist. A good table definition protects the data – the database itself refuses wrong values, no matter which application writes them."
+    cs: "Než můžeme uložit jakákoli data, musí tabulka existovat. Dobrá definice tabulky data chrání – špatné hodnoty odmítne sama databáze, ať je zapisuje jakákoli aplikace."
+  when:
+    en: "When you design a new database or add a new kind of data (reviews, tickets …). The three main DDL commands are `CREATE`, `ALTER` and `DROP`."
+    cs: "Když navrhuješ novou databázi nebo přidáváš nový druh dat (recenze, vstupenky …). Tři hlavní příkazy DDL jsou `CREATE`, `ALTER` a `DROP`."
+
+theory:
+  en: |
+    ```sql
+    CREATE TABLE table_name (
+        column1  data_type  [column constraints],
+        column2  data_type  [column constraints],
+        ...
+        [table constraints]
+    );
+    ```
+
+    For every column we give a **name**, a **data type** (see *Data types*) and optionally **constraints**.
+    An example – the table of performances from our database, with all its constraints:
+
+    ```sql
+    CREATE TABLE performance (
+        name_c     VARCHAR(30) NOT NULL,
+        name_m     VARCHAR(40) NOT NULL,
+        perf_date  DATE        NOT NULL,
+        CONSTRAINT performance_pk
+            PRIMARY KEY (name_c, name_m, perf_date),
+        CONSTRAINT performance_cinema_fk
+            FOREIGN KEY (name_c) REFERENCES cinema (name_c),
+        CONSTRAINT performance_movie_fk
+            FOREIGN KEY (name_m) REFERENCES movie (name_m)
+    );
+    ```
+
+    - The primary key contains all three columns – a cinema can show the same movie on several days.
+    - `FOREIGN KEY (name_c) REFERENCES cinema (name_c)` – every value of `name_c` must exist in the table `cinema`. If the referenced column is the primary key, it can be left out: `REFERENCES cinema`.
+    - Constraint names (`performance_pk`, …) are not required, but **recommended** – error messages then tell you exactly which rule was broken, and you can drop the constraint by its name.
+  cs: |
+    ```sql
+    CREATE TABLE nazev_tabulky (
+        sloupec1  datovy_typ  [omezení sloupce],
+        sloupec2  datovy_typ  [omezení sloupce],
+        ...
+        [omezení tabulky]
+    );
+    ```
+
+    U každého sloupce uvedeme **název**, **datový typ** (viz *Datové typy*) a případně **integritní omezení**.
+    Příklad – tabulka představení z naší databáze se všemi omezeními:
+
+    ```sql
+    CREATE TABLE performance (
+        name_c     VARCHAR(30) NOT NULL,
+        name_m     VARCHAR(40) NOT NULL,
+        perf_date  DATE        NOT NULL,
+        CONSTRAINT performance_pk
+            PRIMARY KEY (name_c, name_m, perf_date),
+        CONSTRAINT performance_cinema_fk
+            FOREIGN KEY (name_c) REFERENCES cinema (name_c),
+        CONSTRAINT performance_movie_fk
+            FOREIGN KEY (name_m) REFERENCES movie (name_m)
+    );
+    ```
+
+    - Primární klíč obsahuje všechny tři sloupce – kino může hrát stejný film v několika dnech.
+    - `FOREIGN KEY (name_c) REFERENCES cinema (name_c)` – každá hodnota `name_c` musí existovat v tabulce `cinema`. Pokud je odkazovaný sloupec primární klíč, lze ho vynechat: `REFERENCES cinema`.
+    - Názvy omezení (`performance_pk`, …) nejsou povinné, ale **doporučené** – chybová hláška pak přesně řekne, které pravidlo bylo porušeno, a omezení lze podle názvu odstranit.
+
+boxes:
+  - type: oracle
+    title: {en: "Data types in Oracle", cs: "Datové typy v Oracle"}
+    text:
+      en: "Oracle uses `NUMBER(p,s)` for all numbers and `VARCHAR2(n)` for text; Oracle `DATE` also contains the time of day. PostgreSQL does not know `NUMBER` or `VARCHAR2` – use `NUMERIC` and `VARCHAR`."
+      cs: "Oracle používá pro všechna čísla `NUMBER(p,s)` a pro text `VARCHAR2(n)`; `DATE` v Oracle obsahuje i čas. PostgreSQL `NUMBER` ani `VARCHAR2` nezná – použij `NUMERIC` a `VARCHAR`."
+
+examples:
+  - id: create-director
+    doc_check: false
+    title: {en: "A new table", cs: "Nová tabulka"}
+    task:
+      en: "Create a table of directors, insert two directors and show the table."
+      cs: "Vytvoř tabulku režisérů, vlož do ní dva režiséry a zobraz ji."
+    sql: |
+      CREATE TABLE director (
+          director_id  INTEGER     PRIMARY KEY,
+          name         VARCHAR(40) NOT NULL,
+          born         INTEGER
+      );
+
+      INSERT INTO director (director_id, name, born)
+      VALUES (1, 'Frič M.', 1902), (2, 'Bínovec V.', 1892);
+
+      SELECT * FROM director;
+    after:
+      en: "A new table is empty – it has columns, but no rows. The rows come with INSERT."
+      cs: "Nová tabulka je prázdná – má sloupce, ale žádné řádky. Řádky přidá až INSERT."
+
+  - id: create-exists
+    doc_check: false
+    title: {en: "The table already exists", cs: "Tabulka už existuje"}
+    task: {en: "Try to create the table movie once more.", cs: "Zkus vytvořit tabulku movie ještě jednou."}
+    sql: |
+      CREATE TABLE movie (
+          name_m  VARCHAR(40) PRIMARY KEY
+      );
+    expect_error: true
+    after:
+      en: "Two tables cannot have the same name (in one schema). `CREATE TABLE IF NOT EXISTS movie (…)` would do nothing instead of reporting an error – the existing table is **not** changed."
+      cs: "Dvě tabulky nemohou mít stejný název (v jednom schématu). `CREATE TABLE IF NOT EXISTS movie (…)` by místo chyby neudělal nic – existující tabulka se **nezmění**."
+
+  - id: create-composite-key
+    doc_check: false
+    title: {en: "A composite primary key and foreign keys", cs: "Složený primární klíč a cizí klíče"}
+    task:
+      en: "Create a table of favourite movies of customers: a customer can have more favourite movies, a movie can be the favourite of more customers."
+      cs: "Vytvoř tabulku oblíbených filmů zákazníků: zákazník může mít víc oblíbených filmů, film může být oblíbený u víc zákazníků."
+    sql: |
+      CREATE TABLE favourite (
+          customer_n  INTEGER     NOT NULL REFERENCES customer,
+          name_m      VARCHAR(40) NOT NULL REFERENCES movie,
+          added       DATE,
+          CONSTRAINT favourite_pk PRIMARY KEY (customer_n, name_m)
+      );
+
+      INSERT INTO favourite VALUES (101, 'Kristián', '2026-11-30'),
+                                   (101, 'Nevinná', NULL),
+                                   (103, 'Kristián', '2026-12-01');
+
+      SELECT * FROM favourite ORDER BY customer_n, name_m;
+    after:
+      en: "This is the usual way to store an M:N relationship: one row = one pair (customer, movie). The primary key on **both** columns allows each pair only once; it must be written as a **table constraint** after the columns."
+      cs: "Takto se obvykle ukládá vztah M:N: jeden řádek = jedna dvojice (zákazník, film). Primární klíč na **obou** sloupcích dovolí každou dvojici jen jednou; musí být zapsaný jako **omezení tabulky** za sloupci."
+
+exercises:
+  - id: create-table-ex-1
+    task:
+      en: "Create a table review for movie reviews: review_id (integer, primary key), name_m (reference to movie, required), customer_n (reference to customer), stars (1 – 5, required) and review_text (up to 500 characters). Insert one review and show it."
+      cs: "Vytvoř tabulku review pro recenze filmů: review_id (celé číslo, primární klíč), name_m (odkaz na movie, povinný), customer_n (odkaz na customer), stars (1 – 5, povinné) a review_text (až 500 znaků). Vlož jednu recenzi a zobraz ji."
+    solution: |
+      CREATE TABLE review (
+          review_id   INTEGER PRIMARY KEY,
+          name_m      VARCHAR(40) NOT NULL REFERENCES movie,
+          customer_n  INTEGER REFERENCES customer,
+          stars       INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+          review_text VARCHAR(500)
+      );
+
+      INSERT INTO review VALUES (1, 'Kristián', 102, 5, 'Great comedy!');
+      SELECT * FROM review;
+    check_query: SELECT * FROM review;
+    hint:
+      en: "`stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5)`; the review to insert: (1, 'Kristián', 102, 5, 'Great comedy!')."
+      cs: "`stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5)`; vkládaná recenze: (1, 'Kristián', 102, 5, 'Great comedy!')."
+    note:
+      en: "The check compares the content of the table `review` after your commands. Nothing is stored – the check is rolled back."
+      cs: "Kontrola porovná obsah tabulky `review` po tvých příkazech. Nic se neuloží – kontrola se vrátí zpět."
+  - id: create-table-ex-2
+    doc_check: false
+    task:
+      en: "Create a table genre with the columns genre_id (integer, primary key) and name (up to 30 characters, required, unique). Insert the genres 1 'comedy' and 2 'drama'."
+      cs: "Vytvoř tabulku genre se sloupci genre_id (celé číslo, primární klíč) a name (až 30 znaků, povinný, jedinečný). Vlož žánry 1 'comedy' a 2 'drama'."
+    solution: |
+      CREATE TABLE genre (
+          genre_id  INTEGER     PRIMARY KEY,
+          name      VARCHAR(30) NOT NULL UNIQUE
+      );
+
+      INSERT INTO genre VALUES (1, 'comedy'), (2, 'drama');
+    check_query: SELECT * FROM genre ORDER BY genre_id;
+    hint: {en: "`name VARCHAR(30) NOT NULL UNIQUE`", cs: "`name VARCHAR(30) NOT NULL UNIQUE`"}
