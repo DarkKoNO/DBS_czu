@@ -4,6 +4,17 @@ title: {en: "In which order does the database process a query?", cs: "V jakém p
 tables: [employee]
 lecture: "L7 (Q17); study material 4.13 and 9.5"
 
+overview:
+  what:
+    en: "The order in which the database really processes the clauses of a query (FROM → WHERE → SELECT → DISTINCT → ORDER BY). It differs from the order in which we write them."
+    cs: "Pořadí, ve kterém databáze klauzule dotazu skutečně zpracovává (FROM → WHERE → SELECT → DISTINCT → ORDER BY). Liší se od pořadí, ve kterém je píšeme."
+  why:
+    en: "It tells you what you may use where – for example why an alias from SELECT cannot be used in WHERE, but can be used in ORDER BY."
+    cs: "Z něj plyne, co kde smíš použít – například proč alias ze SELECT nejde použít ve WHERE, ale v ORDER BY ano."
+  when:
+    en: "When you read or debug a query and do not know why it reports \"column does not exist\", and when you build a longer query step by step."
+    cs: "Když čteš nebo ladíš dotaz a nevíš, proč hlásí „column does not exist“, a když skládáš delší dotaz krok za krokem."
+
 theory:
   en: |
     We **write** the clauses in the order SELECT – FROM – WHERE – ORDER BY, but the database **processes** them

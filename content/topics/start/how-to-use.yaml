@@ -112,9 +112,12 @@ examples:
     task: {en: Select all movies made before 1940., cs: Vyberte všechny filmy natočené před rokem 1940.}
     source:
       sql: SELECT name_m, director, year FROM movie ORDER BY year, name_m;
-      caption: {en: "Source: movie (green = condition is TRUE)", cs: "Zdroj: movie (zelená = podmínka platí)"}
+      caption: {en: "Source: movie", cs: "Zdroj: movie"}
       highlight:
         - {rows: "year < 1940", color: green, else: removed}
+      legend:
+        en: "Green: `year < 1940` is TRUE, the row stays. Red, crossed out: the condition is FALSE, the row is removed."
+        cs: "Zeleně: `year < 1940` platí, řádek zůstane. Červeně přeškrtnuté: podmínka neplatí, řádek vypadne."
     sql: |
       SELECT *
       FROM movie

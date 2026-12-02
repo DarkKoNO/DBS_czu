@@ -4,6 +4,17 @@ title: {en: "Removing duplicates: DISTINCT", cs: "Odstranění duplicit: DISTINC
 tables: [movie]
 lecture: "L6, Q2; study material 4.4"
 
+overview:
+  what:
+    en: "`DISTINCT` written right after `SELECT` removes duplicate rows from the result. It can be used with one column (`SELECT DISTINCT year`) or with more columns – then whole rows are compared."
+    cs: "`DISTINCT` napsané hned za `SELECT` odstraní z výsledku duplicitní řádky. Může se dát na jeden sloupec (`SELECT DISTINCT year`) i na více sloupců – pak se porovnávají celé řádky."
+  why:
+    en: "Unlike relational algebra, SQL does not remove duplicates by itself. If you ask \"which different values occur\", without DISTINCT you get the same value as many times as it is in the table."
+    cs: "Na rozdíl od relační algebry SQL duplicity samo neodstraňuje. Když se ptáš „které různé hodnoty se vyskytují“, bez DISTINCT dostaneš stejnou hodnotu tolikrát, kolikrát je v tabulce."
+  when:
+    en: "When you need a list of different values or combinations (different years, different directors). Do not add it \"just to be safe\" – it slows the query down and can hide a mistake (e.g. a missing join condition)."
+    cs: "Když potřebuješ seznam různých hodnot nebo kombinací (různé roky, různí režiséři). Nepřidávej ho „pro jistotu“ – zpomaluje dotaz a může zakrýt chybu (např. chybějící podmínku spojení)."
+
 theory:
   en: |
     An SQL table is not a set – the same row can appear more than once (see the projection on the page
@@ -20,6 +31,9 @@ examples:
       caption: {en: Before DISTINCT, cs: Před DISTINCT}
       highlight:
         - {groups: [director, year], only_duplicates: true}
+      legend:
+        en: "Coloured rows are duplicates: rows with the same colour have the same pair (director, year). DISTINCT keeps only one row of each colour."
+        cs: "Barevné řádky jsou duplicity: řádky se stejnou barvou mají stejnou dvojici (režisér, rok). DISTINCT z každé barvy ponechá jen jeden řádek."
     sql: SELECT DISTINCT director, year FROM movie;
     result:
       caption: {en: After DISTINCT, cs: Po DISTINCT}

@@ -33,10 +33,19 @@ class Box:
 
 
 @dataclass
+class Overview:
+    """Short opening of a topic page: what it is, what it is for, when to use it."""
+    what: Text
+    why: Text
+    when: Text
+
+
+@dataclass
 class TableSpec:
     sql: str | None = None
     caption: Text | None = None
     highlight: list[dict[str, Any]] = field(default_factory=list)
+    legend: Text | None = None         # what the colours mean (required when highlight is used)
 
 
 @dataclass
@@ -86,6 +95,7 @@ class Topic:
     file: Path | None = None
     tables: list[str] = field(default_factory=list)
     lecture: str | None = None
+    overview: Overview | None = None
     theory: Text | None = None
     more: Text | None = None
     boxes: list[Box] = field(default_factory=list)

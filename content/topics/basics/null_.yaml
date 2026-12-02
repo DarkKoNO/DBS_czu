@@ -4,6 +4,17 @@ title: {en: "NULL – the missing value", cs: "NULL – chybějící hodnota"}
 tables: [employee, rental]
 lecture: "L6–L7 (NULL); study material chapter 5"
 
+overview:
+  what:
+    en: "`NULL` is a marker meaning \"the value is missing / unknown\". It is not zero and not an empty text."
+    cs: "`NULL` je značka „hodnota chybí / není známa“. Není to nula ani prázdný text."
+  why:
+    en: "In real data we often do not know something (a salary not entered yet, a movie not returned yet). NULL can record that, but it changes how comparisons and calculations work – SQL therefore uses three-valued logic (TRUE, FALSE, UNKNOWN)."
+    cs: "Ve skutečných datech často něco nevíme (plat ještě není zadaný, film ještě není vrácený). NULL to umí zapsat, ale mění chování porovnání a výpočtů – SQL proto používá trojhodnotovou logiku (TRUE, FALSE, UNKNOWN)."
+  when:
+    en: "Whenever a column can be empty. You find NULL only with `IS NULL` / `IS NOT NULL`, never with `= NULL`. `COALESCE` gives a replacement value."
+    cs: "Kdykoli může být sloupec prázdný. NULL hledáš jen pomocí `IS NULL` / `IS NOT NULL`, nikdy `= NULL`. Náhradní hodnotu dá `COALESCE`."
+
 theory:
   en: |
     Sometimes we do not know a value: an employee has no salary entered yet, a rental has no return date,
@@ -102,6 +113,9 @@ examples:
     result:
       highlight:
         - {cells: {column: [null_equals_null, null_plus_5, text_with_null], color: grey}}
+      legend:
+        en: "Grey: all three values are NULL – a comparison or a calculation with NULL gives NULL (UNKNOWN)."
+        cs: "Šedě: všechny tři hodnoty jsou NULL – porovnání i výpočet s NULL dá NULL (UNKNOWN)."
     boxes:
       - type: remember
         title: {en: WHERE keeps only TRUE, cs: WHERE nechá jen TRUE}
@@ -144,6 +158,9 @@ examples:
       caption: {en: "Source: employee", cs: "Zdroj: employee"}
       highlight:
         - {rows: "birth_number IS NULL", color: green, else: removed}
+      legend:
+        en: "Green: `birth_number IS NULL` is TRUE, the row goes into the result. Red, crossed out: the employee has a birth number, the row is removed."
+        cs: "Zeleně: `birth_number IS NULL` platí, řádek jde do výsledku. Červeně přeškrtnuté: zaměstnanec rodné číslo má, řádek vypadne."
     sql: |
       SELECT name, birth_number
       FROM employee
@@ -185,6 +202,9 @@ examples:
     result:
       highlight:
         - {cells: {column: salary_eur_0, color: yellow}}
+      legend:
+        en: "Yellow: the column computed with `COALESCE` – a missing salary is replaced by 0, so the result is 0 instead of NULL."
+        cs: "Žlutě: sloupec spočítaný s `COALESCE` – chybějící plat se nahradí nulou, a tak vyjde 0 místo NULL."
     boxes:
       - type: tip
         title: {en: Practical advice, cs: Praktická rada}

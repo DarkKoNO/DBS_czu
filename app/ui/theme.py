@@ -51,6 +51,11 @@ table.rt td.num { text-align: right; }
 .rt-caption { font-size: .88em; font-weight: 600; color: #555; margin-top: .4em; }
 body.body--dark .rt-caption { color: #bbb; }
 .rt-empty { font-style: italic; color: #7F7F7F; font-size: .9em; padding: .3em 0; }
+.rt-legend { font-size: .85em; color: #555; margin-top: .25em; }
+/* the legend wraps at the table width (at least 20em), it never makes the column wider */
+.rt-legend { width: 0; min-width: max(100%, 20em); }
+.rt-legend::before { content: "▮ "; color: #BF8F00; }
+body.body--dark .rt-legend { color: #bbb; }
 .rt-msg { font-size: .9em; color: #2E7D32; font-weight: 600; padding: .3em 0; }
 .stored-badge { font-size: .8em; background: #E8DDF3; color: #4b2a75; padding: 1px 8px; border-radius: 9px; }
 
@@ -66,6 +71,21 @@ body.body--dark .rt-caption { color: #bbb; }
 .box-idea { border-color: #1F4E79; background: #F2F2F2; } .box-idea .box-title { color: #1F4E79; }
 .box-engine { border-color: #00838F; background: #E0F4F5; } .box-engine .box-title { color: #00838F; }
 body.body--dark .box { background: #262a30; }
+
+/* overview: what / why / when */
+.overview { border: 1px solid #c9d9ea; background: #F5F9FD; border-radius: 6px; padding: .6em 1em; margin: .6em 0 .4em; }
+.ov-title { font-weight: 700; font-size: .8em; letter-spacing: .06em; color: var(--head); text-transform: uppercase; margin-bottom: .3em; }
+.ov-grid { display: grid; grid-template-columns: max-content 1fr; gap: .25em 1em; align-items: baseline; }
+.ov-label { font-weight: 600; color: var(--head); white-space: nowrap; }
+.ov-text p { margin: 0 0 .2em; }
+@media (max-width: 600px) { .ov-grid { grid-template-columns: 1fr; } }
+body.body--dark .overview { background: #1f2630; border-color: #34465c; }
+body.body--dark .ov-title, body.body--dark .ov-label { color: #9cc3ea; }
+
+/* ERD button + dialog */
+.erd-sticky { z-index: 2000; }
+.content-col h1.below-erd-btn { margin-top: 1.9em; }
+.erd-dialog { width: 92vw; max-width: 1300px !important; }
 
 /* task bar */
 .task { background: #E2EFDA; border-left: 5px solid #38761D; padding: .4em .8em; margin: .4em 0; color: #274E13; font-weight: 600; border-radius: 3px; }

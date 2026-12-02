@@ -4,6 +4,17 @@ title: {en: Data types, cs: Datové typy}
 tables: [employee, rental]
 lecture: "L8 (CREATE TABLE); study material 17.2"
 
+overview:
+  what:
+    en: "The data type of a column says which values it may contain (numbers, text, dates …) and what we can do with them."
+    cs: "Datový typ sloupce říká, jaké hodnoty v něm smějí být (čísla, text, datum …) a co se s nimi dá dělat."
+  why:
+    en: "Thanks to types the database checks that nobody writes a text into the column `year`, it calculates and sorts correctly (numbers as numbers, dates as dates) and it knows how much space a value needs."
+    cs: "Díky typům databáze hlídá, že do sloupce `year` nikdo nezapíše text, správně počítá a řadí (čísla jako čísla, data jako data) a ví, kolik místa hodnota zabere."
+  when:
+    en: "You choose the type when you create a table (`CREATE TABLE`). In queries you meet types in calculations (integer division) and in conversions with `CAST`."
+    cs: "Typ volíš při vytváření tabulky (`CREATE TABLE`). V dotazech na typy narazíš u výpočtů (celočíselné dělení) a při převodu pomocí `CAST`."
+
 theory:
   en: |
     Every column of a table has a **data type**. It says what values the column can contain and what we can do with them
@@ -79,6 +90,9 @@ examples:
     result:
       highlight:
         - {cells: {column: integer_division, color: yellow}}
+      legend:
+        en: "Yellow: the result of integer division – 3, not 3.5."
+        cs: "Žlutě: výsledek celočíselného dělení – 3, ne 3,5."
     after:
       en: "`7 / 2` is **3**, not 3.5 – both numbers are integers, so the result is an integer too (the decimal part is cut off). `CAST` converts the text `'42'` to a number."
       cs: "`7 / 2` je **3**, ne 3,5 – obě čísla jsou celá, a tak je celé i výsledek (desetinná část se usekne). `CAST` převede text `'42'` na číslo."

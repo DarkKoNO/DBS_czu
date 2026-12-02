@@ -34,7 +34,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                 status.classes(replace="text-sm text-grey-6")
 
         show_status()
-        task_bar(ctx, ctx.tr(ex.task), "exercise.task")
+        task_bar(ctx, ctx.tr(ex.task), ctx.t("exercise.task"))
         if not runnable:
             ui.label(ctx.t("exercise.not_runnable", engine=ctx.t(f"engine.{ctx.engine.name}"))) \
                 .classes("text-sm text-purple-8")
@@ -89,7 +89,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
             shown["panel"] = panel
             with extra:
                 if panel == "hint":
-                    text = ctx.tr(ex.hint) if ex.hint else ctx.t("exercise.no_hint")
+                    text = ctx.tr(ex.hint)
                     ui.html(f'<div class="box box-tip"><div class="box-title">{ctx.t("exercise.hint").upper()}</div>'
                             f'<div class="st-md">{markdown.render(text)}</div></div>', sanitize=False).classes("w-full")
                     return
@@ -103,6 +103,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
         with editor.buttons:
             ui.button(ctx.t("exercise.check"), icon="task_alt", on_click=do_check) \
                 .props("color=positive dense" + ("" if runnable else " disable"))
-            ui.button(ctx.t("exercise.hint"), icon="lightbulb", on_click=lambda: toggle("hint")).props("dense outline")
+            if ex.hint:
+                ui.button(ctx.t("exercise.hint"), icon="lightbulb", on_click=lambda: toggle("hint"))                     .props("dense outline")
             ui.button(ctx.t("exercise.solution"), icon="visibility", on_click=lambda: toggle("solution")) \
                 .props("dense outline")

@@ -7,7 +7,7 @@ from nicegui import run, ui
 
 from .. import tables
 from ..content import markdown
-from ..content.model import Topic
+from ..content.model import TableSpec, Topic
 from ..db.engine import strip_marks
 from ..tables import PreparedExample, TableData
 from .boxes import render_boxes, render_markdown
@@ -16,34 +16,43 @@ from .result_table import render_table
 from .sql_editor import SqlEditor
 
 
-def task_bar(ctx: PageContext, text: str, label_key: str = "example.task") -> None:
-    inner = markdown.render(text).removeprefix("<p>").removesuffix("</p>\n").removesuffix("</p>")
-    ui.html(f'<div class="task"><span class="task-label">{html.escape(ctx.t(label_key))}</span>{inner}</div>',
+def _inline(text: str) -> str:
+    return markdown.render(text).strip().removeprefix("<p>").removesuffix("</p>")
+
+
+def task_bar(ctx: PageContext, text: str, label: str) -> None:
+    ui.html(f'<div class="task"><span class="task-label">{html.escape(label)}</span>{_inline(text)}</div>',
             sanitize=False).classes("w-full")
 
 
-def _table(ctx: PageContext, data: TableData | None, caption: str | None) -> None:
+def _legend(ctx: PageContext, spec: TableSpec | None) -> str | None:
+    return _inline(ctx.tr(spec.legend)) if spec is not None and spec.legend else None
+
+
+def _table(ctx: PageContext, data: TableData | None, caption: str | None, legend: str | None = None) -> None:
     if data is None:
         return
     render_table(data, caption, empty_text=ctx.t("result.empty"),
                  truncated_text=ctx.t("result.truncated", n=len(data.rows)),
-                 stored_text=ctx.t("example.stored", engine=ctx.t("engine.postgres")))
+                 stored_text=ctx.t("example.stored", engine=ctx.t("engine.postgres")),
+                 legend_html=legend if data.styling else None)
 
 
-def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample) -> None:
+def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number: int) -> None:
     ex = prep.example
     with ui.column().classes("example-card w-full gap-1 my-3"):
         if ex.intro:
             render_markdown(ctx.tr(ex.intro))
-        task_bar(ctx, ctx.tr(ex.task))
+        task_bar(ctx, ctx.tr(ex.task), ctx.t("example.title", n=number))
         src_caption = ctx.tr(ex.source.caption) if ex.source and ex.source.caption else ctx.t("example.source")
         res_caption = ctx.tr(ex.result.caption) if ex.result.caption else ctx.t("example.result")
         if ex.expect_error:
             res_caption = ctx.t("example.error_result")
         side = ex.layout == "side-by-side" and prep.source is not None
 
+        src_legend, res_legend = _legend(ctx, ex.source), _legend(ctx, ex.result)
         if prep.source is not None and not side:
-            _table(ctx, prep.source, src_caption)
+            _table(ctx, prep.source, src_caption, src_legend)
         ui.html(markdown.sql_block(ex.sql), sanitize=False).classes("w-full")
         if not prep.runnable:
             ui.label(ctx.t("example.not_runnable", engine=ctx.t(f"engine.{ctx.engine.name}"))) \
@@ -52,12 +61,12 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample) -> Non
         with result_box:
             if side:
                 with ui.column().classes("gap-0"):
-                    _table(ctx, prep.source, src_caption)
+                    _table(ctx, prep.source, src_caption, src_legend)
                 ui.icon("arrow_forward").classes("text-2xl text-grey-6 self-center")
             result_holder = ui.column().classes("gap-0")
             with result_holder:
                 if ex.show_result:
-                    _table(ctx, prep.result, res_caption)
+                    _table(ctx, prep.result, res_caption, res_legend)
 
         async def rerun() -> None:
             tables.clear_cache()
@@ -65,7 +74,7 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample) -> Non
                                        Topic(id=topic.id, group=topic.group, title=topic.title, examples=[ex]))
             result_holder.clear()
             with result_holder:
-                _table(ctx, fresh[0].result, res_caption)
+                _table(ctx, fresh[0].result, res_caption, res_legend)
             ui.notify(ctx.t("example.rerun_done"), type="positive", position="bottom", timeout=1200)
 
         editor_holder = ui.column().classes("w-full gap-1")

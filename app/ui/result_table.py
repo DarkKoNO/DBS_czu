@@ -58,7 +58,7 @@ def error_html(message: str) -> str:
 
 
 def render_table(data: TableData, caption: str | None = None, *, empty_text: str, truncated_text: str = "",
-                 stored_text: str | None = None) -> None:
+                 stored_text: str | None = None, legend_html: str | None = None) -> None:
     with ui.column().classes("gap-0 max-w-full"):
         if caption or (data.stored and stored_text):
             badge = f' <span class="stored-badge">{html.escape(stored_text)}</span>' if data.stored and stored_text else ""
@@ -68,3 +68,5 @@ def render_table(data: TableData, caption: str | None = None, *, empty_text: str
             if not data.columns:
                 return
         ui.html(table_html(data, empty_text=empty_text, truncated_text=truncated_text), sanitize=False)
+        if legend_html:
+            ui.html(f'<div class="rt-legend">{legend_html}</div>', sanitize=False)

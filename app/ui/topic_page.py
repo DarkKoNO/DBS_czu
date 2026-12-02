@@ -6,9 +6,10 @@ import html
 from nicegui import run, ui
 
 from .. import tables
+from ..content import markdown
 from ..state import AppState
 from .boxes import render_boxes, render_markdown
-from .erd import render_erd
+from .erd import render_erd, render_erd_button
 from .example_card import render_example
 from .exercise_card import render_exercise
 from .layout import frame
@@ -25,7 +26,9 @@ async def topic_page(state: AppState, topic_id: str) -> None:
     title = item.title if topic is None else topic.title
     with frame(state, active=topic_id, crumbs=[_tr(state, group.title), _tr(state, item.title)],
                title=_tr(state, title)) as ctx:
-        ui.html(f"<h1>{html.escape(ctx.tr(title))}</h1>", sanitize=False)
+        erd_button = topic is not None and not topic.errors and topic.show_erd
+        h1_class = ' class="below-erd-btn"' if erd_button else ""
+        ui.html(f"<h1{h1_class}>{html.escape(ctx.tr(title))}</h1>", sanitize=False)
         if topic is None:
             with ui.card().props("flat bordered").classes("w-full"):
                 ui.label(ctx.t("topic.coming")).classes("text-lg")
@@ -42,6 +45,9 @@ async def topic_page(state: AppState, topic_id: str) -> None:
             ui.label(ctx.t("topic.lecture", ref=topic.lecture)).classes("text-xs text-grey-7")
         if topic.show_erd:
             render_erd(ctx, topic.tables, expanded=topic.erd_expanded)
+            render_erd_button(ctx, topic.tables)
+        if topic.overview:
+            render_overview(ctx, topic.overview)
         if topic.theory:
             render_markdown(ctx.tr(topic.theory))
         if topic.more:
@@ -57,8 +63,8 @@ async def topic_page(state: AppState, topic_id: str) -> None:
             prepared = await run.io_bound(tables.prepare_topic, ctx.engine, ctx.engine.pristine(), topic)
             holder.clear()
             with holder:
-                for prep in prepared:
-                    render_example(ctx, topic, prep)
+                for i, prep in enumerate(prepared, 1):
+                    render_example(ctx, topic, prep, i)
         if topic.after:
             render_markdown(ctx.tr(topic.after))
         if topic.exercises:
@@ -66,6 +72,15 @@ async def topic_page(state: AppState, topic_id: str) -> None:
             ui.label(ctx.t("topic.exercises_info")).classes("text-sm text-grey-7")
             for i, ex in enumerate(topic.exercises, 1):
                 render_exercise(ctx, ex, str(i), on_solved=lambda: ui.notify("✓", type="positive"))
+
+
+def render_overview(ctx, overview) -> None:
+    rows = "".join(
+        f'<div class="ov-label">{html.escape(ctx.t(f"overview.{k}"))}</div>'
+        f'<div class="ov-text st-md">{markdown.render(ctx.tr(getattr(overview, k)))}</div>'
+        for k in ("what", "why", "when"))
+    ui.html(f'<div class="overview"><div class="ov-title">{html.escape(ctx.t("overview.title"))}</div>'
+            f'<div class="ov-grid">{rows}</div></div>', sanitize=False).classes("w-full")
 
 
 def _tr(state: AppState, text) -> str:

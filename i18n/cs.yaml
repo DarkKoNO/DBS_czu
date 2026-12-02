@@ -25,6 +25,8 @@ box.engine: "V {engine}"
 erd.title: Datový model (ERD)
 erd.used: "tabulky na této stránce: {tables}"
 erd.hint: Kliknutím na tabulku zobrazíš její sloupce a data.
+erd.show: Datový model
+erd.show_tooltip: Zobrazit datový model (ERD)
 
 topic.not_found: "Stránka '{id}' neexistuje."
 topic.coming: Tato stránka se připravuje.
@@ -32,11 +34,15 @@ topic.coming_info: Obsah se připravuje. Zatím si můžeš cokoli vyzkoušet v 
 topic.content_error: "Stránku nelze zobrazit – v souboru s obsahem {file} je chyba:"
 topic.lecture: "Přednáška: {ref}"
 topic.more: Podrobněji
+overview.title: V kostce
+overview.what: Co to je
+overview.why: K čemu to je
+overview.when: Kdy to použít
 topic.examples: Příklady
 topic.exercises: Cvičení
 topic.exercises_info: Napiš dotaz sám, spusť ho (Ctrl+Enter) a stiskni Zkontrolovat. Pracuješ na vlastní kopii databáze – nic nerozbiješ.
 
-example.task: Úkol
+example.title: "Příklad {n}"
 example.source: Zdroj
 example.result: Výsledek
 example.error_result: Databáze odpoví chybou
@@ -51,7 +57,6 @@ exercise.title: "Cvičení {n}"
 exercise.task: Zadání
 exercise.check: Zkontrolovat
 exercise.hint: Nápověda
-exercise.no_hint: K tomuto cvičení nápověda není – projdi si ještě jednou příklady výše.
 exercise.solution: Řešení
 exercise.solution_info: Jedno správné řešení. Jiné dotazy se stejným výsledkem jsou také správně.
 exercise.copy_solution: Zkopírovat do editoru

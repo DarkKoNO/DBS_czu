@@ -25,6 +25,8 @@ box.engine: "In {engine}"
 erd.title: Data model (ERD)
 erd.used: "tables on this page: {tables}"
 erd.hint: Click a table to see its columns and data.
+erd.show: Data model
+erd.show_tooltip: Show the data model (ERD)
 
 topic.not_found: "Page '{id}' does not exist."
 topic.coming: This page is coming soon.
@@ -32,11 +34,15 @@ topic.coming_info: The content is being prepared. Meanwhile you can try anything
 topic.content_error: "This page cannot be shown – there is an error in the content file {file}:"
 topic.lecture: "Lecture: {ref}"
 topic.more: More detail
+overview.title: In a nutshell
+overview.what: What it is
+overview.why: What it is for
+overview.when: When to use it
 topic.examples: Examples
 topic.exercises: Exercises
 topic.exercises_info: Write the query yourself, run it (Ctrl+Enter) and press Check. Your data is your own copy of the database – you cannot break anything.
 
-example.task: Task
+example.title: "Example {n}"
 example.source: Source
 example.result: Result
 example.error_result: The database answers with an error
@@ -51,7 +57,6 @@ exercise.title: "Exercise {n}"
 exercise.task: Task
 exercise.check: Check
 exercise.hint: Hint
-exercise.no_hint: No hint for this exercise – read the examples above once more.
 exercise.solution: Solution
 exercise.solution_info: One correct solution. Other queries giving the same result are correct too.
 exercise.copy_solution: Copy into the editor

@@ -4,6 +4,17 @@ title: {en: How SQL commands are written, cs: Jak se zapisují SQL příkazy}
 tables: [movie, customer]
 lecture: "L6, slides 2–5"
 
+overview:
+  what:
+    en: "Rules for writing SQL commands: upper and lower case, quotes, the semicolon and comments."
+    cs: "Pravidla, jak se píšou příkazy SQL: velká a malá písmena, uvozovky, středník a komentáře."
+  why:
+    en: "If you break them, the database does not understand the command and returns an error – or worse, understands it differently (`\"Frič M.\"` in double quotes is the name of a column, not a text)."
+    cs: "Když je porušíš, databáze příkazu nerozumí a vrátí chybu – nebo hůř, pochopí ho jinak (`\"Frič M.\"` ve dvojitých uvozovkách je název sloupce, ne text)."
+  when:
+    en: "Always – in every command you write."
+    cs: "Vždy – v každém příkazu, který napíšeš."
+
 theory:
   en: |
     - SQL **keywords** (`SELECT`, `FROM`, `WHERE` …) are written in capital letters. This is only a habit –

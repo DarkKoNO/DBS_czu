@@ -4,6 +4,17 @@ title: {en: From relational algebra to SQL, cs: Od relační algebry k SQL}
 tables: [movie, reservation]
 lecture: "L6; study material chapter 7"
 
+overview:
+  what:
+    en: "A translation table between relational algebra (RA) from the previous lectures and SQL."
+    cs: "Převodní tabulka mezi relační algebrou (RA) z předchozích přednášek a jazykem SQL."
+  why:
+    en: "RA and SQL are built on the same operations (selection, projection, join, set operations). If you can write a query in RA, you can rewrite it into SQL – and RA helps you understand what an SQL query does."
+    cs: "RA a SQL stojí na stejných operacích (selekce, projekce, spojení, množinové operace). Když umíš dotaz zapsat v RA, snadno ho přepíšeš do SQL – a RA ti pomůže pochopit, co SQL dotaz dělá."
+  when:
+    en: "When you have a solution in RA and want to write it in SQL, or when you are not sure which SQL construct to use (e.g. \"for all\" = division = double NOT EXISTS)."
+    cs: "Když máš řešení v RA a chceš ho zapsat v SQL, nebo když si nejsi jistý, kterou konstrukci SQL použít (např. „pro všechny“ = dělení = dvojité NOT EXISTS)."
+
 theory:
   en: |
     In the previous lectures you wrote queries in **relational algebra** (RA). SQL is built on the same ideas,

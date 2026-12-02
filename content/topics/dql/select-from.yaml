@@ -4,6 +4,17 @@ title: {en: "SELECT and FROM: columns, *, aliases, expressions", cs: "SELECT a F
 tables: [movie, employee]
 lecture: "L6, Q1–Q3; study material 4.1–4.3, 4.12"
 
+overview:
+  what:
+    en: "`SELECT` and `FROM` are the base of every query: `FROM` says which table we read, `SELECT` says which columns (or computed values) we want to see."
+    cs: "`SELECT` a `FROM` jsou základ každého dotazu: `FROM` říká, ze které tabulky čteme, `SELECT`, které sloupce (nebo vypočtené hodnoty) chceme vidět."
+  why:
+    en: "A table usually has many columns and we need only some of them. SELECT picks just those (projection), can compute new values from them and name them with an alias."
+    cs: "Tabulka mívá mnoho sloupců a nás obvykle zajímá jen několik. SELECT vybere jen je (projekce), umí z nich spočítat nové hodnoty a pojmenovat je aliasem."
+  when:
+    en: "In every query that reads data. Use `SELECT *` only for a quick look at a table; otherwise list the columns you need."
+    cs: "V každém dotazu, který čte data. `SELECT *` jen pro rychlý pohled do tabulky, jinak vypisuj sloupce, které potřebuješ."
+
 theory:
   en: |
     A **query** is a question we ask the database. The answer is always a **table** (it may have one row, many rows
@@ -73,6 +84,9 @@ examples:
     result:
       highlight:
         - {groups: [director, year], only_duplicates: true}
+      legend:
+        en: "Coloured rows are duplicates: the same colour = the same pair (director, year). SQL keeps all of them in the result."
+        cs: "Barevné řádky jsou duplicity: stejná barva = stejná dvojice (režisér, rok). SQL je ve výsledku ponechá všechny."
     layout: side-by-side
     after:
       en: "Look at the coloured rows: **Frič M. 1939** appears three times and **Bínovec V. 1940** twice. SQL **keeps duplicate rows**. This is a big difference from relational algebra, where a relation is a set and duplicates disappear automatically."
@@ -96,6 +110,9 @@ examples:
     result:
       highlight:
         - {cells: {column: salary_eur, color: yellow}}
+      legend:
+        en: "Yellow: the new computed column `salary_eur` (`salary / 25`)."
+        cs: "Žlutě: nový vypočtený sloupec `salary_eur` (`salary / 25`)."
     after:
       en: "Müller H. has no salary (`NULL`), so his salary in euros is also `NULL` – every calculation with NULL gives NULL (see the NULL page)."
       cs: "Müller H. nemá plat (`NULL`), a proto je i jeho plat v eurech `NULL` – každý výpočet s NULL dá NULL (viz stránka o NULL)."

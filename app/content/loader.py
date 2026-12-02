@@ -5,21 +5,25 @@ and the page shows them instead of the content.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from .. import highlight
+from .markdown import render as render_markdown
 from ..db.engine import SAMPLE_TABLES
-from .model import (Box, Content, Example, Exercise, Group, MenuItem, StoredResult, TableSpec,
-                    Text, Topic)
+from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, StoredResult,
+                    TableSpec, Text, Topic)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONTENT_DIR = ROOT / "content"
 BOX_TYPES = {"remember", "warning", "oracle", "tip", "idea", "why", "engine"}
 ENGINES = {"sqlite", "postgres"}
 SPECIAL_PAGES = {"playground": "/playground", "settings": "/settings"}
+OVERVIEW_OPTIONAL_GROUPS = {"start"}     # pages about the site itself, not about an SQL feature
+_TAG = re.compile(r"<[^>]+>")
 
 
 class ContentError(Exception):
@@ -37,6 +41,18 @@ def _text(value: Any, field: str, errors: list[str], required: bool = False) -> 
         return {k: ("" if v is None else str(v)) for k, v in value.items()}
     errors.append(f"field '{field}' must be text or {{en: ..., cs: ...}}")
     return None
+
+
+def _visible(value: Text | None, field: str, errors: list[str]) -> Text | None:
+    """Text that must not render to an empty element (in any of its languages)."""
+    if value is None:
+        return None
+    if not value:
+        errors.append(f"field '{field}' is empty")
+    for lang, text in value.items():
+        if not _TAG.sub("", render_markdown(text)).strip():
+            errors.append(f"field '{field}' ({lang}) is empty")
+    return value
 
 
 def _engines(value: Any, field: str, errors: list[str]) -> list[str] | None:
@@ -58,7 +74,7 @@ def _boxes(value: Any, field: str, errors: list[str]) -> list[Box]:
         if b.get("type") not in BOX_TYPES:
             errors.append(f"{where}.type must be one of {sorted(BOX_TYPES)}")
             continue
-        text = _text(b.get("text"), f"{where}.text", errors, required=True)
+        text = _visible(_text(b.get("text"), f"{where}.text", errors, required=True), f"{where}.text", errors)
         out.append(Box(b["type"], text or {}, _text(b.get("title"), f"{where}.title", errors), b.get("engine")))
     return out
 
@@ -74,7 +90,11 @@ def _table_spec(value: Any, field: str, errors: list[str], need_sql: bool) -> Ta
         errors.append(f"missing field '{field}.sql'")
     for e in highlight.validate_rules(value.get("highlight")):
         errors.append(f"{field}.highlight: {e}")
-    return TableSpec(sql, _text(value.get("caption"), f"{field}.caption", errors), list(value.get("highlight") or []))
+    rules = list(value.get("highlight") or [])
+    legend = _visible(_text(value.get("legend"), f"{field}.legend", errors), f"{field}.legend", errors)
+    if rules and legend is None:
+        errors.append(f"{field}: coloured rows/cells need a 'legend' that explains what the colour marks and why")
+    return TableSpec(sql, _text(value.get("caption"), f"{field}.caption", errors), rules, legend)
 
 
 def _stored(value: Any, field: str, errors: list[str]) -> StoredResult | None:
@@ -108,8 +128,8 @@ def _example(d: Any, where: str, errors: list[str]) -> Example | None:
         source=_table_spec(d.get("source"), f"{w}.source", errors, need_sql=True),
         result=_table_spec(d.get("result"), f"{w}.result", errors, need_sql=False) or TableSpec(),
         layout=layout,
-        intro=_text(d.get("intro"), f"{w}.intro", errors),
-        after=_text(d.get("after"), f"{w}.after", errors),
+        intro=_visible(_text(d.get("intro"), f"{w}.intro", errors), f"{w}.intro", errors),
+        after=_visible(_text(d.get("after"), f"{w}.after", errors), f"{w}.after", errors),
         boxes=_boxes(d.get("boxes"), f"{w}.boxes", errors),
         engines=_engines(d.get("engines"), f"{w}.engines", errors),
         stored_result=_stored(d.get("stored_result"), f"{w}.stored_result", errors),
@@ -138,12 +158,27 @@ def _exercise(d: Any, where: str, errors: list[str]) -> Exercise | None:
         task=_text(d.get("task"), f"{w}.task", errors, required=True) or {},
         solution=d["solution"],
         check=check,
-        hint=_text(d.get("hint"), f"{w}.hint", errors),
-        note=_text(d.get("note"), f"{w}.note", errors),
+        hint=_visible(_text(d.get("hint"), f"{w}.hint", errors), f"{w}.hint", errors),
+        note=_visible(_text(d.get("note"), f"{w}.note", errors), f"{w}.note", errors),
         check_query=d.get("check_query"),
         engines=_engines(d.get("engines"), f"{w}.engines", errors),
         doc_check=bool(d.get("doc_check", True)),
     )
+
+
+def _overview(value: Any, group: str, errors: list[str]) -> Overview | None:
+    if value is None:
+        if group not in OVERVIEW_OPTIONAL_GROUPS:
+            errors.append("missing field 'overview' (what: / why: / when:) – every topic starts with it")
+        return None
+    if not isinstance(value, dict):
+        errors.append("field 'overview' must be a mapping with what: / why: / when:")
+        return None
+    parts = {k: _visible(_text(value.get(k), f"overview.{k}", errors, required=True), f"overview.{k}", errors)
+             for k in ("what", "why", "when")}
+    if any(v is None for v in parts.values()):
+        return None
+    return Overview(**parts)
 
 
 def load_topic(path: Path, known_tables: set[str]) -> Topic:
@@ -178,10 +213,11 @@ def load_topic(path: Path, known_tables: set[str]) -> Topic:
         title=_text(d.get("title"), "title", errors, required=True) or {"en": topic_id},
         tables=list(tables),
         lecture=d.get("lecture"),
-        theory=_text(d.get("theory"), "theory", errors),
-        more=_text(d.get("more"), "more", errors),
+        overview=_overview(d.get("overview"), group, errors),
+        theory=_visible(_text(d.get("theory"), "theory", errors), "theory", errors),
+        more=_visible(_text(d.get("more"), "more", errors), "more", errors),
         boxes=_boxes(d.get("boxes"), "boxes", errors),
-        after=_text(d.get("after"), "after", errors),
+        after=_visible(_text(d.get("after"), "after", errors), "after", errors),
         show_erd=bool(d.get("show_erd", True)),
         erd_expanded=bool(d.get("erd_expanded", False)),
     )

@@ -103,3 +103,50 @@ def test_validation_reports_errors(tmp_path):
     assert any("unknown highlight rule" in e for e in topic.errors)
     bad.write_text("id: [unclosed\n", encoding="utf-8")
     assert load_topic(bad, set(SAMPLE_TABLES)).errors
+
+
+OVERVIEW = "overview: {what: a, why: b, when: c}\n"
+
+
+def _errors(tmp_path, body: str, group: str = "dql") -> list[str]:
+    path = tmp_path / group / "t.yaml"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(f"id: t\ngroup: {group}\ntitle: x\n" + body, encoding="utf-8")
+    return load_topic(path, set(SAMPLE_TABLES)).errors
+
+
+def test_valid_minimal_topic(tmp_path):
+    assert _errors(tmp_path, OVERVIEW) == []
+
+
+def test_overview_required_except_start_pages(tmp_path):
+    assert any("overview" in e for e in _errors(tmp_path, ""))
+    assert any("overview.when" in e for e in _errors(tmp_path, "overview: {what: a, why: b}\n"))
+    assert _errors(tmp_path, "", group="start") == []
+
+
+def test_empty_texts_are_errors(tmp_path):
+    body = OVERVIEW + ("boxes:\n  - {type: tip, text: {en: '', cs: ' '}}\n"
+                       "after: {en: '**  **', cs: x}\n"
+                       "examples:\n  - id: e1\n    task: t\n    sql: SELECT 1\n    intro: {en: '', cs: ''}\n")
+    errors = _errors(tmp_path, body)
+    assert any("boxes[0].text" in e and "(en)" in e for e in errors)
+    assert any("boxes[0].text" in e and "(cs)" in e for e in errors)
+    assert any("'after' (en)" in e for e in errors)
+    assert any(".intro" in e for e in errors)
+
+
+def test_highlight_needs_legend(tmp_path):
+    rule = "result: {highlight: [{cells: {column: a, color: yellow}}]"
+    body = OVERVIEW + f"examples:\n  - id: e1\n    task: t\n    sql: SELECT 1 AS a\n    {rule}}}\n"
+    assert any("legend" in e for e in _errors(tmp_path, body))
+    body = OVERVIEW + f"examples:\n  - id: e1\n    task: t\n    sql: SELECT 1 AS a\n    {rule}, legend: why}}\n"
+    assert _errors(tmp_path, body) == []
+
+
+def test_every_highlighted_table_has_legend(content):
+    for topic in content.topics.values():
+        for ex in topic.examples:
+            for spec in (ex.source, ex.result):
+                if spec is not None and spec.highlight:
+                    assert spec.legend, (topic.id, ex.id)
