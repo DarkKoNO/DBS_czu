@@ -5,11 +5,12 @@ database never change, so they are cached.
 """
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 
 from . import highlight
-from .content.model import Example, StoredResult, TableSpec, Topic
-from .db.engine import Engine, Sandbox, SQLError, StatementResult, split_sql, strip_marks
+from .content.model import Example, Step, StoredResult, TableSpec, Topic
+from .db.engine import Engine, ResetKind, Sandbox, SQLError, StatementResult, split_sql, strip_marks
 
 
 @dataclass
@@ -25,11 +26,22 @@ class TableData:
 
 
 @dataclass
+class StepResult:
+    """Outcome of one step of a transaction scenario."""
+    step: Step
+    data: TableData | None = None      # table returned by the step (SELECT)
+    rowcount: int | None = None        # statement without a table: affected rows (-1 = unknown / OK)
+    error: str | None = None
+    locked: bool = False               # the step waited for a lock of the other session
+
+
+@dataclass
 class PreparedExample:
     example: Example
     runnable: bool
     source: TableData | None = None
     result: TableData | None = None
+    timeline: list[StepResult] | None = None    # transaction scenarios (example.steps)
 
 
 _cache: dict[tuple, tuple[list[str], list[tuple], dict[str, list[bool]]]] = {}
@@ -37,6 +49,7 @@ _cache: dict[tuple, tuple[list[str], list[tuple], dict[str, list[bool]]]] = {}
 
 def clear_cache() -> None:
     _cache.clear()
+    _scenario_cache.clear()
 
 
 def _clean(sql: str) -> str:
@@ -84,6 +97,42 @@ def stored_table(s: StoredResult) -> TableData:
                      empty_statement=bool(s.message) and not s.columns)
 
 
+_scenario_cache: dict[tuple, list[StepResult]] = {}
+_scenario_lock = threading.Lock()
+SCENARIO_SANDBOX = "_scenario"
+
+
+def run_scenario(engine: Engine, steps: list[Step]) -> list[StepResult]:
+    """Run the steps with two real connections (sessions A and B) on a fresh copy of the sample data."""
+    key = (id(engine), tuple((st.session, st.sql) for st in steps))
+    if key in _scenario_cache:
+        return _scenario_cache[key]
+    with _scenario_lock:
+        sandbox = engine.create_sandbox(SCENARIO_SANDBOX)
+        engine.reset(sandbox, ResetKind.ALL)
+        sessions = {"A": engine.open_session(sandbox), "B": engine.open_session(sandbox)}
+        out: list[StepResult] = []
+        try:
+            for st in steps:
+                res = StepResult(st)
+                try:
+                    results = sessions[st.session].run(strip_marks(st.sql))
+                    last = results[-1] if results else None
+                    if last is not None and last.returns_rows:
+                        res.data = TableData(last.columns or [], last.rows, highlight.Styling.empty(len(last.rows)))
+                    elif last is not None:
+                        res.rowcount = last.rowcount
+                except SQLError as e:
+                    res.error, res.locked = e.message, getattr(e, "locked", False)
+                out.append(res)
+        finally:
+            for sess in sessions.values():
+                sess.close()
+            engine.reset(sandbox, ResetKind.ALL)
+    _scenario_cache[key] = out
+    return out
+
+
 def prepare_topic(engine: Engine, sandbox: Sandbox, topic: Topic) -> list[PreparedExample]:
     """Run every example of a topic and compute highlighting (two passes for group colours)."""
     gc = highlight.GroupColors()
@@ -92,6 +141,11 @@ def prepare_topic(engine: Engine, sandbox: Sandbox, topic: Topic) -> list[Prepar
         runnable = ex.engines is None or engine.name in ex.engines
         prep = PreparedExample(ex, runnable)
         parts = []
+        if ex.steps:
+            if runnable:
+                prep.timeline = run_scenario(engine, ex.steps)
+            raw.append((prep, parts))
+            continue
         if not runnable and ex.stored_result:
             prep.result = stored_table(ex.stored_result)
         specs = []

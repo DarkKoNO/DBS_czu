@@ -14,6 +14,7 @@ from .boxes import render_boxes, render_markdown
 from .context import PageContext
 from .result_table import render_table
 from .sql_editor import SqlEditor
+from .transactions import TwoSessionConsole, render_timeline, steps_sql
 
 
 def _inline(text: str) -> str:
@@ -63,6 +64,9 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
             card_head(badge, _inline(ctx.tr(ex.task)))
             if ex.intro:
                 render_markdown(ctx.tr(ex.intro))
+        if ex.steps:
+            _render_scenario(ctx, prep)
+            return
         src_caption = ctx.tr(ex.source.caption) if ex.source and ex.source.caption else ctx.t("example.source")
         res_caption = ctx.tr(ex.result.caption) if ex.result.caption else ctx.t("example.result")
         if ex.expect_error:
@@ -115,3 +119,26 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
         if ex.after:
             render_markdown(ctx.tr(ex.after))
         render_boxes(ctx, ex.boxes)
+
+
+def _render_scenario(ctx: PageContext, prep: PreparedExample) -> None:
+    """Transaction scenario: timeline of sessions A / B (computed with two real connections) + live console."""
+    ex = prep.example
+    if prep.timeline is not None:
+        render_timeline(ctx, prep.timeline)
+    else:
+        ui.label(ctx.t("example.not_runnable", engine=ctx.t(f"engine.{ctx.engine.name}")))             .classes("text-sm text-purple-8")
+    holder = ui.column().classes("w-full gap-1")
+    state = {"open": False}
+
+    def toggle() -> None:
+        holder.clear()
+        if not state["open"]:
+            with holder:
+                TwoSessionConsole(ctx, steps_sql(ex.steps, "A"), steps_sql(ex.steps, "B"))
+        state["open"] = not state["open"]
+
+    ui.button(ctx.t("tx.try"), icon="splitscreen", on_click=toggle).props("dense outline size=sm")
+    if ex.after:
+        render_markdown(ctx.tr(ex.after))
+    render_boxes(ctx, ex.boxes)

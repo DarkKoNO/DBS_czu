@@ -169,3 +169,19 @@ about.engine: Database
 about.sandbox: Your sandbox
 about.content: Content
 about.content_errors: "{n} problem(s) in the content files"
+
+tx.timeline: "Timeline (blue = session A, orange = session B)"
+tx.step: Step
+tx.session: Session
+tx.session_n: "Session {s}"
+tx.command: Command
+tx.result: Result
+tx.note: Explanation
+tx.locked: "waits for a lock of the other session"
+tx.locked_hint: "The other session holds a lock (it has not done COMMIT or ROLLBACK yet). PostgreSQL would wait until the other session ends its transaction; here we give up after a moment. End the transaction of the other session and run the command again."
+tx.try: Try it in two sessions
+tx.try_info: "The editors are prefilled with the first steps of the scenario; type the next commands (e.g. COMMIT) yourself. Two separate connections to your sandbox – like two pgAdmin windows. The transaction stays open between runs until you write COMMIT or ROLLBACK. When you leave the page, unfinished transactions are rolled back."
+tx.in_tx: in a transaction
+tx.autocommit: autocommit
+tx.close: End both sessions (ROLLBACK)
+tx.closed: Sessions ended, unsaved changes rolled back.

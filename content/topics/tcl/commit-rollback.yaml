@@ -1,0 +1,174 @@
+id: commit-rollback
+group: tcl
+title: {en: "Transactions: COMMIT and ROLLBACK", cs: "Transakce: COMMIT a ROLLBACK"}
+tables: [rental, reservation]
+lecture: "L8; study material 18, 18.1–18.2"
+
+overview:
+  what:
+    en: "A **transaction** is a group of commands that belong together and must be done **completely or not at all**. `COMMIT` confirms all its changes, `ROLLBACK` cancels them."
+    cs: "**Transakce** je skupina příkazů, které patří k sobě a musí se provést **celé, nebo vůbec**. `COMMIT` všechny její změny potvrdí, `ROLLBACK` je zruší."
+  why:
+    en: "A bank transfer has two steps: subtract 1000 from account X, add 1000 to account Y. If the computer crashes after the first step, the money would disappear. In a transaction either **both** steps are saved, or **neither**. Until COMMIT, other users also do not see half-finished changes."
+    cs: "Bankovní převod má dva kroky: odečíst 1000 z účtu X, přičíst 1000 na účet Y. Kdyby počítač po prvním kroku spadl, peníze by zmizely. V transakci se uloží buď **oba** kroky, nebo **žádný**. Do COMMIT navíc ostatní uživatelé nevidí napůl hotové změny."
+  when:
+    en: "Whenever several changes must happen together, and whenever you run a dangerous command (UPDATE / DELETE) – look at the result first, then COMMIT or ROLLBACK."
+    cs: "Kdykoli se má několik změn provést společně a kdykoli spouštíš nebezpečný příkaz (UPDATE / DELETE) – nejdřív se podívej na výsledek, pak COMMIT nebo ROLLBACK."
+
+theory:
+  en: |
+    | Command | Meaning |
+    |---|---|
+    | `BEGIN` (or `START TRANSACTION`) | starts a transaction (PostgreSQL, SQLite); in Oracle a transaction starts automatically with the first DML command |
+    | `COMMIT` | confirms all changes of the transaction: they are saved permanently and from now on other sessions can see them |
+    | `ROLLBACK` | cancels all changes of the transaction – the data looks as before the transaction |
+    | `SAVEPOINT name` | marks a point inside the transaction (page *SAVEPOINT*) |
+    | `ROLLBACK TO SAVEPOINT name` | cancels only the changes made after the savepoint; the transaction continues |
+
+    - COMMIT and ROLLBACK always apply to **all** changes of the transaction – no matter how many commands or rows.
+    - Until COMMIT, **other sessions see the old values**. The session that made the changes already sees the new ones.
+    - When two sessions want to change **the same row**, the second one has to **wait** until the first one finishes (COMMIT or ROLLBACK).
+  cs: |
+    | Příkaz | Význam |
+    |---|---|
+    | `BEGIN` (nebo `START TRANSACTION`) | zahájí transakci (PostgreSQL, SQLite); v Oracle začne transakce automaticky prvním příkazem DML |
+    | `COMMIT` | potvrdí všechny změny transakce: uloží se trvale a od této chvíle je vidí i ostatní relace |
+    | `ROLLBACK` | zruší všechny změny transakce – data vypadají jako před transakcí |
+    | `SAVEPOINT název` | označí bod uvnitř transakce (stránka *SAVEPOINT*) |
+    | `ROLLBACK TO SAVEPOINT název` | zruší jen změny provedené po bodu uložení; transakce pokračuje |
+
+    - COMMIT a ROLLBACK se vždy týkají **všech** změn transakce – bez ohledu na počet příkazů a řádků.
+    - Do COMMIT **ostatní relace vidí staré hodnoty**. Relace, která změny provedla, už vidí nové.
+    - Když chtějí dvě relace změnit **stejný řádek**, druhá musí **počkat**, než první skončí (COMMIT nebo ROLLBACK).
+
+boxes:
+  - type: remember
+    title: {en: "Sessions", cs: "Relace"}
+    text:
+      en: "A **session** is one connection to the database – e.g. one pgAdmin window. The examples on this page were computed with two real connections, A and B. Click **Try it in two sessions** to open your own two sessions; their transactions stay open between runs."
+      cs: "**Relace** (session) je jedno připojení k databázi – např. jedno okno pgAdminu. Příklady na této stránce byly spočítány se dvěma skutečnými připojeními, A a B. Klikni na **Vyzkoušet ve dvou relacích** a otevři si vlastní dvě relace; jejich transakce zůstávají otevřené i mezi spuštěními."
+
+examples:
+  - id: tx-commit-visibility
+    doc_check: false
+    title: {en: "COMMIT – when do others see my changes?", cs: "COMMIT – kdy ostatní uvidí moje změny?"}
+    task:
+      en: "Two people work with the database at the same time. Session A changes the price of the rental of copy 2 from 80 to 100."
+      cs: "S databází pracují současně dva lidé. Relace A změní cenu výpůjčky kopie 2 z 80 na 100."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "A starts a transaction", cs: "A zahájí transakci"}
+      - session: A
+        sql: UPDATE rental SET price = 100 WHERE copy_n = 2;
+        note: {en: "A changes the price (not committed yet)", cs: "A změní cenu (zatím nepotvrzeno)"}
+      - session: A
+        sql: SELECT price FROM rental WHERE copy_n = 2;
+        note: {en: "A sees its own new value", cs: "A vidí svou novou hodnotu"}
+      - session: B
+        sql: SELECT price FROM rental WHERE copy_n = 2;
+        note: {en: "B still sees the **old** value", cs: "B stále vidí **starou** hodnotu"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "A confirms the change", cs: "A změnu potvrdí"}
+      - session: B
+        sql: SELECT price FROM rental WHERE copy_n = 2;
+        note: {en: "now B sees the new value", cs: "teď už B vidí novou hodnotu"}
+
+  - id: tx-rollback
+    doc_check: false
+    title: {en: "ROLLBACK – undo everything", cs: "ROLLBACK – vrátit všechno"}
+    task:
+      en: "A deletes reservations – and forgets WHERE."
+      cs: "A maže rezervace – a zapomene na WHERE."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "start a transaction", cs: "zahájení transakce"}
+      - session: A
+        sql: SELECT COUNT(*) FROM reservation;
+        note: {en: "6 reservations", cs: "6 rezervací"}
+      - session: A
+        sql: DELETE FROM reservation;
+        note: {en: "oops – forgot WHERE!", cs: "jejda – chybí WHERE!"}
+      - session: A
+        sql: SELECT COUNT(*) FROM reservation;
+        note: {en: "all gone …", cs: "všechno pryč …"}
+      - session: A
+        sql: ROLLBACK;
+        note: {en: "cancel the transaction", cs: "zrušení transakce"}
+      - session: A
+        sql: SELECT COUNT(*) FROM reservation;
+        note: {en: "everything is back", cs: "všechno je zpět"}
+    after:
+      en: "This is why it is a good habit to run dangerous commands (UPDATE / DELETE) inside a transaction and look at the result **before** COMMIT."
+      cs: "Proto je dobrým zvykem spouštět nebezpečné příkazy (UPDATE / DELETE) v transakci a výsledek si prohlédnout **před** COMMIT."
+
+  - id: tx-lock
+    doc_check: false
+    title: {en: "Two sessions change the same row", cs: "Dvě relace mění stejný řádek"}
+    task:
+      en: "A and B both want to change the price of the rental of copy 2."
+      cs: "A i B chtějí změnit cenu výpůjčky kopie 2."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "A starts a transaction", cs: "A zahájí transakci"}
+      - session: A
+        sql: UPDATE rental SET price = 100 WHERE copy_n = 2;
+        note: {en: "A locks the row (until the end of its transaction)", cs: "A řádek zamkne (do konce své transakce)"}
+      - session: B
+        sql: UPDATE rental SET price = 90 WHERE copy_n = 2;
+        expect_error: true
+        note: {en: "B must **wait** for A", cs: "B musí **čekat** na A"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "A finishes – the lock is released", cs: "A skončí – zámek se uvolní"}
+      - session: B
+        sql: UPDATE rental SET price = 90 WHERE copy_n = 2;
+        note: {en: "now B can change the row", cs: "teď už B řádek změnit může"}
+      - session: B
+        sql: SELECT price FROM rental WHERE copy_n = 2;
+        note: {en: "the last committed change wins", cs: "vyhraje poslední potvrzená změna"}
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "PostgreSQL locks only the changed **row** and B really waits until A ends (other rows can be changed meanwhile). SQLite locks the **whole database** for writing; here B gives up after a moment instead of waiting, so step 3 shows *waits for a lock*."
+          cs: "PostgreSQL zamyká jen měněný **řádek** a B opravdu čeká, než A skončí (jiné řádky lze mezitím měnit). SQLite zamyká pro zápis **celou databázi**; B tu místo čekání po chvíli to vzdá, proto krok 3 ukazuje *čeká na zámek*."
+      - type: tip
+        text:
+          en: "Transactions are covered systematically (ACID properties, isolation levels, locking) in a later lecture."
+          cs: "Transakce se systematicky probírají (vlastnosti ACID, úrovně izolace, zamykání) v pozdější přednášce."
+
+exercises:
+  - id: commit-rollback-ex-1
+    task:
+      en: "Write a transaction that moves the reservation of customer 102 for the movie Kristián to customer 103 and adds a new reservation of Kristián for customer 101. Show the reservations of Kristián at the end. (Start with BEGIN and end with COMMIT.)"
+      cs: "Napiš transakci, která převede rezervaci zákazníka 102 na film Kristián na zákazníka 103 a přidá novou rezervaci Kristiána pro zákazníka 101. Na konci zobraz rezervace Kristiána. (Začni BEGIN a skonči COMMIT.)"
+    solution: |
+      BEGIN;
+      UPDATE reservation SET customer_n = 103
+      WHERE name_m = 'Kristián' AND customer_n = 102;
+      INSERT INTO reservation VALUES ('Kristián', 101);
+      COMMIT;
+
+      SELECT * FROM reservation WHERE name_m = 'Kristián' ORDER BY customer_n;
+    check_query: SELECT * FROM reservation WHERE name_m = 'Kristián' ORDER BY customer_n;
+    hint: {en: "BEGIN; UPDATE …; INSERT …; COMMIT;", cs: "BEGIN; UPDATE …; INSERT …; COMMIT;"}
+    note:
+      en: "The check is always rolled back at the end, so your COMMIT does not change the data of your sandbox."
+      cs: "Kontrola se na konci vždy vrátí zpět, takže tvůj COMMIT data sandboxu nezmění."
+  - id: commit-rollback-ex-2
+    doc_check: false
+    task:
+      en: "In a transaction, raise all rental prices by 50, then change your mind and cancel the transaction. Finally show the prices of all rentals (ordered by copy_n) – they must be unchanged."
+      cs: "V transakci zvyš všechny ceny výpůjček o 50, pak si to rozmysli a transakci zruš. Nakonec zobraz ceny všech výpůjček (seřazené podle copy_n) – musí být nezměněné."
+    solution: |
+      BEGIN;
+      UPDATE rental SET price = price + 50;
+      ROLLBACK;
+
+      SELECT copy_n, price FROM rental ORDER BY copy_n;
+    check: ordered
+    hint: {en: "BEGIN; UPDATE …; ROLLBACK; SELECT …", cs: "BEGIN; UPDATE …; ROLLBACK; SELECT …"}

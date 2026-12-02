@@ -144,6 +144,23 @@ body.body--dark .menu-item.active { color: #9cc3ea; }
 .tw-body { padding: 6px 8px; overflow: auto; resize: both; max-height: 60vh; min-height: 60px; width: 520px; }
 .tw-meta { font-size: .8em; color: #666; }
 .tw-colhead { font-weight: 600; } .tw-coltype { font-weight: 400; font-size: .78em; opacity: .85; }
+/* transactions: sessions A (blue) and B (orange) */
+.tx-badge { display:inline-block; min-width:1.6em; text-align:center; font-weight:700; border-radius:4px;
+  padding:0 .35em; color:#fff; }
+.tx-badge.tx-a { background:#2E75B6; } .tx-badge.tx-b { background:#C55A11; }
+table.tx-timeline tr.tx-a td:first-child { border-left:4px solid #2E75B6; }
+table.tx-timeline tr.tx-b td:first-child { border-left:4px solid #C55A11; }
+table.tx-timeline { width:100%; }
+table.tx-timeline > tbody > tr > td { vertical-align:top; white-space:normal; }
+table.tx-timeline td.tx-cmd { min-width:18em; }
+table.tx-timeline pre.tx-sql { margin:0; padding:.15em .4em; white-space:pre-wrap; font-size:.9em; }
+.tx-value { font-family:monospace; font-weight:600; }
+.tx-msg { color:#555; font-size:.9em; }
+.tx-error { color:#b00020; font-family:monospace; font-size:.85em; }
+.tx-locked { color:#C55A11; font-weight:600; }
+.tx-console { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:1rem; }
+.tx-pane { border-top:4px solid #2E75B6; padding-top:.4rem; }
+.tx-pane.tx-b { border-top-color:#C55A11; }
 """
 
 JS = r"""

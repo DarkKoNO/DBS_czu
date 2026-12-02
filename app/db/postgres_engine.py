@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from typing import Any, Iterator
 
 from .engine import (DATA_SQL, SAMPLE_TABLES, SCHEMA_DIR, ColumnInfo, ForeignKey, ResetKind,
-                     Sandbox, SQLError, StatementResult, TableInfo, is_tcl, split_sql)
+                     Sandbox, SQLError, StatementResult, TableInfo, TclEmulator, is_tcl, split_sql)
 
 try:
     import psycopg
@@ -145,9 +145,13 @@ class PostgresEngine:
             with self._conn() as conn:
                 conn.execute(pgsql.SQL("SET search_path TO {}").format(pgsql.Identifier(_ident(session.location))))
                 conn.execute(f"SET LOCAL statement_timeout = {int(self.timeout_s * 1000)}")
+                tcl = TclEmulator() if rollback else None
                 try:
                     for index, stmt in enumerate(split_sql(sql)):
-                        if rollback and is_tcl(stmt):
+                        if tcl is not None and is_tcl(stmt):
+                            for inner in tcl.translate(stmt):
+                                conn.execute(inner)
+                            results.append(StatementResult(stmt, None, [], -1))
                             continue
                         cur = conn.execute(stmt)
                         if cur.description is not None:
@@ -170,6 +174,11 @@ class PostgresEngine:
         except psycopg.OperationalError as e:
             raise SQLError(self._message(e), stmt, index, results) from None
         return results
+
+    def open_session(self, session: Sandbox) -> "PostgresLiveSession":
+        if session.pristine:
+            raise ValueError("live sessions are not allowed on the pristine schema")
+        return PostgresLiveSession(self, session)
 
     # ------------------------------------------------------------------ metadata
     def tables(self, session: Sandbox) -> list[TableInfo]:
@@ -272,3 +281,51 @@ class PostgresEngine:
     def describe(self) -> str:
         p = self.params
         return f"PostgreSQL {p['user']}@{p['host']}:{p['port']}/{p['dbname']} (schema {self.schema})"
+
+
+class PostgresLiveSession:
+    """An open connection in autocommit mode; BEGIN … COMMIT / ROLLBACK typed by the user span several runs."""
+
+    LOCK_WAIT_MS = 2000      # a row locked by the other session: wait a moment, then report it
+
+    def __init__(self, engine: PostgresEngine, session: Sandbox) -> None:
+        self.engine = engine
+        try:
+            self.conn = psycopg.connect(**engine.params, connect_timeout=5, autocommit=True)
+            self.conn.execute(pgsql.SQL("SET search_path TO {}").format(pgsql.Identifier(_ident(session.location))))
+            self.conn.execute(f"SET statement_timeout = {int(engine.timeout_s * 1000)}")
+            self.conn.execute(f"SET lock_timeout = {self.LOCK_WAIT_MS}")
+        except psycopg.Error as e:
+            raise SQLError(engine._message(e)) from None
+
+    @property
+    def in_transaction(self) -> bool:
+        return self.conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE
+
+    def run(self, sql: str) -> list[StatementResult]:
+        results: list[StatementResult] = []
+        index, stmt = 0, ""
+        try:
+            for index, stmt in enumerate(split_sql(sql)):
+                cur = self.conn.execute(stmt)
+                if cur.description is not None:
+                    rows = cur.fetchmany(self.engine.max_rows + 1)
+                    truncated = len(rows) > self.engine.max_rows
+                    rows = [tuple(r) for r in rows[:self.engine.max_rows]]
+                    results.append(StatementResult(stmt, [d.name for d in cur.description], rows, len(rows), truncated))
+                else:
+                    results.append(StatementResult(stmt, None, [], cur.rowcount))
+        except psycopg.Error as e:
+            locked = isinstance(e, psycopg.errors.LockNotAvailable)
+            timeout = isinstance(e, psycopg.errors.QueryCanceled) and not locked
+            msg = (f"query interrupted: it ran longer than {self.engine.timeout_s:g} s" if timeout
+                   else self.engine._message(e))
+            raise SQLError(msg, stmt, index, results, timeout=timeout, locked=locked) from None
+        return results
+
+    def close(self) -> None:
+        try:
+            if self.in_transaction:
+                self.conn.rollback()
+        finally:
+            self.conn.close()

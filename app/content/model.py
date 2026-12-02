@@ -57,6 +57,15 @@ class StoredResult:
 
 
 @dataclass
+class Step:
+    """One step of a transaction scenario: a command typed in session A or B."""
+    session: str                       # "A" | "B"
+    sql: str
+    note: Text | None = None
+    expect_error: bool = False         # e.g. the row is locked by the other session
+
+
+@dataclass
 class Example:
     id: str
     task: Text
@@ -73,6 +82,7 @@ class Example:
     expect_error: bool = False
     show_result: bool = True
     doc_check: bool = True             # compare with the study document in tests (false = new / no table there)
+    steps: list[Step] = field(default_factory=list)   # transaction scenario (sessions A / B) instead of one SQL
 
 
 @dataclass

@@ -1,0 +1,94 @@
+id: autocommit
+group: tcl
+title: {en: "Autocommit and transactions with DDL", cs: "Autocommit a transakce s DDL"}
+tables: [rental]
+lecture: "L8; study material 18, 18.4"
+
+overview:
+  what:
+    en: "**Autocommit** is a client setting: when it is on, every single command is committed immediately after it runs. **DDL** commands (CREATE, ALTER, DROP) behave differently in transactions in different databases."
+    cs: "**Autocommit** je nastavení klienta: když je zapnutý, každý jednotlivý příkaz se potvrdí hned po provedení. Příkazy **DDL** (CREATE, ALTER, DROP) se v transakcích chovají v různých databázích různě."
+  why:
+    en: "Whether you must write COMMIT – and whether ROLLBACK can still save you – depends on these two things. A wrong assumption means either lost work (forgotten COMMIT) or changes you cannot undo."
+    cs: "Na těchto dvou věcech závisí, zda musíš psát COMMIT – a zda tě ROLLBACK ještě zachrání. Chybný předpoklad znamená buď ztracenou práci (zapomenutý COMMIT), nebo změny, které nejde vrátit."
+  when:
+    en: "Always know your client: psql, pgAdmin and DBeaver have autocommit **on** by default, Oracle SQL Developer and SQL*Plus **off**. On this site every session starts in autocommit; `BEGIN` starts a transaction."
+    cs: "Vždy znej svého klienta: psql, pgAdmin a DBeaver mají autocommit ve výchozím stavu **zapnutý**, Oracle SQL Developer a SQL*Plus **vypnutý**. Na tomto webu začíná každá relace v režimu autocommit; `BEGIN` zahájí transakci."
+
+theory:
+  en: |
+    - **autocommit on**: every single command is committed immediately – unless you start a transaction yourself with `BEGIN`.
+    - **autocommit off**: changes wait until you write COMMIT or ROLLBACK (a transaction starts automatically with the first command).
+    - **Oracle:** every DDL command (CREATE, ALTER, DROP) and DCL command (GRANT, REVOKE) performs an **implicit COMMIT** – before and after itself. Everything you did before in the transaction is committed too and cannot be rolled back.
+    - **PostgreSQL** (and SQLite): DDL is transactional – `BEGIN; DROP TABLE x; ROLLBACK;` brings the table back. (A few commands, e.g. `CREATE DATABASE`, cannot run inside a transaction.)
+  cs: |
+    - **autocommit zapnutý**: každý jednotlivý příkaz se potvrdí okamžitě – pokud sám nezahájíš transakci příkazem `BEGIN`.
+    - **autocommit vypnutý**: změny čekají, dokud nenapíšeš COMMIT nebo ROLLBACK (transakce začne automaticky prvním příkazem).
+    - **Oracle:** každý příkaz DDL (CREATE, ALTER, DROP) a DCL (GRANT, REVOKE) provede **implicitní COMMIT** – před sebou i po sobě. Vše, co jsi v transakci udělal předtím, se tím také potvrdí a nejde vrátit.
+    - **PostgreSQL** (i SQLite): DDL je transakční – `BEGIN; DROP TABLE x; ROLLBACK;` tabulku vrátí. (Několik příkazů, např. `CREATE DATABASE`, uvnitř transakce běžet nemůže.)
+
+examples:
+  - id: tx-autocommit
+    doc_check: false
+    title: {en: "Autocommit vs. BEGIN", cs: "Autocommit vs. BEGIN"}
+    task:
+      en: "Session A first changes a price without BEGIN, then with BEGIN – and tries ROLLBACK."
+      cs: "Relace A nejdřív změní cenu bez BEGIN, pak s BEGIN – a zkusí ROLLBACK."
+    steps:
+      - session: A
+        sql: UPDATE rental SET price = 100 WHERE copy_n = 2;
+        note: {en: "autocommit – committed at once", cs: "autocommit – ihned potvrzeno"}
+      - session: B
+        sql: SELECT price FROM rental WHERE copy_n = 2;
+        note: {en: "B already sees the new value", cs: "B už vidí novou hodnotu"}
+      - session: A
+        sql: BEGIN;
+        note: {en: "now A starts a transaction", cs: "teď A zahájí transakci"}
+      - session: A
+        sql: UPDATE rental SET price = 120 WHERE copy_n = 2;
+        note: {en: "not committed", cs: "nepotvrzeno"}
+      - session: B
+        sql: SELECT price FROM rental WHERE copy_n = 2;
+        note: {en: "B sees the committed 100", cs: "B vidí potvrzenou hodnotu 100"}
+      - session: A
+        sql: ROLLBACK;
+        note: {en: "cancels only the change made after BEGIN", cs: "zruší jen změnu provedenou po BEGIN"}
+      - session: A
+        sql: SELECT price FROM rental WHERE copy_n = 2;
+        note: {en: "100 – the autocommitted change cannot be undone", cs: "100 – změnu potvrzenou autocommitem nejde vrátit"}
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "A ROLLBACK without an open transaction does nothing: PostgreSQL answers with the warning *there is no transaction in progress*, SQLite with the error *cannot rollback – no transaction is active*."
+          cs: "ROLLBACK bez otevřené transakce nic neudělá: PostgreSQL odpoví varováním *there is no transaction in progress*, SQLite chybou *cannot rollback – no transaction is active*."
+
+  - id: tx-ddl
+    doc_check: false
+    title: {en: "DDL inside a transaction (PostgreSQL, SQLite)", cs: "DDL uvnitř transakce (PostgreSQL, SQLite)"}
+    task:
+      en: "Create a table and insert a row in a transaction, then roll it back."
+      cs: "V transakci vytvoř tabulku a vlož řádek, pak vše vrať."
+    steps:
+      - session: A
+        sql: BEGIN;
+      - session: A
+        sql: CREATE TABLE note (id INTEGER PRIMARY KEY, text VARCHAR(50));
+        note: {en: "DDL inside the transaction", cs: "DDL uvnitř transakce"}
+      - session: A
+        sql: INSERT INTO note VALUES (1, 'hello');
+      - session: A
+        sql: SELECT * FROM note;
+        note: {en: "the table exists for A", cs: "pro A tabulka existuje"}
+      - session: A
+        sql: ROLLBACK;
+        note: {en: "cancel everything – including CREATE TABLE", cs: "zrušit vše – včetně CREATE TABLE"}
+      - session: A
+        sql: SELECT * FROM note;
+        expect_error: true
+        note: {en: "the table is gone", cs: "tabulka zmizela"}
+    boxes:
+      - type: oracle
+        text:
+          en: "In Oracle the same steps end differently: `CREATE TABLE` commits implicitly, so after ROLLBACK the table **still exists**, and the INSERT made after it is rolled back. Even worse: changes made **before** the CREATE TABLE are committed by it too."
+          cs: "V Oracle stejné kroky skončí jinak: `CREATE TABLE` implicitně potvrdí, takže po ROLLBACK tabulka **stále existuje** a vrátí se jen INSERT provedený po ní. Ještě horší: změny provedené **před** CREATE TABLE se tím potvrdí také."

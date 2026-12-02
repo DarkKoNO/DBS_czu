@@ -1,0 +1,129 @@
+id: savepoint
+group: tcl
+title: {en: "SAVEPOINT – undo only a part", cs: "SAVEPOINT – vrátit jen část"}
+tables: [movie]
+lecture: "L8; study material 18.3"
+
+overview:
+  what:
+    en: "`SAVEPOINT name` marks a point inside a transaction. `ROLLBACK TO SAVEPOINT name` cancels only the changes made after this point; the transaction continues and the earlier changes stay."
+    cs: "`SAVEPOINT název` označí bod uvnitř transakce. `ROLLBACK TO SAVEPOINT název` zruší jen změny provedené po tomto bodu; transakce pokračuje a dřívější změny zůstanou."
+  why:
+    en: "In a long transaction one step can go wrong. Without savepoints the only choice would be to cancel **everything** with ROLLBACK."
+    cs: "V dlouhé transakci se může jeden krok pokazit. Bez bodů uložení by jediná možnost byla zrušit **všechno** pomocí ROLLBACK."
+  when:
+    en: "Before a risky step inside a bigger transaction. `RELEASE SAVEPOINT name` removes the mark when it is no longer needed (the changes stay)."
+    cs: "Před riskantním krokem uvnitř větší transakce. `RELEASE SAVEPOINT název` značku odstraní, když už není potřeba (změny zůstanou)."
+
+theory:
+  en: |
+    ```sql
+    BEGIN;
+      ... changes 1 ...
+      SAVEPOINT s1;
+      ... changes 2 ...
+      ROLLBACK TO SAVEPOINT s1;   -- cancels changes 2, keeps changes 1
+    COMMIT;                       -- saves changes 1
+    ```
+  cs: |
+    ```sql
+    BEGIN;
+      ... změny 1 ...
+      SAVEPOINT s1;
+      ... změny 2 ...
+      ROLLBACK TO SAVEPOINT s1;   -- zruší změny 2, změny 1 zůstanou
+    COMMIT;                       -- uloží změny 1
+    ```
+
+examples:
+  - id: tx-savepoint
+    doc_check: false
+    title: {en: "Undo only the wrong UPDATE", cs: "Vrátit jen chybný UPDATE"}
+    task:
+      en: "A inserts a new movie, then makes a wrong change and undoes only that one."
+      cs: "A vloží nový film, pak udělá chybnou změnu a vrátí jen ji."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "start a transaction", cs: "zahájení transakce"}
+      - session: A
+        sql: INSERT INTO movie VALUES ('Hej rup!', 'Frič M.', 1934);
+        note: {en: "a new movie", cs: "nový film"}
+      - session: A
+        sql: SAVEPOINT before_update;
+        note: {en: "mark a point", cs: "označení bodu"}
+      - session: A
+        sql: UPDATE movie SET year = 2000 WHERE director = 'Frič M.';
+        note: {en: "a wrong change", cs: "chybná změna"}
+      - session: A
+        sql: SELECT COUNT(*) FROM movie WHERE year = 2000;
+        note: {en: "4 movies changed", cs: "změněny 4 filmy"}
+      - session: A
+        sql: ROLLBACK TO SAVEPOINT before_update;
+        note: {en: "undo only the UPDATE", cs: "vrácení jen UPDATE"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "save the rest", cs: "uložení zbytku"}
+      - session: A
+        sql: SELECT name_m, year FROM movie WHERE director = 'Frič M.' ORDER BY year, name_m;
+        note: {en: "the INSERT stayed, the UPDATE is gone", cs: "INSERT zůstal, UPDATE zmizel"}
+    boxes:
+      - type: warning
+        title: {en: "ROLLBACK vs. ROLLBACK TO SAVEPOINT", cs: "ROLLBACK vs. ROLLBACK TO SAVEPOINT"}
+        text:
+          en: "A plain `ROLLBACK` always cancels the **whole** transaction, including the changes before the savepoint. Only `ROLLBACK TO SAVEPOINT name` goes back to the savepoint – and the transaction stays open, so it still needs COMMIT or ROLLBACK."
+          cs: "Samotný `ROLLBACK` vždy zruší **celou** transakci včetně změn před bodem uložení. Jen `ROLLBACK TO SAVEPOINT název` se vrátí k bodu uložení – a transakce zůstane otevřená, takže ještě potřebuje COMMIT nebo ROLLBACK."
+
+  - id: tx-savepoint-two
+    doc_check: false
+    title: {en: "Two savepoints", cs: "Dva body uložení"}
+    task:
+      en: "Go back to the earlier of two savepoints – the later one disappears with it."
+      cs: "Návrat k dřívějšímu ze dvou bodů uložení – pozdější s ním zmizí."
+    steps:
+      - session: A
+        sql: BEGIN;
+      - session: A
+        sql: DELETE FROM reservation WHERE customer_n = 101;
+        note: {en: "change 1", cs: "změna 1"}
+      - session: A
+        sql: SAVEPOINT s1;
+      - session: A
+        sql: DELETE FROM reservation WHERE customer_n = 102;
+        note: {en: "change 2", cs: "změna 2"}
+      - session: A
+        sql: SAVEPOINT s2;
+      - session: A
+        sql: DELETE FROM reservation WHERE customer_n = 104;
+        note: {en: "change 3", cs: "změna 3"}
+      - session: A
+        sql: ROLLBACK TO SAVEPOINT s1;
+        note: {en: "cancels changes 2 and 3; s2 no longer exists", cs: "zruší změny 2 a 3; s2 už neexistuje"}
+      - session: A
+        sql: SELECT COUNT(*) FROM reservation;
+        note: {en: "only the reservation of 101 is missing (6 − 1)", cs: "chybí jen rezervace zákazníka 101 (6 − 1)"}
+      - session: A
+        sql: ROLLBACK;
+        note: {en: "and now cancel everything", cs: "a teď zrušit všechno"}
+      - session: A
+        sql: SELECT COUNT(*) FROM reservation;
+        note: {en: "all 6 reservations are back", cs: "všech 6 rezervací je zpět"}
+
+exercises:
+  - id: savepoint-ex-1
+    doc_check: false
+    task:
+      en: "In one transaction: (1) insert the movie 'Hej rup!' by 'Frič M.' from 1934, (2) set a savepoint, (3) change the year of all movies from 1939 to 1900, (4) go back to the savepoint, (5) commit. The check then shows the table movie."
+      cs: "V jedné transakci: (1) vlož film 'Hej rup!' režiséra 'Frič M.' z roku 1934, (2) nastav bod uložení, (3) změň rok všech filmů z roku 1939 na 1900, (4) vrať se k bodu uložení, (5) potvrď. Kontrola pak zobrazí tabulku movie."
+    solution: |
+      BEGIN;
+      INSERT INTO movie VALUES ('Hej rup!', 'Frič M.', 1934);
+      SAVEPOINT s1;
+      UPDATE movie SET year = 1900 WHERE year = 1939;
+      ROLLBACK TO SAVEPOINT s1;
+      COMMIT;
+    check_query: SELECT * FROM movie ORDER BY year, name_m;
+    hint: {en: "`SAVEPOINT s1;` … `ROLLBACK TO SAVEPOINT s1;`", cs: "`SAVEPOINT s1;` … `ROLLBACK TO SAVEPOINT s1;`"}
+    note:
+      en: "The result: all original movies with their original years, plus Hej rup!"
+      cs: "Výsledek: všechny původní filmy s původními roky a navíc Hej rup!"

@@ -14,7 +14,7 @@ import yaml
 from .. import highlight
 from .markdown import render as render_markdown
 from ..db.engine import SAMPLE_TABLES
-from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, StoredResult,
+from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, Step, StoredResult,
                     TableSpec, Text, Topic)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -123,6 +123,9 @@ def _example(d: Any, where: str, errors: list[str]) -> Example | None:
         errors.append(f"{where}: missing field 'id'")
         return None
     w = f"{where} ({d['id']})"
+    steps = _steps(d.get("steps"), f"{w}.steps", errors)
+    if steps and "sql" not in d:
+        d = {**d, "sql": "\n".join(f"-- session {st.session}\n{st.sql.strip()}" for st in steps)}
     if not isinstance(d.get("sql"), str):
         errors.append(f"{w}: missing field 'sql'")
         return None
@@ -146,10 +149,29 @@ def _example(d: Any, where: str, errors: list[str]) -> Example | None:
         expect_error=bool(d.get("expect_error", False)),
         show_result=bool(d.get("show_result", True)),
         doc_check=bool(d.get("doc_check", True)),
+        steps=steps,
     )
     if ex.engines and "sqlite" not in ex.engines and ex.stored_result is None:
         errors.append(f"{w}: examples limited to {ex.engines} need 'stored_result' for SQLite")
     return ex
+
+
+def _steps(value: Any, where: str, errors: list[str]) -> list[Step]:
+    if value is None:
+        return []
+    if not isinstance(value, list) or not value:
+        errors.append(f"{where} must be a non-empty list")
+        return []
+    out = []
+    for i, d in enumerate(value):
+        w = f"{where}[{i}]"
+        if not isinstance(d, dict) or d.get("session") not in ("A", "B") or not isinstance(d.get("sql"), str):
+            errors.append(f"{w}: needs session (A or B) and sql")
+            continue
+        out.append(Step(session=d["session"], sql=d["sql"].strip(),
+                        note=_text(d.get("note"), f"{w}.note", errors),
+                        expect_error=bool(d.get("expect_error", False))))
+    return out
 
 
 def _exercise(d: Any, where: str, errors: list[str]) -> Exercise | None:

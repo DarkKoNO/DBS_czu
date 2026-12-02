@@ -52,13 +52,15 @@ class SQLError(Exception):
     """Error reported by the database (the message is shown to the student)."""
 
     def __init__(self, message: str, sql: str = "", index: int = 0,
-                 results: list[StatementResult] | None = None, timeout: bool = False):
+                 results: list[StatementResult] | None = None, timeout: bool = False,
+                 locked: bool = False):
         super().__init__(message)
         self.message = message
         self.sql = sql
         self.index = index
         self.results = results or []
         self.timeout = timeout
+        self.locked = locked              # waiting for a lock held by another session
 
 
 @dataclass
@@ -86,10 +88,20 @@ class TableInfo:
     row_count: int | None = None
 
 
+class LiveSession(Protocol):
+    """One open connection that keeps its transaction between runs (TCL pages: sessions A and B)."""
+
+    def run(self, sql: str) -> list[StatementResult]: ...
+    @property
+    def in_transaction(self) -> bool: ...
+    def close(self) -> None: ...
+
+
 class Engine(Protocol):
     name: str                                    # "sqlite" | "postgres"
 
     def run(self, sql: str, session: Sandbox, *, rollback: bool = False) -> list[StatementResult]: ...
+    def open_session(self, session: Sandbox) -> LiveSession: ...
     def tables(self, session: Sandbox) -> list[TableInfo]: ...
     def create_sandbox(self, user_id: str) -> Sandbox: ...
     def pristine(self) -> Sandbox: ...
@@ -175,6 +187,41 @@ TCL_KEYWORDS = {"BEGIN", "COMMIT", "ROLLBACK", "END", "START", "SAVEPOINT", "REL
 
 def is_tcl(sql: str) -> bool:
     return first_keyword(sql) in TCL_KEYWORDS
+
+
+_ROLLBACK_TO = re.compile(r"\s*ROLLBACK\s+(?:WORK\s+|TRANSACTION\s+)?TO(?:\s|$)", re.I)
+
+
+class TclEmulator:
+    """Transaction commands inside a run that is rolled back at the end (examples, exercise checks).
+
+    The real transaction must never end, so the user's BEGIN / COMMIT / ROLLBACK are mapped to an
+    internal savepoint; SAVEPOINT, ROLLBACK TO and RELEASE run as they are. Thanks to this a checked
+    solution behaves like the real one (e.g. ROLLBACK really undoes the changes) and nothing is stored.
+    """
+    MARK = "_st_tx"
+
+    def __init__(self) -> None:
+        self.open = False
+
+    def translate(self, stmt: str) -> list[str]:
+        kw = first_keyword(stmt)
+        if kw in ("BEGIN", "START"):
+            if self.open:
+                return []
+            self.open = True
+            return [f"SAVEPOINT {self.MARK}"]
+        if kw in ("COMMIT", "END"):
+            if not self.open:
+                return []
+            self.open = False
+            return [f"RELEASE SAVEPOINT {self.MARK}"]
+        if kw == "ROLLBACK" and not _ROLLBACK_TO.match(strip_comments(stmt)):
+            if not self.open:
+                return []
+            self.open = False
+            return [f"ROLLBACK TO SAVEPOINT {self.MARK}", f"RELEASE SAVEPOINT {self.MARK}"]
+        return [stmt]
 
 
 def changes_data(sql: str) -> bool:

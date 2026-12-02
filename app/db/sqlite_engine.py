@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import collation
 from .engine import (DATA_SQL, SAMPLE_TABLES, SCHEMA_DIR, ColumnInfo, ForeignKey, ResetKind,
-                     Sandbox, SQLError, StatementResult, TableInfo, is_tcl, split_sql)
+                     Sandbox, SQLError, StatementResult, TableInfo, TclEmulator, is_tcl, split_sql)
 
 SAFE_PRAGMAS = {"table_info", "table_xinfo", "foreign_key_list", "index_list", "index_info",
                 "foreign_keys", "case_sensitive_like", "collation_list", "table_list"}
@@ -138,11 +138,16 @@ class SQLiteEngine:
         index = 0
         stmt = ""
         try:
+            tcl = TclEmulator() if rollback else None
             if rollback:
                 conn.execute("BEGIN")
             for index, stmt in enumerate(statements):
-                if rollback and is_tcl(stmt):
-                    continue                     # never commit in a checked / read-only run
+                if tcl is not None and is_tcl(stmt):
+                    # never end the transaction in a checked / read-only run; emulate it with a savepoint
+                    for inner in tcl.translate(stmt):
+                        conn.execute(inner)
+                    results.append(StatementResult(stmt, None, [], -1))
+                    continue
                 cur = conn.execute(stmt)
                 if cur.description is not None:
                     cols = [d[0] for d in cur.description]
@@ -165,6 +170,11 @@ class SQLiteEngine:
             finally:
                 conn.close()
         return results
+
+    def open_session(self, session: Sandbox) -> "SQLiteLiveSession":
+        if not session.pristine and not Path(session.location).exists():
+            self.create_sandbox(session.user_id)
+        return SQLiteLiveSession(self, session)
 
     # ------------------------------------------------------------------ metadata
     def tables(self, session: Sandbox) -> list[TableInfo]:
@@ -265,3 +275,57 @@ class SQLiteEngine:
 
     def describe(self) -> str:
         return f"SQLite {sqlite3.sqlite_version} – {self.template_path}"
+
+
+class SQLiteLiveSession:
+    """An open connection whose transaction survives between runs (sessions A / B on TCL pages)."""
+
+    LOCK_WAIT_S = 0.3        # SQLite locks the whole database; do not block the UI, report it instead
+
+    def __init__(self, engine: SQLiteEngine, session: Sandbox) -> None:
+        if session.pristine:
+            raise ValueError("live sessions are not allowed on the pristine database")
+        self.engine = engine
+        self.deadline = 0.0
+        conn = sqlite3.connect(session.location, autocommit=True, check_same_thread=False,
+                               timeout=self.LOCK_WAIT_S)
+        conn.create_collation("cs", collation.compare)
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA case_sensitive_like = ON")
+        conn.set_authorizer(engine._authorizer)
+        conn.set_progress_handler(lambda: 1 if time.monotonic() > self.deadline else 0, 2000)
+        self.conn = conn
+
+    @property
+    def in_transaction(self) -> bool:
+        return self.conn.in_transaction
+
+    def run(self, sql: str) -> list[StatementResult]:
+        self.deadline = time.monotonic() + self.engine.timeout_s
+        results: list[StatementResult] = []
+        index, stmt = 0, ""
+        try:
+            for index, stmt in enumerate(self.engine._statements(sql)):
+                cur = self.conn.execute(stmt)
+                if cur.description is not None:
+                    rows = cur.fetchmany(self.engine.max_rows + 1)
+                    truncated = len(rows) > self.engine.max_rows
+                    rows = [tuple(r) for r in rows[:self.engine.max_rows]]
+                    results.append(StatementResult(stmt, [d[0] for d in cur.description], rows, len(rows), truncated))
+                else:
+                    results.append(StatementResult(stmt, None, [], cur.rowcount))
+        except sqlite3.Error as e:
+            msg = str(e)
+            timeout = msg == "interrupted"
+            if timeout:
+                msg = f"query interrupted: it ran longer than {self.engine.timeout_s:g} s"
+            raise SQLError(msg, stmt, index, results, timeout=timeout,
+                           locked="locked" in msg) from None
+        return results
+
+    def close(self) -> None:
+        try:
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
+        finally:
+            self.conn.close()

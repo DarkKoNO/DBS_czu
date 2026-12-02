@@ -98,7 +98,13 @@ def test_example_runs(engine, topic, example):
     prep = tables.prepare_topic(engine, engine.pristine(), type(topic)(id=topic.id, group=topic.group,
                                                                        title=topic.title, examples=[example]))[0]
     if not prep.runnable:
-        assert example.stored_result is not None
+        assert example.stored_result is not None or example.steps
+        return
+    if example.steps:
+        # a transaction scenario: only the steps marked expect_error may fail
+        assert prep.timeline is not None and len(prep.timeline) == len(example.steps)
+        for r in prep.timeline:
+            assert (r.error is not None) == r.step.expect_error, (r.step.sql, r.error)
         return
     if example.source:
         assert prep.source.error is None, prep.source.error

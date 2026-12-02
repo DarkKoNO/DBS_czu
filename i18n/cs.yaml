@@ -169,3 +169,19 @@ about.engine: Databáze
 about.sandbox: Tvůj sandbox
 about.content: Obsah
 about.content_errors: "Problémů v souborech obsahu: {n}"
+
+tx.timeline: "Časová osa (modře relace A, oranžově relace B)"
+tx.step: Krok
+tx.session: Relace
+tx.session_n: "Relace {s}"
+tx.command: Příkaz
+tx.result: Výsledek
+tx.note: Vysvětlení
+tx.locked: "čeká na zámek druhé relace"
+tx.locked_hint: "Druhá relace drží zámek (ještě neprovedla COMMIT ani ROLLBACK). V PostgreSQL by příkaz čekal, dokud druhá relace transakci neukončí; tady čekání po chvíli vzdáme. Ukonči transakci druhé relace a příkaz spusť znovu."
+tx.try: Vyzkoušet ve dvou relacích
+tx.try_info: "Editory jsou předvyplněné prvními kroky scénáře; další příkazy (např. COMMIT) dopiš sám. Dvě samostatná připojení k tvému sandboxu – jako dvě okna pgAdminu. Transakce zůstává otevřená i mezi spuštěními, dokud nenapíšeš COMMIT nebo ROLLBACK. Při odchodu ze stránky se neukončené transakce vrátí (ROLLBACK)."
+tx.in_tx: v transakci
+tx.autocommit: autocommit
+tx.close: Ukončit obě relace (ROLLBACK)
+tx.closed: Relace ukončeny, neuložené změny vráceny.
