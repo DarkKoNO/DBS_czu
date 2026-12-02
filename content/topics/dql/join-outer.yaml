@@ -1,0 +1,248 @@
+id: join-outer
+group: dql
+title: {en: "Outer joins, CROSS JOIN and self-join", cs: "Vnější spojení, CROSS JOIN a self-join"}
+tables: [movie, reservation, customer, cinema, performance]
+lecture: "L6–L7; study material 6.7, 6.9, 6.10"
+
+overview:
+  what:
+    en: "An **outer join** (`LEFT`, `RIGHT`, `FULL JOIN`) keeps also the rows that have **no partner** in the other table and fills the missing columns with NULL. A **self-join** joins a table with itself."
+    cs: "**Vnější spojení** (`LEFT`, `RIGHT`, `FULL JOIN`) ponechá i řádky, které v druhé tabulce **nemají partnera**, a chybějící sloupce doplní hodnotou NULL. **Self-join** spojí tabulku samu se sebou."
+  why:
+    en: "An inner join silently drops rows without a partner. Questions like \"all movies, also those nobody reserved\" or \"which movies has nobody reserved?\" need an outer join. Comparing rows of one table (neighbours, pairs of movies) needs a self-join."
+    cs: "Vnitřní spojení řádky bez partnera potichu zahodí. Otázky typu „všechny filmy, i ty, které nikdo nerezervoval“ nebo „které filmy nikdo nerezervoval?“ potřebují vnější spojení. Porovnání řádků jedné tabulky (sousedé, dvojice filmů) potřebuje self-join."
+  when:
+    en: "`LEFT JOIN` when all rows of the main table must be in the result. Self-join when you compare rows of the same table. `CROSS JOIN` almost never – usually it appears by mistake."
+    cs: "`LEFT JOIN`, když ve výsledku musí být všechny řádky hlavní tabulky. Self-join, když porovnáváš řádky téže tabulky. `CROSS JOIN` skoro nikdy – obvykle vznikne omylem."
+
+theory:
+  en: |
+    To see the differences clearly, we take two small tables: **A** = movies by Frič M. and Bínovec V. made up to 1940,
+    **B** = all reservations. The `WITH` part at the beginning of each query creates these two small tables
+    (`WITH` has its own page).
+
+    | Join | Rows from A without a partner | Rows from B without a partner |
+    |---|---|---|
+    | INNER JOIN | no | no |
+    | LEFT JOIN | {{b|yes (B part = NULL)}} | no |
+    | RIGHT JOIN | no | {{o|yes (A part = NULL)}} |
+    | FULL JOIN | {{b|yes}} | {{o|yes}} |
+  cs: |
+    Aby byly rozdíly dobře vidět, vezmeme dvě malé tabulky: **A** = filmy Friče M. a Bínovce V. natočené do roku 1940,
+    **B** = všechny rezervace. Tyto dvě malé tabulky vytvoří část `WITH` na začátku každého dotazu
+    (`WITH` má vlastní stránku).
+
+    | Spojení | Řádky z A bez partnera | Řádky z B bez partnera |
+    |---|---|---|
+    | INNER JOIN | ne | ne |
+    | LEFT JOIN | {{b|ano (část B = NULL)}} | ne |
+    | RIGHT JOIN | ne | {{o|ano (část A = NULL)}} |
+    | FULL JOIN | {{b|ano}} | {{o|ano}} |
+
+examples:
+  - id: join-types-ab
+    doc_check: false
+    title: {en: "The two tables A and B", cs: "Dvě tabulky A a B"}
+    task: {en: "Table A (movies) and table B (reservations).", cs: "Tabulka A (filmy) a tabulka B (rezervace)."}
+    source:
+      sql: |
+        WITH a AS (SELECT name_m, year FROM movie
+                   WHERE director IN ('Frič M.', 'Bínovec V.') AND year <= 1940)
+        SELECT * FROM a ORDER BY name_m;
+      caption: {en: "Table A (movies)", cs: "Tabulka A (filmy)"}
+    sql: |
+      WITH b AS (SELECT name_m, customer_n FROM reservation)
+      SELECT * FROM b ORDER BY name_m;
+    result:
+      caption: {en: "Table B (reservations)", cs: "Tabulka B (rezervace)"}
+    layout: side-by-side
+
+  - id: join-types-inner
+    title: {en: "INNER JOIN – only rows with a partner", cs: "INNER JOIN – jen řádky s partnerem"}
+    task: {en: "Inner join of A and B.", cs: "Vnitřní spojení A a B."}
+    sql: |
+      WITH a AS (SELECT name_m, year FROM movie
+                 WHERE director IN ('Frič M.', 'Bínovec V.') AND year <= 1940),
+           b AS (SELECT name_m, customer_n FROM reservation)
+      SELECT a.name_m AS a_movie, a.year, b.name_m AS b_movie, b.customer_n
+      FROM {{y|a JOIN b ON (a.name_m = b.name_m)}};
+    result:
+      highlight: &jfill
+        - {rows: "a_movie IS NOT NULL AND b_movie IS NOT NULL", color: green}
+        - {rows: "a_movie IS NOT NULL AND b_movie IS NULL", color: blue}
+        - {rows: "a_movie IS NULL AND b_movie IS NOT NULL", color: orange}
+      legend: &jlegend
+        en: "Green = the row has a partner in both tables. Blue = a row only from A (the B part is NULL). Orange = a row only from B (the A part is NULL)."
+        cs: "Zeleně = řádek má partnera v obou tabulkách. Modře = řádek jen z A (část B je NULL). Oranžově = řádek jen z B (část A je NULL)."
+    after:
+      en: "Movies without a reservation (Nevinná, …) and reservations of movies not in A (Noční motýl, Rozina sebranec) are missing."
+      cs: "Chybí filmy bez rezervace (Nevinná, …) i rezervace filmů, které v A nejsou (Noční motýl, Rozina sebranec)."
+
+  - id: join-types-left
+    title: {en: "LEFT OUTER JOIN – all rows from the left table A", cs: "LEFT OUTER JOIN – všechny řádky z levé tabulky A"}
+    task: {en: "Left outer join of A and B.", cs: "Levé vnější spojení A a B."}
+    sql: |
+      WITH a AS (SELECT name_m, year FROM movie
+                 WHERE director IN ('Frič M.', 'Bínovec V.') AND year <= 1940),
+           b AS (SELECT name_m, customer_n FROM reservation)
+      SELECT a.name_m AS a_movie, a.year, b.name_m AS b_movie, b.customer_n
+      FROM {{y|a LEFT JOIN b ON (a.name_m = b.name_m)}};
+    result:
+      highlight: *jfill
+      legend: *jlegend
+    after:
+      en: "Every movie from A is there. Movies without a reservation get NULL in the columns of B."
+      cs: "Je tam každý film z A. Filmy bez rezervace mají ve sloupcích B hodnotu NULL."
+
+  - id: join-types-right
+    title: {en: "RIGHT OUTER JOIN – all rows from the right table B", cs: "RIGHT OUTER JOIN – všechny řádky z pravé tabulky B"}
+    task: {en: "Right outer join of A and B.", cs: "Pravé vnější spojení A a B."}
+    sql: |
+      WITH a AS (SELECT name_m, year FROM movie
+                 WHERE director IN ('Frič M.', 'Bínovec V.') AND year <= 1940),
+           b AS (SELECT name_m, customer_n FROM reservation)
+      SELECT a.name_m AS a_movie, a.year, b.name_m AS b_movie, b.customer_n
+      FROM {{y|a RIGHT JOIN b ON (a.name_m = b.name_m)}};
+    result:
+      highlight: *jfill
+      legend: *jlegend
+    after:
+      en: "Every reservation is there. Reservations of movies that are not in A get NULL in the columns of A."
+      cs: "Je tam každá rezervace. Rezervace filmů, které v A nejsou, mají ve sloupcích A hodnotu NULL."
+
+  - id: join-types-full
+    title: {en: "FULL OUTER JOIN – all rows from both tables", cs: "FULL OUTER JOIN – všechny řádky z obou tabulek"}
+    task: {en: "Full outer join of A and B.", cs: "Úplné vnější spojení A a B."}
+    sql: |
+      WITH a AS (SELECT name_m, year FROM movie
+                 WHERE director IN ('Frič M.', 'Bínovec V.') AND year <= 1940),
+           b AS (SELECT name_m, customer_n FROM reservation)
+      SELECT a.name_m AS a_movie, a.year, b.name_m AS b_movie, b.customer_n
+      FROM {{y|a FULL JOIN b ON (a.name_m = b.name_m)}};
+    result:
+      highlight: *jfill
+      legend: *jlegend
+    after:
+      en: "LEFT + RIGHT together: everything from A and everything from B."
+      cs: "LEFT + RIGHT dohromady: všechno z A a všechno z B."
+    boxes:
+      - type: tip
+        text:
+          en: |
+            - `LEFT JOIN` is the same as `LEFT OUTER JOIN` – the word OUTER is optional.
+            - `A RIGHT JOIN B` gives the same rows as `B LEFT JOIN A`. Most people use only LEFT JOIN and put the "main" table first.
+          cs: |
+            - `LEFT JOIN` je totéž co `LEFT OUTER JOIN` – slovo OUTER je nepovinné.
+            - `A RIGHT JOIN B` dá stejné řádky jako `B LEFT JOIN A`. Většina lidí používá jen LEFT JOIN a „hlavní“ tabulku dává na první místo.
+      - type: oracle
+        title: {en: Old Oracle syntax, cs: Starý zápis v Oracle}
+        text:
+          en: "In old Oracle code you may see an outer join written with `(+)`: `WHERE a.name_m = b.name_m(+)`. It means LEFT JOIN. Do not use it in new code."
+          cs: "Ve starém kódu pro Oracle můžeš vidět vnější spojení zapsané pomocí `(+)`: `WHERE a.name_m = b.name_m(+)`. Znamená to LEFT JOIN. V novém kódu ho nepoužívej."
+
+  - id: join-types-cross
+    doc_check: false
+    show_result: false
+    title: {en: "CROSS JOIN – every row with every row", cs: "CROSS JOIN – každý řádek s každým"}
+    task:
+      en: "No condition at all: 6 × 6 = 36 rows. Press *Edit and run* if you want to see them."
+      cs: "Žádná podmínka: 6 × 6 = 36 řádků. Pokud je chceš vidět, stiskni *Upravit a spustit*."
+    sql: |
+      WITH a AS (SELECT name_m, year FROM movie
+                 WHERE director IN ('Frič M.', 'Bínovec V.') AND year <= 1940),
+           b AS (SELECT name_m, customer_n FROM reservation)
+      SELECT a.name_m AS a_movie, a.year, b.name_m AS b_movie, b.customer_n
+      FROM {{y|a CROSS JOIN b}};
+    after:
+      en: "A CROSS JOIN is rarely what you want – usually it appears by mistake, when the join condition is forgotten."
+      cs: "CROSS JOIN je málokdy to, co chceš – obvykle vznikne omylem, když se zapomene podmínka spojení."
+
+  - id: join-anti
+    title: {en: "Anti-join with LEFT JOIN", cs: "Antijoin pomocí LEFT JOIN"}
+    intro:
+      en: |
+        Three terms that are often confused:
+
+        | Term | Where | What it does | In SQL |
+        |---|---|---|---|
+        | outer join | SQL | a normal join + rows without a partner, missing columns filled with NULL | LEFT / RIGHT / FULL JOIN |
+        | semi-join | relational algebra | keeps rows of the first table that HAVE a partner in the second table; only the columns of the first table, no duplicates | `WHERE EXISTS (…)` or `WHERE … IN (…)` |
+        | anti-join | relational algebra | keeps rows of the first table that have NO partner in the second table | `WHERE NOT EXISTS (…)` or `LEFT JOIN … WHERE b.key IS NULL` |
+      cs: |
+        Tři pojmy, které se často pletou:
+
+        | Pojem | Kde | Co dělá | V SQL |
+        |---|---|---|---|
+        | vnější spojení | SQL | běžné spojení + řádky bez partnera, chybějící sloupce = NULL | LEFT / RIGHT / FULL JOIN |
+        | polospojení (semi-join) | relační algebra | ponechá řádky první tabulky, které MAJÍ partnera ve druhé tabulce; jen sloupce první tabulky, bez duplicit | `WHERE EXISTS (…)` nebo `WHERE … IN (…)` |
+        | antijoin (anti-join) | relační algebra | ponechá řádky první tabulky, které NEMAJÍ partnera ve druhé tabulce | `WHERE NOT EXISTS (…)` nebo `LEFT JOIN … WHERE b.klíč IS NULL` |
+    task:
+      en: "Anti-join: find movies that nobody reserved (with LEFT JOIN)."
+      cs: "Antijoin: najdi filmy, které nikdo nerezervoval (pomocí LEFT JOIN)."
+    sql: |
+      SELECT m.name_m
+      FROM movie m LEFT JOIN reservation r ON (m.name_m = r.name_m)
+      WHERE {{g|r.name_m IS NULL}};
+    after:
+      en: "The LEFT JOIN keeps all movies; movies without a reservation have NULL in `r.name_m`, and exactly those are selected. Semi-joins and anti-joins written with `EXISTS` are on the page *EXISTS, ANY / ALL*."
+      cs: "LEFT JOIN ponechá všechny filmy; filmy bez rezervace mají v `r.name_m` hodnotu NULL a právě ty se vyberou. Polospojení a antijoin pomocí `EXISTS` jsou na stránce *EXISTS, ANY / ALL*."
+
+  - id: self-join-wrong
+    title: {en: "Self-join: a table joined with itself", cs: "Self-join: tabulka spojená sama se sebou"}
+    intro:
+      en: "Sometimes we need to compare rows of **the same table**. Then the table appears in FROM twice, under two different aliases – as if we had two copies of it. A first attempt – join customer with customer on the address:"
+      cs: "Někdy potřebujeme porovnat řádky **téže tabulky**. Tabulka je pak ve FROM dvakrát, pod dvěma různými aliasy – jako bychom měli dvě její kopie. První pokus – spojíme customer s customer podle adresy:"
+    task:
+      en: "Select pairs of customers who have the same address (neighbours)."
+      cs: "Vyberte dvojice zákazníků, kteří mají stejnou adresu (sousedy)."
+    sql: |
+      SELECT n1.name AS first, n2.name AS second, address
+      FROM customer n1 JOIN customer n2 USING (address);
+    result:
+      caption: {en: "Result (too many rows)", cs: "Výsledek (příliš mnoho řádků)"}
+      highlight:
+        - {rows: "first = second", color: red, else: yellow}
+      legend:
+        en: "Red: a customer paired with himself. Yellow: real pairs – but each of them twice, in both orders."
+        cs: "Červeně: zákazník ve dvojici sám se sebou. Žlutě: skutečné dvojice – ale každá dvakrát, v obou pořadích."
+    after:
+      en: "Every customer is a \"neighbour\" of himself and every pair appears twice. The trick: keep only pairs where the first number is smaller than the second."
+      cs: "Každý zákazník je „sousedem“ sám sebe a každá dvojice je tam dvakrát. Trik: ponecháme jen dvojice, kde je první číslo menší než druhé."
+
+  - id: self-join-correct
+    task: {en: "Select pairs of neighbours (correct).", cs: "Vyberte dvojice sousedů (správně)."}
+    sql: |
+      SELECT n1.name AS first, n2.name AS second, address
+      FROM customer n1 JOIN customer n2 USING (address)
+      WHERE {{g|n1.customer_n < n2.customer_n}};
+
+exercises:
+  - id: join-outer-ex-1
+    task:
+      en: "List all cinemas and the movies they show (cinema, movie, date). Cinemas that show nothing must be in the result too."
+      cs: "Vypiš všechna kina a filmy, které hrají (kino, film, datum). Ve výsledku musí být i kina, která nehrají nic."
+    solution: |
+      SELECT c.name_c, p.name_m, p.perf_date
+      FROM cinema c LEFT JOIN performance p ON (c.name_c = p.name_c)
+      ORDER BY c.name_c, p.perf_date;
+    hint: {en: "cinema LEFT JOIN performance – Světozor shows nothing.", cs: "cinema LEFT JOIN performance – Světozor nehraje nic."}
+  - id: join-outer-ex-2
+    task:
+      en: "Find pairs of movies made by the same director (each pair only once): movie1, movie2, director."
+      cs: "Najdi dvojice filmů téhož režiséra (každou dvojici jen jednou): movie1, movie2, director."
+    solution: |
+      SELECT m1.name_m AS movie1, m2.name_m AS movie2, m1.director
+      FROM movie m1 JOIN movie m2 ON (m1.director = m2.director)
+      WHERE m1.name_m < m2.name_m
+      ORDER BY m1.director, m1.name_m, m2.name_m;
+    hint: {en: "A self-join of movie; `m1.name_m < m2.name_m` removes the mirrored pairs.", cs: "Self-join tabulky movie; `m1.name_m < m2.name_m` odstraní zrcadlové dvojice."}
+  - id: join-outer-ex-3
+    doc_check: false
+    task:
+      en: "Which customers ([[customer]]) have no reservation? Use an anti-join with LEFT JOIN (name)."
+      cs: "Kteří zákazníci ([[customer]]) nemají žádnou rezervaci? Použij antijoin pomocí LEFT JOIN (jméno)."
+    solution: |
+      SELECT c.name
+      FROM customer c LEFT JOIN reservation r ON (c.customer_n = r.customer_n)
+      WHERE r.customer_n IS NULL;
+    hint: {en: "Keep only rows where the reservation part is NULL.", cs: "Nech jen řádky, kde je část z reservation NULL."}

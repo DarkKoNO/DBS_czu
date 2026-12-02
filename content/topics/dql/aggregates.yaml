@@ -1,0 +1,276 @@
+id: aggregates
+group: dql
+title: {en: "Aggregate functions: COUNT, SUM, AVG, MIN, MAX", cs: "Agregační funkce: COUNT, SUM, AVG, MIN, MAX"}
+tables: [rental, movie, reservation, employee]
+lecture: "L7, Q15–Q16; study material chapter 8"
+
+overview:
+  what:
+    en: "An **aggregate function** takes **many rows** and calculates **one value** from them: a count, a sum, an average, the smallest or the largest value."
+    cs: "**Agregační funkce** vezme **mnoho řádků** a spočítá z nich **jednu hodnotu**: počet, součet, průměr, nejmenší nebo největší hodnotu."
+  why:
+    en: "Many questions are about the whole data, not about single rows: \"How many customers do we have?\", \"What is the average price?\". It is like the row at the bottom of an Excel table with =SUM(…)."
+    cs: "Mnoho otázek se týká dat jako celku, ne jednotlivých řádků: „Kolik máme zákazníků?“, „Jaká je průměrná cena?“. Je to jako řádek pod tabulkou v Excelu se vzorcem =SUMA(…)."
+  when:
+    en: "For a summary of the whole table (this page) or of each group separately (with `GROUP BY`, next page). Remember how each function treats NULL."
+    cs: "Pro souhrn celé tabulky (tato stránka) nebo každé skupiny zvlášť (s `GROUP BY`, další stránka). Pamatuj si, jak která funkce zachází s NULL."
+
+theory:
+  en: |
+    | Function | Returns | NULL values |
+    |---|---|---|
+    | `COUNT(*)` | number of rows | rows with NULL are counted too |
+    | `COUNT(column)` | number of values that are not NULL | ignored |
+    | `COUNT(DISTINCT column)` | number of different values (not NULL) | ignored |
+    | `SUM(column)` | sum | ignored |
+    | `AVG(column)` | average (sum / number of non-NULL values) | ignored |
+    | `MIN(column)` | smallest value | ignored |
+    | `MAX(column)` | largest value | ignored |
+
+    General syntax: `function([ALL | DISTINCT] column_or_expression)`. `ALL` (default) uses all values,
+    `DISTINCT` uses every different value only once.
+  cs: |
+    | Funkce | Vrací | Hodnoty NULL |
+    |---|---|---|
+    | `COUNT(*)` | počet řádků | započítají se i řádky s NULL |
+    | `COUNT(sloupec)` | počet hodnot, které nejsou NULL | ignoruje |
+    | `COUNT(DISTINCT sloupec)` | počet různých hodnot (bez NULL) | ignoruje |
+    | `SUM(sloupec)` | součet | ignoruje |
+    | `AVG(sloupec)` | průměr (součet / počet hodnot různých od NULL) | ignoruje |
+    | `MIN(sloupec)` | nejmenší hodnota | ignoruje |
+    | `MAX(sloupec)` | největší hodnota | ignoruje |
+
+    Obecný zápis: `funkce([ALL | DISTINCT] sloupec_nebo_výraz)`. `ALL` (výchozí) použije všechny hodnoty,
+    `DISTINCT` každou různou hodnotu jen jednou.
+
+boxes:
+  - type: remember
+    title: {en: "All aggregate functions ignore NULL – except COUNT(*)", cs: "Všechny agregační funkce ignorují NULL – kromě COUNT(*)"}
+    text:
+      en: "`COUNT(*)` counts **rows**, so it does not care what is in them. All other functions look at the **values** in one column and simply skip the NULLs."
+      cs: "`COUNT(*)` počítá **řádky**, takže je mu jedno, co v nich je. Všechny ostatní funkce se dívají na **hodnoty** v jednom sloupci a hodnoty NULL prostě přeskočí."
+
+examples:
+  - id: agg-all-functions
+    title: {en: "All functions on one column", cs: "Všechny funkce na jednom sloupci"}
+    task: {en: Compute all aggregate functions on the rental prices., cs: Spočítej všechny agregační funkce nad cenami výpůjček.}
+    source:
+      sql: SELECT copy_n, customer_n, price FROM rental ORDER BY copy_n;
+      caption: {en: "Source: rental", cs: "Zdroj: rental"}
+      highlight:
+        - {cells: {column: price, where: "price IS NULL", color: yellow}}
+        - {cells: {column: price, where: "price = 80", color: blue}}
+        - {cells: {column: price, where: "price = 150", color: orange}}
+      legend:
+        en: "Yellow: the missing price (NULL). Blue and orange: prices that appear twice (80 and 150)."
+        cs: "Žlutě: chybějící cena (NULL). Modře a oranžově: ceny, které se opakují dvakrát (80 a 150)."
+    sql: |
+      SELECT COUNT(*)              AS count_rows,
+             COUNT(price)          AS count_prices,
+             COUNT(DISTINCT price) AS count_different,
+             SUM(price)            AS total,
+             ROUND(AVG(price), 2)  AS average,
+             MIN(price)            AS cheapest,
+             MAX(price)            AS most_expensive
+      FROM rental;
+    after:
+      en: |
+        - `COUNT(*)` = 7 – there are 7 rows.
+        - `COUNT(price)` = 6 – one price is NULL (yellow) and is not counted.
+        - `COUNT(DISTINCT price)` = 4 – the different prices are 60, 80, 120 and 150.
+        - `AVG(price)` = 640 / 6 = 106.67 – the sum is divided by **6** (the number of known prices), not by 7.
+        - `ROUND(x, 2)` rounds to 2 decimal places.
+      cs: |
+        - `COUNT(*)` = 7 – řádků je 7.
+        - `COUNT(price)` = 6 – jedna cena je NULL (žlutá) a nezapočítá se.
+        - `COUNT(DISTINCT price)` = 4 – různé ceny jsou 60, 80, 120 a 150.
+        - `AVG(price)` = 640 / 6 = 106,67 – součet se dělí **šesti** (počtem známých cen), ne sedmi.
+        - `ROUND(x, 2)` zaokrouhlí na 2 desetinná místa.
+
+  - id: agg-count-where
+    title: {en: "Counting rows", cs: "Počítání řádků"}
+    task: {en: "How many movies were made in the years 1938 – 1940?", cs: "Kolik filmů vzniklo v letech 1938 – 1940?"}
+    sql: |
+      SELECT COUNT(*) AS number_of_movies_38_40
+      FROM movie
+      WHERE year BETWEEN 1938 AND 1940;
+    after:
+      en: "Remember the order: first `WHERE` selects the rows, then `COUNT` counts them."
+      cs: "Pamatuj si pořadí: nejdřív `WHERE` vybere řádky, potom je `COUNT` spočítá."
+
+  - id: agg-count-distinct
+    task: {en: "How many different movies are reserved?", cs: "Kolik různých filmů je rezervováno?"}
+    source:
+      sql: SELECT name_m, customer_n FROM reservation ORDER BY name_m;
+      caption: {en: "Source: reservation", cs: "Zdroj: reservation"}
+      highlight:
+        - {groups: [name_m], only_duplicates: true}
+      legend:
+        en: "Blue: Kristián is reserved twice – `COUNT(DISTINCT …)` counts it only once."
+        cs: "Modře: Kristián je rezervovaný dvakrát – `COUNT(DISTINCT …)` ho započítá jen jednou."
+    sql: |
+      SELECT COUNT({{y|DISTINCT}} name_m) AS reserved_movies
+      FROM reservation;
+    after:
+      en: "There are 6 reservations, but Kristián is reserved twice. Without `DISTINCT` the result would be 6."
+      cs: "Rezervací je 6, ale Kristián je rezervovaný dvakrát. Bez `DISTINCT` by výsledek byl 6."
+
+  - id: agg-count-cheap
+    task: {en: "How many rentals cost less than 100 CZK?", cs: "Kolik výpůjček stálo méně než 100 Kč?"}
+    sql: |
+      SELECT COUNT(*) AS cheap_rentals
+      FROM rental
+      WHERE price < 100;
+
+  - id: agg-avg-null
+    doc_check: false
+    title: {en: "Average and NULL values", cs: "Průměr a hodnoty NULL"}
+    intro:
+      en: |
+        Two ways to compute the average price:
+
+        ```sql
+        SELECT AVG(price) FROM rental;               -- rentals without a price are ignored
+        SELECT AVG(COALESCE(price, 0)) FROM rental;  -- a missing price counts as 0
+        ```
+      cs: |
+        Dva způsoby, jak spočítat průměrnou cenu:
+
+        ```sql
+        SELECT AVG(price) FROM rental;               -- výpůjčky bez ceny se ignorují
+        SELECT AVG(COALESCE(price, 0)) FROM rental;  -- chybějící cena se počítá jako 0
+        ```
+    task: {en: "What is the average rental price? Both versions side by side.", cs: "Jaká je průměrná cena výpůjčky? Obě verze vedle sebe."}
+    sql: |
+      SELECT ROUND(AVG(price), 2)              AS avg_ignore_null,
+             ROUND(AVG(COALESCE(price, 0)), 2) AS avg_null_as_0
+      FROM rental;
+    after:
+      en: "Which one is correct? It depends on what NULL **means** in your data. If NULL means \"we forgot to write the price\", the first result is better. If NULL means \"the rental was free\", the second one is right. SQL cannot know it – you must decide."
+      cs: "Který je správně? Záleží na tom, co NULL ve tvých datech **znamená**. Pokud NULL znamená „zapomněli jsme zapsat cenu“, je lepší první výsledek. Pokud znamená „výpůjčka byla zdarma“, platí druhý. SQL to vědět nemůže – musíš rozhodnout ty."
+
+  - id: agg-calc
+    title: {en: "Calculations with aggregates", cs: "Výpočty s agregacemi"}
+    task:
+      en: "What is the total salary of foreign employees in euros (1 EUR = 25 CZK)?"
+      cs: "Jaký je celkový plat zaměstnanců-cizinců v eurech (1 EUR = 25 Kč)?"
+    sql: |
+      SELECT SUM(salary) / 25 AS euro_salary
+      FROM employee
+      WHERE birth_number IS NULL;
+    after:
+      en: "`SUM(salary / 25)` gives the same result. `SUM(salary) / 25` divides only once (after summing), while `SUM(salary / 25)` divides every value."
+      cs: "`SUM(salary / 25)` dá stejný výsledek. `SUM(salary) / 25` dělí jen jednou (po sečtení), kdežto `SUM(salary / 25)` dělí každou hodnotu zvlášť."
+
+  - id: agg-empty-set
+    title: {en: "Aggregation of an empty set", cs: "Agregace prázdné množiny"}
+    intro:
+      en: "What if no row passes the `WHERE` condition?"
+      cs: "Co když podmínkou `WHERE` neprojde žádný řádek?"
+    task:
+      en: "Count and sum the salaries of employees from Plzeň (there are none)."
+      cs: "Spočítej a sečti platy zaměstnanců z Plzně (žádní nejsou)."
+    sql: |
+      SELECT COUNT(*) AS cnt, COUNT(salary) AS cnt_salary,
+             SUM(salary) AS total, AVG(salary) AS average, MAX(salary) AS maximum
+      FROM employee
+      WHERE address LIKE 'Plzeň%';
+    result:
+      highlight:
+        - {cells: {column: [cnt, cnt_salary, total, average, maximum], color: yellow}}
+      legend:
+        en: "Yellow: the results for an empty set – `COUNT` gives 0, all other functions give NULL."
+        cs: "Žlutě: výsledky pro prázdnou množinu – `COUNT` dá 0, všechny ostatní funkce NULL."
+    boxes:
+      - type: remember
+        title: {en: Empty set, cs: Prázdná množina}
+        text:
+          en: |
+            - `COUNT` of an empty set is **0**.
+            - `SUM`, `AVG`, `MIN`, `MAX` of an empty set are **NULL** (not 0!).
+            - If you need 0, write `COALESCE(SUM(salary), 0)`.
+          cs: |
+            - `COUNT` prázdné množiny je **0**.
+            - `SUM`, `AVG`, `MIN`, `MAX` prázdné množiny jsou **NULL** (ne 0!).
+            - Pokud potřebuješ 0, napiš `COALESCE(SUM(salary), 0)`.
+
+  - id: agg-mix-error
+    doc_check: false
+    title: {en: "You cannot mix aggregates with normal columns", cs: "Agregace nelze míchat s běžnými sloupci"}
+    task:
+      en: "Find the highest rental price and show the rentals with this price. A natural first idea:"
+      cs: "Najdi nejvyšší cenu výpůjčky a vypiš výpůjčky s touto cenou. Přirozený první nápad:"
+    sql: |
+      SELECT {{r|copy_n}}, MAX(price)
+      FROM rental;
+    expect_error: true
+    engines: [postgres]
+    stored_result:
+      error: 'ERROR:  column "rental.copy_n" must appear in the GROUP BY clause or be used in an aggregate function'
+    after:
+      en: "Why the error? `MAX(price)` produces **one** value for the whole table, but `copy_n` has **seven** different values. The database does not know which `copy_n` to put next to the maximum."
+      cs: "Proč chyba? `MAX(price)` dá **jednu** hodnotu za celou tabulku, ale `copy_n` má **sedm** různých hodnot. Databáze neví, které `copy_n` má k maximu napsat."
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite does **not** report an error here – it returns the maximum together with `copy_n` of one (random) row with that maximum. PostgreSQL and Oracle refuse the query. Do not rely on this behaviour."
+          cs: "SQLite tady chybu **nehlásí** – vrátí maximum spolu s `copy_n` jednoho (náhodného) řádku s tímto maximem. PostgreSQL i Oracle dotaz odmítnou. Na toto chování nespoléhej."
+
+  - id: agg-max-subquery
+    task:
+      en: "The correct solution uses a **subquery** (see the page *Subqueries*):"
+      cs: "Správné řešení používá **poddotaz** (viz stránka *Poddotazy*):"
+    sql: |
+      SELECT *
+      FROM rental
+      WHERE price = (SELECT MAX(price) FROM rental);
+
+exercises:
+  - id: aggregates-ex-1
+    task: {en: "How many customers ([[customer]]) are there?", cs: "Kolik je zákazníků ([[customer]])?"}
+    solution: |
+      SELECT COUNT(*) AS customers
+      FROM customer;
+  - id: aggregates-ex-2
+    task:
+      en: "What is the lowest, the highest and the average salary of employees ([[employee]])? Round the average to 2 decimal places."
+      cs: "Jaký je nejnižší, nejvyšší a průměrný plat zaměstnanců ([[employee]])? Průměr zaokrouhli na 2 desetinná místa."
+    solution: |
+      SELECT MIN(salary) AS lowest,
+             MAX(salary) AS highest,
+             ROUND(AVG(salary), 2) AS average
+      FROM employee;
+    hint: {en: "MIN, MAX and ROUND(AVG(…), 2) in one SELECT.", cs: "MIN, MAX a ROUND(AVG(…), 2) v jednom SELECT."}
+  - id: aggregates-ex-3
+    task:
+      en: "In how many different cinemas is something shown ([[performance]])?"
+      cs: "V kolika různých kinech se něco hraje ([[performance]])?"
+    solution: |
+      SELECT COUNT(DISTINCT name_c) AS cinemas_with_program
+      FROM performance;
+    hint: {en: "COUNT(DISTINCT …)", cs: "COUNT(DISTINCT …)"}
+  - id: aggregates-ex-4
+    task:
+      en: "How many copies are not returned yet (no return date in [[rental]])?"
+      cs: "Kolik kopií ještě není vráceno (bez data vrácení v [[rental]])?"
+    solution: |
+      SELECT COUNT(*) AS not_returned
+      FROM rental
+      WHERE date_r IS NULL;
+  - id: aggregates-ex-5
+    task:
+      en: "What is the total income from rentals made by the employee Malý P.?"
+      cs: "Jaký je celkový příjem z výpůjček, které provedl zaměstnanec Malý P.?"
+    solution: |
+      SELECT SUM(r.price) AS income
+      FROM rental r JOIN employee e ON (r.personal_n = e.personal_n)
+      WHERE e.name = 'Malý P.';
+    hint: {en: "Join rental with employee, filter by name, then SUM.", cs: "Spoj rental s employee, vyfiltruj podle jména, pak SUM."}
+  - id: aggregates-ex-6
+    task:
+      en: "In which year was the oldest movie made, and in which year the newest one?"
+      cs: "V kterém roce vznikl nejstarší film a v kterém nejnovější?"
+    solution: |
+      SELECT MIN(year) AS oldest, MAX(year) AS newest
+      FROM movie;

@@ -1,0 +1,249 @@
+id: join-inner
+group: dql
+title: {en: "Joining tables: JOIN … ON, USING, NATURAL", cs: "Spojování tabulek: JOIN … ON, USING, NATURAL"}
+tables: [movie, reservation, performance, rental, customer, copy]
+lecture: "L6, Q10–Q14; study material 6.1–6.6, 6.8"
+
+overview:
+  what:
+    en: "A **join** puts rows of two tables side by side. A row of the first table is connected with the rows of the second table that belong to it – usually where the foreign key equals the primary key (`reservation.name_m = movie.name_m`)."
+    cs: "**Spojení** (join) dá řádky dvou tabulek vedle sebe. Řádek první tabulky se spojí s těmi řádky druhé tabulky, které k němu patří – obvykle tam, kde se cizí klíč rovná primárnímu klíči (`reservation.name_m = movie.name_m`)."
+  why:
+    en: "In a relational database, data about one thing is spread over several tables. The table `reservation` knows only the **name** of a movie, the director is stored in `movie`. To answer \"Which directors have their movies reserved?\" we must join them."
+    cs: "V relační databázi jsou údaje o jedné věci rozložené do více tabulek. Tabulka `reservation` zná jen **název** filmu, režisér je uložený v `movie`. Abychom odpověděli na otázku „Kteří režiséři mají rezervované filmy?“, musíme je spojit."
+  when:
+    en: "Whenever the columns you need (or the columns in your conditions) are in more than one table. Every foreign key you follow is one `JOIN`."
+    cs: "Kdykoli jsou potřebné sloupce (nebo sloupce v podmínkách) ve více tabulkách. Každý cizí klíč, po kterém jdeš, znamená jeden `JOIN`."
+
+theory:
+  en: |
+    ```sql
+    -- join by any condition
+    FROM table1 [INNER] JOIN table2 ON (condition)
+    -- join by columns with the same name
+    FROM table1 [INNER] JOIN table2 USING (column, ...)
+    -- join by ALL columns with the same name
+    FROM table1 NATURAL JOIN table2
+    -- outer joins (next page)
+    FROM table1 {LEFT | RIGHT | FULL} [OUTER] JOIN table2 ON (condition)
+    -- every row with every row
+    FROM table1 CROSS JOIN table2
+    -- old style (= CROSS JOIN, the condition goes to WHERE)
+    FROM table1, table2
+    ```
+  cs: |
+    ```sql
+    -- spojení podle libovolné podmínky
+    FROM tabulka1 [INNER] JOIN tabulka2 ON (podmínka)
+    -- spojení podle sloupců se stejným názvem
+    FROM tabulka1 [INNER] JOIN tabulka2 USING (sloupec, ...)
+    -- spojení podle VŠECH sloupců se stejným názvem
+    FROM tabulka1 NATURAL JOIN tabulka2
+    -- vnější spojení (další stránka)
+    FROM tabulka1 {LEFT | RIGHT | FULL} [OUTER] JOIN tabulka2 ON (podmínka)
+    -- každý řádek s každým
+    FROM tabulka1 CROSS JOIN tabulka2
+    -- starý zápis (= CROSS JOIN, podmínka jde do WHERE)
+    FROM tabulka1, tabulka2
+    ```
+
+examples:
+  - id: join-cross-step0
+    title: {en: "Step 0: the Cartesian product", cs: "Krok 0: kartézský součin"}
+    intro:
+      en: "The simplest \"join\" connects **every row** of the first table with **every row** of the second table – the **Cartesian product** (`CROSS JOIN`). 3 rows × 6 rows = 18 rows."
+      cs: "Nejjednodušší „spojení“ spojí **každý řádek** první tabulky s **každým řádkem** druhé tabulky – **kartézský součin** (`CROSS JOIN`). 3 řádky × 6 řádků = 18 řádků."
+    task:
+      en: "Combine Frič's movies with all reservations (every row with every row)."
+      cs: "Zkombinuj filmy Friče M. se všemi rezervacemi (každý řádek s každým)."
+    sql: |
+      SELECT m.name_m AS movie_name_m, m.director,
+             r.name_m AS reservation_name_m, r.customer_n
+      FROM movie m CROSS JOIN reservation r
+      WHERE m.director = 'Frič M.';
+    result:
+      highlight:
+        - {rows: "movie_name_m = reservation_name_m", color: green}
+      legend:
+        en: "Green: the movie name is the same in both tables – the only combinations that make sense."
+        cs: "Zeleně: název filmu je v obou tabulkách stejný – jediné kombinace, které dávají smysl."
+    after:
+      en: "Most combinations make no sense (Kristián combined with a reservation of Rozina sebranec). Only the green rows are useful. A join is exactly this: **the Cartesian product + a condition that keeps only the matching rows**."
+      cs: "Většina kombinací nedává smysl (Kristián spojený s rezervací filmu Rozina sebranec). Užitečné jsou jen zelené řádky. Přesně to je spojení: **kartézský součin + podmínka, která nechá jen odpovídající si řádky**."
+
+  - id: join-on-all
+    title: {en: "JOIN … ON", cs: "JOIN … ON"}
+    intro:
+      en: "`JOIN … ON (condition)` connects only the rows that satisfy the condition. It is called an **inner join** (`INNER JOIN` – the word INNER may be omitted)."
+      cs: "`JOIN … ON (podmínka)` spojí jen řádky, které splňují podmínku. Říká se mu **vnitřní spojení** (`INNER JOIN` – slovo INNER lze vynechat)."
+    task: {en: Show reservations together with information about the movie., cs: Zobraz rezervace spolu s údaji o filmu.}
+    sql: |
+      SELECT *
+      FROM movie JOIN reservation
+           ON ({{g|movie.name_m = reservation.name_m}});
+    after:
+      en: "The column `name_m` is there twice – once from each table."
+      cs: "Sloupec `name_m` je ve výsledku dvakrát – jednou z každé tabulky."
+
+  - id: join-directors
+    task: {en: Find directors whose movies are reserved., cs: Najdi režiséry, jejichž filmy jsou rezervované.}
+    sql: |
+      SELECT DISTINCT director
+      FROM movie JOIN reservation
+           ON (movie.name_m = reservation.name_m);
+    after:
+      en: "`DISTINCT` is needed because a director may have more reserved movies (Frič M. has two reservations of Kristián and one of Eva tropí hlouposti)."
+      cs: "`DISTINCT` je potřeba, protože režisér může mít rezervovaných filmů víc (Frič M. má dvě rezervace filmu Kristián a jednu filmu Eva tropí hlouposti)."
+
+  - id: join-using
+    doc_check: false
+    title: {en: "Other ways to write the same join", cs: "Jiné zápisy téhož spojení"}
+    intro:
+      en: |
+        All four commands return the same result:
+
+        ```sql
+        -- 1) JOIN ... ON
+        SELECT DISTINCT director FROM movie JOIN reservation ON (movie.name_m = reservation.name_m);
+        -- 2) JOIN ... USING – the joining columns have the same name in both tables
+        SELECT DISTINCT director FROM movie JOIN reservation USING (name_m);
+        -- 3) NATURAL JOIN – joins on ALL columns with the same name
+        SELECT DISTINCT director FROM movie NATURAL JOIN reservation;
+        -- 4) old style (SQL-86): a list of tables + the condition in WHERE
+        SELECT DISTINCT director FROM movie, reservation WHERE movie.name_m = reservation.name_m;
+        ```
+
+        - `USING (name_m)` – the column `name_m` appears in the result only **once**.
+        - `NATURAL JOIN` finds the same-named columns automatically. It is short, but **dangerous** (see the box below).
+        - The old style with a comma is still valid, but it is easy to forget the condition in WHERE – then you get a Cartesian product. In relational algebra it corresponds to `{movie × reservation}(movie.name_m = reservation.name_m)[director]`.
+      cs: |
+        Všechny čtyři příkazy vrátí stejný výsledek:
+
+        ```sql
+        -- 1) JOIN ... ON
+        SELECT DISTINCT director FROM movie JOIN reservation ON (movie.name_m = reservation.name_m);
+        -- 2) JOIN ... USING – spojovací sloupce mají v obou tabulkách stejný název
+        SELECT DISTINCT director FROM movie JOIN reservation USING (name_m);
+        -- 3) NATURAL JOIN – spojí podle VŠECH sloupců se stejným názvem
+        SELECT DISTINCT director FROM movie NATURAL JOIN reservation;
+        -- 4) starý zápis (SQL-86): seznam tabulek + podmínka ve WHERE
+        SELECT DISTINCT director FROM movie, reservation WHERE movie.name_m = reservation.name_m;
+        ```
+
+        - `USING (name_m)` – sloupec `name_m` je ve výsledku jen **jednou**.
+        - `NATURAL JOIN` najde stejně pojmenované sloupce sám. Je krátký, ale **nebezpečný** (viz box níže).
+        - Starý zápis s čárkou pořád platí, ale snadno se zapomene podmínka ve WHERE – a vznikne kartézský součin. V relační algebře mu odpovídá `{movie × reservation}(movie.name_m = reservation.name_m)[director]`.
+    task: {en: "Try it: JOIN with USING – `name_m` is in the result only once.", cs: "Vyzkoušej: JOIN s USING – `name_m` je ve výsledku jen jednou."}
+    sql: |
+      SELECT *
+      FROM movie JOIN reservation {{g|USING (name_m)}};
+    boxes:
+      - type: warning
+        title: {en: NATURAL JOIN joins on every column with the same name, cs: NATURAL JOIN spojuje podle všech stejně pojmenovaných sloupců}
+        text:
+          en: "Tables `customer` and `employee` both have columns `name` and `address`. `customer NATURAL JOIN employee` would join on **both** – it would look for customers with the same name **and** the same address as an employee. Somebody adds a column `note` to both tables, and your old query suddenly returns something else. Prefer `USING` or `ON`."
+          cs: "Tabulky `customer` a `employee` mají obě sloupce `name` a `address`. `customer NATURAL JOIN employee` by spojoval podle **obou** – hledal by zákazníky se stejným jménem **a** stejnou adresou jako nějaký zaměstnanec. Když někdo do obou tabulek přidá sloupec `note`, tvůj starý dotaz najednou vrátí něco jiného. Dávej přednost `USING` nebo `ON`."
+
+  - id: join-aliases
+    title: {en: "Qualifiers and table aliases", cs: "Kvalifikátory a aliasy tabulek"}
+    intro:
+      en: "When both tables have a column with the same name, we must say which table we mean: `table.column`. This is called a **qualifier**. To save typing we give tables short names – **aliases**:"
+      cs: "Když mají obě tabulky sloupec se stejným názvem, musíme říct, kterou tabulku myslíme: `tabulka.sloupec`. Tomu se říká **kvalifikátor**. Abychom nemuseli tolik psát, dáme tabulkám krátká jména – **aliasy**:"
+    task:
+      en: Show which cinema shows which movie, with the director (sorted by cinema).
+      cs: Zobraz, které kino hraje který film, i s režisérem (seřazeno podle kina).
+    sql: |
+      SELECT {{b|p}}.name_c, {{o|m}}.name_m, {{o|m}}.director
+      FROM movie {{o|m}} JOIN performance {{b|p}} ON ({{o|m}}.name_m = {{b|p}}.name_m)
+      ORDER BY {{b|p}}.name_c, {{o|m}}.name_m;
+    after:
+      en: |
+        - `movie m` – inside this query the table `movie` is called `m` (you can also write `movie AS m`).
+        - `m.*` means all columns of table m.
+        - Once you give a table an alias, use the alias everywhere in the query.
+      cs: |
+        - `movie m` – uvnitř tohoto dotazu se tabulka `movie` jmenuje `m` (lze psát i `movie AS m`).
+        - `m.*` znamená všechny sloupce tabulky m.
+        - Jakmile tabulce dáš alias, používej ho v celém dotazu.
+
+  - id: join-three
+    title: {en: "Joining more than two tables", cs: "Spojení více než dvou tabulek"}
+    intro:
+      en: "Joins can be chained. Each `JOIN` adds one more table."
+      cs: "Spojení lze řetězit. Každý `JOIN` přidá jednu další tabulku."
+    task:
+      en: "For each rental show the customer's name and the name of the rented movie."
+      cs: "U každé výpůjčky zobraz jméno zákazníka a název vypůjčeného filmu."
+    sql: |
+      SELECT c.name AS customer, cp.name_m AS movie, r.price
+      FROM rental r
+           JOIN customer c  ON (r.customer_n = c.customer_n)
+           JOIN copy cp     ON (r.copy_n = cp.copy_n)
+      ORDER BY c.name;
+    boxes:
+      - type: tip
+        text:
+          en: "Follow the arrows of foreign keys in the data model: `rental.customer_n → customer`, `rental.copy_n → copy`. Every foreign key you follow is one `JOIN`."
+          cs: "Sleduj šipky cizích klíčů v datovém modelu: `rental.customer_n → customer`, `rental.copy_n → copy`. Každý cizí klíč, po kterém jdeš, je jeden `JOIN`."
+
+  - id: join-with-condition
+    title: {en: "A join together with a condition", cs: "Spojení spolu s podmínkou"}
+    task:
+      en: "Find cinemas that show movies made in 1939 or 1940 whose director is neither Frič M. nor Bínovec V."
+      cs: "Najdi kina, která hrají filmy z let 1939 nebo 1940, jejichž režisérem není Frič M. ani Bínovec V."
+    sql: |
+      SELECT p.name_c, m.name_m, m.director
+      FROM movie m JOIN performance p ON (m.name_m = p.name_m)
+      WHERE (m.year = 1939 OR m.year = 1940)
+        AND NOT (m.director = 'Frič M.' OR m.director = 'Bínovec V.');
+    after:
+      en: "The year condition could also be written in the `ON` part: `ON (m.name_m = p.name_m AND m.year IN (1939, 1940))`. For an inner join the result is the same, and a good optimizer creates the same *execution plan* for both. The first version is easier to read: **ON = how the tables are connected, WHERE = which rows we want**."
+      cs: "Podmínku na rok lze napsat i do části `ON`: `ON (m.name_m = p.name_m AND m.year IN (1939, 1940))`. U vnitřního spojení je výsledek stejný a dobrý optimalizátor pro obě verze vytvoří stejný *prováděcí plán*. První verze se lépe čte: **ON = jak jsou tabulky propojené, WHERE = které řádky chceme**."
+    boxes:
+      - type: warning
+        title: {en: Compare values exactly, cs: Porovnávej hodnoty přesně}
+        text:
+          en: "The director is stored as `'Frič M.'`, so `WHERE director = 'Frič'` finds nothing. Always check how the data is really written (click the table name to see it)."
+          cs: "Režisér je uložený jako `'Frič M.'`, takže `WHERE director = 'Frič'` nenajde nic. Vždy si ověř, jak jsou data skutečně zapsaná (klikni na název tabulky)."
+
+exercises:
+  - id: join-inner-ex-1
+    task:
+      en: "For every copy ([[copy]]) show its number, the movie name and the director."
+      cs: "U každé kopie ([[copy]]) vypiš její číslo, název filmu a režiséra."
+    solution: |
+      SELECT c.copy_n, m.name_m, m.director
+      FROM copy c JOIN movie m ON (c.name_m = m.name_m)
+      ORDER BY c.copy_n;
+    hint: {en: "copy.name_m is a foreign key to movie.", cs: "copy.name_m je cizí klíč do movie."}
+  - id: join-inner-ex-2
+    task:
+      en: "Find the names of customers who have reserved the movie Kristián."
+      cs: "Najdi jména zákazníků, kteří si rezervovali film Kristián."
+    solution: |
+      SELECT c.name
+      FROM customer c JOIN reservation r ON (c.customer_n = r.customer_n)
+      WHERE r.name_m = 'Kristián';
+    hint: {en: "Join customer with reservation, then a condition in WHERE.", cs: "Spoj customer s reservation, pak podmínka ve WHERE."}
+  - id: join-inner-ex-3
+    task:
+      en: "Find the names and addresses of cinemas that show some movie directed by Čáp F. (no duplicates)."
+      cs: "Najdi názvy a adresy kin, která hrají nějaký film režiséra Čáp F. (bez duplicit)."
+    solution: |
+      SELECT DISTINCT c.name_c, c.address
+      FROM cinema c
+           JOIN performance p ON (c.name_c = p.name_c)
+           JOIN movie m       ON (p.name_m = m.name_m)
+      WHERE m.director = 'Čáp F.';
+    hint: {en: "Three tables: cinema – performance – movie.", cs: "Tři tabulky: cinema – performance – movie."}
+  - id: join-inner-ex-4
+    task:
+      en: "For every rental show the name of the employee who made it, the name of the customer and the price."
+      cs: "U každé výpůjčky vypiš jméno zaměstnance, který ji provedl, jméno zákazníka a cenu."
+    solution: |
+      SELECT e.name AS employee, c.name AS customer, r.price
+      FROM rental r
+           JOIN employee e ON (r.personal_n = e.personal_n)
+           JOIN customer c ON (r.customer_n = c.customer_n)
+      ORDER BY e.name;
+    hint: {en: "rental has two foreign keys you need: personal_n and customer_n.", cs: "rental má dva cizí klíče, které potřebuješ: personal_n a customer_n."}

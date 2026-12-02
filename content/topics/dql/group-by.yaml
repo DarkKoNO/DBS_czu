@@ -1,0 +1,349 @@
+id: group-by
+group: dql
+title: {en: "Grouping: GROUP BY and HAVING", cs: "Seskupování: GROUP BY a HAVING"}
+tables: [movie_cast, movie, copy]
+lecture: "L7, Q17–Q18; study material chapter 9"
+
+overview:
+  what:
+    en: "`GROUP BY` splits the rows into **groups** with the same value and computes the aggregate functions for each group separately. `HAVING` then keeps only some groups."
+    cs: "`GROUP BY` rozdělí řádky do **skupin** se stejnou hodnotou a agregační funkce spočítá pro každou skupinu zvlášť. `HAVING` pak ponechá jen některé skupiny."
+  why:
+    en: "Without GROUP BY an aggregate summarises the whole table into one row. We often need a summary **for each** movie, employee, director … – \"the number of actors for each movie\"."
+    cs: "Bez GROUP BY shrne agregace celou tabulku do jednoho řádku. Často ale potřebujeme souhrn **pro každý** film, zaměstnance, režiséra … – „počet herců u každého filmu“."
+  when:
+    en: "Whenever a question says \"for each …\" together with a count, sum, average … Conditions on single rows go to `WHERE`, conditions on groups (with aggregates) go to `HAVING`."
+    cs: "Kdykoli otázka říká „pro každý …“ spolu s počtem, součtem, průměrem … Podmínky na jednotlivé řádky patří do `WHERE`, podmínky na skupiny (s agregacemi) do `HAVING`."
+
+theory:
+  en: |
+    ```sql
+    SELECT   grouping columns, aggregate functions
+    FROM     table(s)
+    [WHERE    condition for rows]
+    GROUP BY grouping columns
+    [HAVING   condition for groups]
+    [ORDER BY columns];
+    ```
+  cs: |
+    ```sql
+    SELECT   seskupovací sloupce, agregační funkce
+    FROM     tabulka(y)
+    [WHERE    podmínka pro řádky]
+    GROUP BY seskupovací sloupce
+    [HAVING   podmínka pro skupiny]
+    [ORDER BY sloupce];
+    ```
+
+examples:
+  - id: group-actors
+    title: {en: "How GROUP BY works", cs: "Jak GROUP BY funguje"}
+    task: {en: "For each movie, find the number of actors who played in it.", cs: "Pro každý film zjisti počet herců, kteří v něm hráli."}
+    source:
+      sql: SELECT name_m, actor_n FROM movie_cast ORDER BY name_m, actor_n;
+      caption: {en: "Source: movie_cast", cs: "Zdroj: movie_cast"}
+      highlight:
+        - {groups: [name_m]}
+      legend:
+        en: "One colour = one group (the same `name_m`). The same colour in the result = one row for the group."
+        cs: "Jedna barva = jedna skupina (stejné `name_m`). Stejná barva ve výsledku = jeden řádek za skupinu."
+    sql: |
+      SELECT name_m, COUNT(actor_n) AS actors_count
+      FROM movie_cast
+      {{y|GROUP BY name_m}}
+      ORDER BY name_m;
+    result:
+      highlight:
+        - {groups: [name_m]}
+      legend:
+        en: "Each group became one row with its count."
+        cs: "Z každé skupiny je jeden řádek s jejím počtem."
+    layout: side-by-side
+    after:
+      en: |
+        The database does three steps:
+
+        1. **Split** the rows into groups – rows with the same value of `name_m` form one group (one colour).
+        2. **Compute** the aggregate function separately for each group.
+        3. **Return one row for each group.**
+      cs: |
+        Databáze udělá tři kroky:
+
+        1. **Rozdělí** řádky do skupin – řádky se stejnou hodnotou `name_m` tvoří jednu skupinu (jedna barva).
+        2. **Spočítá** agregační funkci pro každou skupinu zvlášť.
+        3. **Vrátí jeden řádek za každou skupinu.**
+    boxes:
+      - type: remember
+        title: {en: The golden rule of GROUP BY, cs: Zlaté pravidlo GROUP BY}
+        text:
+          en: "In `SELECT` you may only use: (1) the columns listed in `GROUP BY`, and (2) aggregate functions. Any other column causes an error – one group has **one** row in the result, but the column may have **many** different values in the group."
+          cs: "V `SELECT` smíš použít jen: (1) sloupce uvedené v `GROUP BY` a (2) agregační funkce. Jakýkoli jiný sloupec způsobí chybu – skupina má ve výsledku **jeden** řádek, ale sloupec může mít ve skupině **mnoho** různých hodnot."
+
+  - id: group-error
+    doc_check: false
+    task: {en: "Breaking the golden rule:", cs: "Porušení zlatého pravidla:"}
+    sql: SELECT name_m, {{r|actor_n}}, COUNT(*) FROM movie_cast GROUP BY name_m;
+    expect_error: true
+    engines: [postgres]
+    stored_result:
+      error: 'ERROR:  column "movie_cast.actor_n" must appear in the GROUP BY clause or be used in an aggregate function'
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite accepts this query and returns `actor_n` of some row of each group. PostgreSQL and Oracle report the error shown above."
+          cs: "SQLite tento dotaz přijme a vrátí `actor_n` některého řádku každé skupiny. PostgreSQL i Oracle hlásí chybu uvedenou výše."
+
+  - id: group-two-columns
+    title: {en: "Grouping by more columns", cs: "Seskupení podle více sloupců"}
+    task:
+      en: "For each director and year, count how many movies the director made in that year."
+      cs: "Pro každého režiséra a rok spočítej, kolik filmů v tom roce natočil."
+    source:
+      sql: SELECT director, year, name_m FROM movie ORDER BY director, year;
+      caption: {en: "Source: movie", cs: "Zdroj: movie"}
+      highlight:
+        - {groups: [director, year]}
+      legend: &dy
+        en: "One colour = one group = the same director **and** the same year."
+        cs: "Jedna barva = jedna skupina = stejný režisér **a** stejný rok."
+    sql: |
+      SELECT director, year, COUNT(*) AS movies
+      FROM movie
+      GROUP BY director, year
+      ORDER BY director, year;
+    result:
+      highlight:
+        - {groups: [director, year]}
+      legend: *dy
+
+  - id: group-before-having
+    doc_check: false
+    title: {en: "Conditions for groups: HAVING", cs: "Podmínky pro skupiny: HAVING"}
+    intro:
+      en: "`WHERE` filters **rows** (before grouping). `HAVING` filters **groups** (after grouping) – so in `HAVING` we can use aggregate functions."
+      cs: "`WHERE` filtruje **řádky** (před seskupením). `HAVING` filtruje **skupiny** (po seskupení) – proto v `HAVING` můžeme používat agregační funkce."
+    task:
+      en: "For each movie, find the number of actors. Show only movies with 2 or more actors. First the groups before HAVING:"
+      cs: "Pro každý film zjisti počet herců. Zobraz jen filmy se 2 a více herci. Nejdřív skupiny před HAVING:"
+    sql: |
+      SELECT name_m, COUNT(actor_n) AS actors_count
+      FROM movie_cast
+      GROUP BY name_m
+      ORDER BY name_m;
+    result:
+      caption: {en: "Groups before HAVING", cs: "Skupiny před HAVING"}
+      highlight:
+        - {rows: "actors_count >= 2", color: green, else: removed}
+      legend:
+        en: "Green: the group satisfies `COUNT(actor_n) >= 2`, HAVING keeps it. Red, crossed out: HAVING removes the group."
+        cs: "Zeleně: skupina splňuje `COUNT(actor_n) >= 2`, HAVING ji ponechá. Červeně přeškrtnuté: HAVING skupinu odstraní."
+
+  - id: group-having
+    task: {en: "Now with HAVING:", cs: "Teď s HAVING:"}
+    sql: |
+      SELECT name_m, COUNT(actor_n) AS actors_count
+      FROM movie_cast
+      GROUP BY name_m
+      {{g|HAVING COUNT(actor_n) >= 2}};
+    boxes:
+      - type: warning
+        title: {en: WHERE cannot contain aggregate functions, cs: WHERE nesmí obsahovat agregační funkce}
+        text:
+          en: "`WHERE COUNT(actor_n) >= 2` is an error. When WHERE is evaluated, the groups do not exist yet. Conditions with aggregates always go to `HAVING`."
+          cs: "`WHERE COUNT(actor_n) >= 2` je chyba. Ve chvíli, kdy se vyhodnocuje WHERE, skupiny ještě neexistují. Podmínky s agregacemi patří vždy do `HAVING`."
+
+  - id: group-steps-join
+    doc_check: false
+    title: {en: "WHERE + GROUP BY + HAVING + ORDER BY together", cs: "WHERE + GROUP BY + HAVING + ORDER BY dohromady"}
+    intro:
+      en: |
+        The task: *for each movie made after 1939, find the number of actors; show only movies with at least 2 actors; sort by the number of actors from the highest.*
+
+        ```sql
+        SELECT m.name_m, COUNT(c.actor_n) AS actors_count
+        FROM movie_cast c JOIN movie m USING (name_m)   -- 1
+        WHERE m.year > 1939                              -- 2
+        GROUP BY m.name_m                                -- 3
+        HAVING COUNT(c.actor_n) >= 2                     -- 4
+        ORDER BY actors_count DESC;                      -- 5, 6
+        ```
+
+        Let us follow it step by step.
+      cs: |
+        Úloha: *pro každý film natočený po roce 1939 zjisti počet herců; zobraz jen filmy s aspoň 2 herci; seřaď podle počtu herců od nejvyššího.*
+
+        ```sql
+        SELECT m.name_m, COUNT(c.actor_n) AS actors_count
+        FROM movie_cast c JOIN movie m USING (name_m)   -- 1
+        WHERE m.year > 1939                              -- 2
+        GROUP BY m.name_m                                -- 3
+        HAVING COUNT(c.actor_n) >= 2                     -- 4
+        ORDER BY actors_count DESC;                      -- 5, 6
+        ```
+
+        Projdeme ho krok za krokem.
+    task:
+      en: "Steps 1 and 2 – FROM … JOIN joins the tables, WHERE `m.year > 1939` removes rows."
+      cs: "Kroky 1 a 2 – FROM … JOIN spojí tabulky, WHERE `m.year > 1939` odstraní řádky."
+    sql: SELECT m.name_m, m.year, c.actor_n FROM movie_cast c JOIN movie m USING (name_m) ORDER BY m.name_m, c.actor_n;
+    result:
+      caption: {en: "After the join", cs: "Po spojení"}
+      highlight:
+        - {rows: "year > 1939", color: green, else: removed}
+      legend:
+        en: "Red, crossed out: WHERE removes these rows (Kristián and Eva tropí hlouposti are from 1939)."
+        cs: "Červeně přeškrtnuté: tyto řádky WHERE odstraní (Kristián a Eva tropí hlouposti jsou z roku 1939)."
+
+  - id: group-steps-groups
+    doc_check: false
+    task:
+      en: "Steps 3 and 4 – GROUP BY makes groups and counts, HAVING keeps the groups with at least 2 actors."
+      cs: "Kroky 3 a 4 – GROUP BY vytvoří skupiny a spočítá je, HAVING ponechá skupiny s aspoň 2 herci."
+    sql: SELECT m.name_m, COUNT(c.actor_n) AS actors_count FROM movie_cast c JOIN movie m USING (name_m) WHERE m.year > 1939 GROUP BY m.name_m ORDER BY m.name_m;
+    result:
+      caption: {en: "Groups", cs: "Skupiny"}
+      highlight:
+        - {rows: "actors_count >= 2", color: green, else: removed}
+      legend:
+        en: "Green: kept by HAVING. Red, crossed out: removed by HAVING."
+        cs: "Zeleně: HAVING skupinu ponechá. Červeně přeškrtnuté: HAVING ji odstraní."
+
+  - id: group-steps-final
+    doc_check: false
+    task:
+      en: "Steps 5 and 6 – SELECT chooses the columns, ORDER BY sorts. The final result:"
+      cs: "Kroky 5 a 6 – SELECT vybere sloupce, ORDER BY seřadí. Konečný výsledek:"
+    sql: |
+      SELECT m.name_m, COUNT(c.actor_n) AS actors_count
+      FROM movie_cast c JOIN movie m USING (name_m)
+      WHERE {{b|m.year > 1939}}
+      GROUP BY m.name_m
+      HAVING {{g|COUNT(c.actor_n) >= 2}}
+      ORDER BY actors_count DESC;
+    boxes:
+      - type: remember
+        text:
+          en: |
+            - We **write**: SELECT – FROM – WHERE – GROUP BY – HAVING – ORDER BY.
+            - The database **processes**: FROM – WHERE – GROUP BY – HAVING – SELECT – ORDER BY.
+            - That is why an alias from SELECT (e.g. `actors_count`) can be used in ORDER BY, but not in WHERE (and, in standard SQL and PostgreSQL, not in HAVING).
+          cs: |
+            - **Píšeme**: SELECT – FROM – WHERE – GROUP BY – HAVING – ORDER BY.
+            - Databáze **zpracovává**: FROM – WHERE – GROUP BY – HAVING – SELECT – ORDER BY.
+            - Proto lze alias ze SELECT (např. `actors_count`) použít v ORDER BY, ale ne ve WHERE (a ve standardním SQL a v PostgreSQL ani v HAVING).
+      - type: warning
+        title: {en: GROUP BY does not sort, cs: GROUP BY neřadí}
+        text:
+          en: "Some databases happen to return the groups sorted, but it is not guaranteed (PostgreSQL often uses hashing and returns groups in a random-looking order). If you want a sorted result, always add `ORDER BY`."
+          cs: "Některé databáze náhodou vracejí skupiny seřazené, ale není to zaručené (PostgreSQL často používá hašování a vrací skupiny v zdánlivě náhodném pořadí). Pokud chceš seřazený výsledek, vždy přidej `ORDER BY`."
+
+  - id: group-copies-missing
+    title: {en: "Counting with an outer join: groups with zero", cs: "Počítání s vnějším spojením: skupiny s nulou"}
+    task: {en: "List all movies and for each one show the number of its copies. A first attempt:", cs: "Vypiš všechny filmy a u každého počet jeho kopií. První pokus:"}
+    sql: |
+      SELECT name_m, COUNT(copy_n) AS copies_number
+      FROM copy
+      GROUP BY name_m;
+    after:
+      en: "Movies **without** any copy are missing – the table `copy` knows nothing about them. We must start from the table `movie` and use a **LEFT JOIN**, so that every movie stays in the result:"
+      cs: "Filmy **bez** kopie chybějí – tabulka `copy` o nich nic neví. Musíme začít od tabulky `movie` a použít **LEFT JOIN**, aby ve výsledku zůstal každý film:"
+
+  - id: group-copies-left
+    task: {en: "All movies with the number of copies (correct).", cs: "Všechny filmy s počtem kopií (správně)."}
+    sql: |
+      SELECT m.name_m, COUNT({{g|c.copy_n}}) AS copies_number
+      FROM movie m {{y|LEFT JOIN}} copy c ON (m.name_m = c.name_m)
+      GROUP BY m.name_m
+      ORDER BY m.name_m;
+    result:
+      highlight:
+        - {rows: "copies_number = 0", color: yellow}
+      legend:
+        en: "Yellow: movies without copies – thanks to the LEFT JOIN they are in the result with 0."
+        cs: "Žlutě: filmy bez kopií – díky LEFT JOIN jsou ve výsledku s nulou."
+
+  - id: group-count-star
+    doc_check: false
+    task:
+      en: "Movies without copies: `COUNT(*)` vs. `COUNT(c.copy_n)`."
+      cs: "Filmy bez kopií: `COUNT(*)` vs. `COUNT(c.copy_n)`."
+    sql: |
+      SELECT m.name_m, COUNT(*) AS count_star, COUNT(c.copy_n) AS count_copy_n
+      FROM movie m LEFT JOIN copy c ON (m.name_m = c.name_m)
+      GROUP BY m.name_m
+      HAVING COUNT(c.copy_n) = 0
+      ORDER BY m.name_m;
+    result:
+      highlight:
+        - {cells: {column: count_star, color: red}}
+        - {cells: {column: count_copy_n, color: green}}
+      legend:
+        en: "Red: `COUNT(*)` counts the one row created by the LEFT JOIN – wrong. Green: `COUNT(c.copy_n)` ignores the NULL – correct 0."
+        cs: "Červeně: `COUNT(*)` započítá jeden řádek vzniklý z LEFT JOIN – špatně. Zeleně: `COUNT(c.copy_n)` hodnotu NULL ignoruje – správná 0."
+    boxes:
+      - type: warning
+        title: {en: "COUNT(*) vs. COUNT(column) after a LEFT JOIN", cs: "COUNT(*) vs. COUNT(sloupec) po LEFT JOIN"}
+        text:
+          en: "A movie without copies still has **one** row after the LEFT JOIN (with NULL in `c.copy_n`). `COUNT(*)` counts that row and returns **1** – wrong! `COUNT(c.copy_n)` ignores the NULL and returns the correct **0**."
+          cs: "Film bez kopií má po LEFT JOIN pořád **jeden** řádek (s NULL v `c.copy_n`). `COUNT(*)` ten řádek započítá a vrátí **1** – špatně! `COUNT(c.copy_n)` hodnotu NULL ignoruje a vrátí správnou **0**."
+
+exercises:
+  - id: group-by-ex-1
+    task:
+      en: "For each director, show the number of his movies. Sort by the number of movies from the highest (and then by director)."
+      cs: "Pro každého režiséra vypiš počet jeho filmů. Seřaď podle počtu filmů od nejvyššího (a pak podle režiséra)."
+    solution: |
+      SELECT director, COUNT(*) AS movies
+      FROM movie
+      GROUP BY director
+      ORDER BY movies DESC, director;
+    check: ordered
+    hint: {en: "GROUP BY director, COUNT(*), ORDER BY the alias.", cs: "GROUP BY director, COUNT(*), ORDER BY podle aliasu."}
+  - id: group-by-ex-2
+    task:
+      en: "For each cinema, show how many performances it has and how many different movies it shows ([[performance]])."
+      cs: "Pro každé kino vypiš, kolik má představení a kolik různých filmů hraje ([[performance]])."
+    solution: |
+      SELECT name_c, COUNT(*) AS performances, COUNT(DISTINCT name_m) AS different_movies
+      FROM performance
+      GROUP BY name_c
+      ORDER BY name_c;
+  - id: group-by-ex-3
+    task:
+      en: "For each customer who rented something, show the customer number and the total price of his rentals."
+      cs: "Pro každého zákazníka, který si něco vypůjčil, vypiš číslo zákazníka a celkovou cenu jeho výpůjček."
+    solution: |
+      SELECT customer_n, SUM(price) AS total_price
+      FROM rental
+      GROUP BY customer_n
+      ORDER BY customer_n;
+  - id: group-by-ex-4
+    task:
+      en: "Find the customers (number, name and number of rentals) who have more than one rental."
+      cs: "Najdi zákazníky (číslo, jméno a počet výpůjček), kteří mají víc než jednu výpůjčku."
+    solution: |
+      SELECT c.customer_n, c.name, COUNT(*) AS rentals
+      FROM customer c JOIN rental r ON (c.customer_n = r.customer_n)
+      GROUP BY c.customer_n, c.name
+      HAVING COUNT(*) > 1;
+    hint: {en: "A join, GROUP BY both columns you show, HAVING for the count.", cs: "Spojení, GROUP BY podle obou vypisovaných sloupců, HAVING pro počet."}
+  - id: group-by-ex-5
+    task:
+      en: "For each employee (all of them, also those without rentals), show the name and the number of rentals he made."
+      cs: "Pro každého zaměstnance (všechny, i ty bez výpůjček) vypiš jméno a počet výpůjček, které provedl."
+    solution: |
+      SELECT e.name, COUNT(r.copy_n) AS rentals
+      FROM employee e LEFT JOIN rental r ON (e.personal_n = r.personal_n)
+      GROUP BY e.personal_n, e.name
+      ORDER BY e.name;
+    hint: {en: "LEFT JOIN and COUNT of a column from rental (not COUNT(*)).", cs: "LEFT JOIN a COUNT sloupce z rental (ne COUNT(*))."}
+  - id: group-by-ex-6
+    task:
+      en: "Find directors whose movies have, together, at least 3 copies (director and number of copies)."
+      cs: "Najdi režiséry, jejichž filmy mají dohromady aspoň 3 kopie (režisér a počet kopií)."
+    solution: |
+      SELECT m.director, COUNT(*) AS copies
+      FROM movie m JOIN copy c ON (m.name_m = c.name_m)
+      GROUP BY m.director
+      HAVING COUNT(*) >= 3;
