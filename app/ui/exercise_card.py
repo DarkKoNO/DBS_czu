@@ -12,16 +12,15 @@ from ..db.engine import strip_marks
 from ..tables import TableData
 from .boxes import render_markdown
 from .context import PageContext
-from .example_card import task_bar
+from .example_card import card_head, task_bar
 from .result_table import error_html, table_html
 from .sql_editor import SqlEditor
 
 
 def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Callable[[], None] | None = None) -> None:
     runnable = ex.engines is None or ctx.engine.name in ex.engines
-    with ui.card().classes("exercise-card my-2").props("flat bordered"):
-        with ui.row().classes("w-full items-center"):
-            ui.label(ctx.t("exercise.title", n=number)).classes("font-bold text-base")
+    with ui.card().props("flat bordered").classes("st-card st-card-exercise w-full gap-1"):
+        with card_head(ctx.t("exercise.title", n=number)):
             ui.space()
             status = ui.label().classes("text-sm")
 
@@ -34,7 +33,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                 status.classes(replace="text-sm text-grey-6")
 
         show_status()
-        task_bar(ctx, ctx.tr(ex.task), ctx.t("exercise.task"))
+        task_bar(ctx, ctx.tr(ex.task))
         if not runnable:
             ui.label(ctx.t("exercise.not_runnable", engine=ctx.t(f"engine.{ctx.engine.name}"))) \
                 .classes("text-sm text-purple-8")

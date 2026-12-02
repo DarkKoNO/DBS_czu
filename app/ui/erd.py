@@ -44,7 +44,7 @@ def erd_svg(tables: list[TableInfo], highlighted: set[str] | None = None,
     layout = load_layout() if layout is None else layout
     pos = _positions(tables, layout)
     by_name = {t.name: t for t in tables}
-    width = max((x + BOX_W for x, _ in pos.values()), default=200) + 20
+    width = max((x + BOX_W for x, _ in pos.values()), default=200) + 60   # room for FK loops on the right
     height = max((pos[t.name][1] + HEAD_H + ROW_H * len(t.columns) for t in tables), default=100) + 20
 
     def col_y(t: TableInfo, col: str) -> float:
@@ -135,7 +135,7 @@ def render_erd(ctx: PageContext, highlighted: list[str] | None = None, *, expand
 
 
 def render_erd_button(ctx: PageContext, highlighted: list[str] | None = None) -> None:
-    """Floating button (top left, always visible while scrolling) that shows the ERD in a dialog."""
+    """Button in the top bar (always visible while scrolling) that shows the ERD in a dialog."""
     hl = set(highlighted or [])
     with ui.dialog() as dialog, ui.card().classes("erd-dialog"):
         with ui.row().classes("w-full items-center no-wrap"):
@@ -157,7 +157,7 @@ def render_erd_button(ctx: PageContext, highlighted: list[str] | None = None) ->
 
     # a table window opens below the modal dialog, so the dialog closes first
     ui.on("table_click", lambda _: dialog.close())
-    with ui.page_sticky(position="top-left", x_offset=10, y_offset=10).classes("erd-sticky"):
+    with ctx.header_slot:
         ui.button(ctx.t("erd.show"), icon="schema", on_click=show) \
-            .props("color=primary no-caps dense push").classes("px-2") \
+            .props("outline no-caps dense color=white").classes("px-2") \
             .tooltip(ctx.t("erd.show_tooltip"))

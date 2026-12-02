@@ -62,13 +62,10 @@ boxes:
 examples:
   - id: sample-db-movie
     doc_check: false
+    title: {en: "The data", cs: "Data"}
     intro:
-      en: "## The data
-
-Here are all the tables with all their rows. Come back to this page whenever you want to check a result \"by hand\"."
-      cs: "## Data
-
-Tady jsou všechny tabulky se všemi řádky. Vrať se sem, kdykoli si budeš chtít výsledek ověřit „ručně“."
+      en: "Here are all the tables with all their rows. Come back to this page whenever you want to check a result \"by hand\"."
+      cs: "Tady jsou všechny tabulky se všemi řádky. Vrať se sem, kdykoli si budeš chtít výsledek ověřit „ručně“."
     task: {en: Table movie, cs: Tabulka movie}
     sql: "SELECT * FROM movie ORDER BY year, name_m;"
   - {id: sample-db-cinema, doc_check: false, task: {en: Table cinema, cs: Tabulka cinema}, sql: "SELECT * FROM cinema ORDER BY name_c;"}

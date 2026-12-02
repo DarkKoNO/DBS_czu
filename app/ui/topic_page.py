@@ -26,9 +26,7 @@ async def topic_page(state: AppState, topic_id: str) -> None:
     title = item.title if topic is None else topic.title
     with frame(state, active=topic_id, crumbs=[_tr(state, group.title), _tr(state, item.title)],
                title=_tr(state, title)) as ctx:
-        erd_button = topic is not None and not topic.errors and topic.show_erd
-        h1_class = ' class="below-erd-btn"' if erd_button else ""
-        ui.html(f"<h1{h1_class}>{html.escape(ctx.tr(title))}</h1>", sanitize=False)
+        ui.html(f"<h1>{html.escape(ctx.tr(title))}</h1>", sanitize=False)
         if topic is None:
             with ui.card().props("flat bordered").classes("w-full"):
                 ui.label(ctx.t("topic.coming")).classes("text-lg")
@@ -42,7 +40,7 @@ async def topic_page(state: AppState, topic_id: str) -> None:
                     ui.label("• " + e).classes("text-sm font-mono")
             return
         if topic.lecture:
-            ui.label(ctx.t("topic.lecture", ref=topic.lecture)).classes("text-xs text-grey-7")
+            ui.label(ctx.t("topic.lecture", ref=topic.lecture)).classes("page-subtitle")
         if topic.show_erd:
             render_erd(ctx, topic.tables, expanded=topic.erd_expanded)
             render_erd_button(ctx, topic.tables)
@@ -56,7 +54,7 @@ async def topic_page(state: AppState, topic_id: str) -> None:
         render_boxes(ctx, topic.boxes)
 
         if topic.examples:
-            ui.label(ctx.t("topic.examples")).classes("section-title")
+            _section(ctx.t("topic.examples"), len(topic.examples))
             holder = ui.column().classes("w-full gap-0")
             with holder:
                 ui.spinner(size="lg")
@@ -68,10 +66,15 @@ async def topic_page(state: AppState, topic_id: str) -> None:
         if topic.after:
             render_markdown(ctx.tr(topic.after))
         if topic.exercises:
-            ui.label(ctx.t("topic.exercises")).classes("section-title")
-            ui.label(ctx.t("topic.exercises_info")).classes("text-sm text-grey-7")
+            _section(ctx.t("topic.exercises"), len(topic.exercises))
+            ui.label(ctx.t("topic.exercises_info")).classes("section-info")
             for i, ex in enumerate(topic.exercises, 1):
                 render_exercise(ctx, ex, str(i), on_solved=lambda: ui.notify("✓", type="positive"))
+
+
+def _section(title: str, count: int) -> None:
+    ui.html(f'<h2 class="section-title">{html.escape(title)}<span class="section-count">{count}</span></h2>',
+            sanitize=False).classes("w-full")
 
 
 def render_overview(ctx, overview) -> None:

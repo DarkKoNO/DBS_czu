@@ -59,9 +59,10 @@ theory:
 
 examples:
   - id: select-star
+    title: {en: "All columns: SELECT *", cs: "Všechny sloupce: SELECT *"}
     intro:
-      en: "## All columns: SELECT *\n\nThe star `*` means \"all columns\". It is handy for a quick look at a table."
-      cs: "## Všechny sloupce: SELECT *\n\nHvězdička `*` znamená „všechny sloupce“. Hodí se pro rychlý pohled do tabulky."
+      en: "The star `*` means \"all columns\". It is handy for a quick look at a table."
+      cs: "Hvězdička `*` znamená „všechny sloupce“. Hodí se pro rychlý pohled do tabulky."
     task: {en: Show the whole table of movies., cs: Zobraz celou tabulku filmů.}
     sql: SELECT * FROM movie;
     boxes:
@@ -71,9 +72,10 @@ examples:
           cs: "Ve skutečných aplikacích piš místo `*` názvy sloupců. Dotaz se lépe čte a nerozbije se, když někdo do tabulky přidá nový sloupec."
 
   - id: select-projection
+    title: {en: "Choosing columns (projection)", cs: "Výběr sloupců (projekce)"}
     intro:
-      en: "## Choosing columns (projection)\n\nAfter `SELECT` we list the columns we want, separated by commas. In relational algebra this operation is called **projection**."
-      cs: "## Výběr sloupců (projekce)\n\nZa `SELECT` vypíšeme sloupce, které chceme, oddělené čárkami. V relační algebře se tato operace jmenuje **projekce**."
+      en: "After `SELECT` we list the columns we want, separated by commas. In relational algebra this operation is called **projection**."
+      cs: "Za `SELECT` vypíšeme sloupce, které chceme, oddělené čárkami. V relační algebře se tato operace jmenuje **projekce**."
     task:
       en: Select names of directors and years in which they directed some movie.
       cs: Vyberte jména režisérů a roky, ve kterých natočili nějaký film.
@@ -98,9 +100,10 @@ examples:
           cs: "Tabulka v SQL není množina, ale *multimnožina*: stejný řádek se v ní může objevit vícekrát. Pokud duplicity nechceš, musíš to říct pomocí `DISTINCT`."
 
   - id: select-expression
+    title: {en: "Expressions and column aliases", cs: "Výrazy a aliasy sloupců"}
     intro:
-      en: "## Expressions and column aliases\n\nIn `SELECT` we can compute new values: use `+ - * /`, functions, and join texts with `||`. With `AS` we give the new column a name (an *alias*)."
-      cs: "## Výrazy a aliasy sloupců\n\nV `SELECT` můžeme počítat nové hodnoty: použít `+ - * /`, funkce a texty spojovat pomocí `||`. Pomocí `AS` dáme novému sloupci jméno (*alias*)."
+      en: "In `SELECT` we can compute new values: use `+ - * /`, functions, and join texts with `||`. With `AS` we give the new column a name (an *alias*)."
+      cs: "V `SELECT` můžeme počítat nové hodnoty: použít `+ - * /`, funkce a texty spojovat pomocí `||`. Pomocí `AS` dáme novému sloupci jméno (*alias*)."
     task: {en: "Show employees' salaries in euros (1 EUR = 25 CZK).", cs: "Vypiš platy zaměstnanců v eurech (1 EUR = 25 Kč)."}
     sql: |
       SELECT name,

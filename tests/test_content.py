@@ -136,6 +136,13 @@ def test_empty_texts_are_errors(tmp_path):
     assert any(".intro" in e for e in errors)
 
 
+def test_example_intro_must_not_contain_heading(tmp_path):
+    ex = "examples:\n  - id: e1\n    task: t\n    sql: SELECT 1\n    intro: {en: \"text\\n\\n## Heading\", cs: x}\n"
+    assert any("title:" in e for e in _errors(tmp_path, OVERVIEW + ex))
+    ok = "examples:\n  - id: e1\n    title: Heading\n    task: t\n    sql: SELECT 1\n    intro: text\n"
+    assert _errors(tmp_path, OVERVIEW + ok) == []
+
+
 def test_highlight_needs_legend(tmp_path):
     rule = "result: {highlight: [{cells: {column: a, color: yellow}}]"
     body = OVERVIEW + f"examples:\n  - id: e1\n    task: t\n    sql: SELECT 1 AS a\n    {rule}}}\n"

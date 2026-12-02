@@ -55,6 +55,14 @@ def _visible(value: Text | None, field: str, errors: list[str]) -> Text | None:
     return value
 
 
+def _no_heading(value: Text | None, field: str, errors: list[str]) -> Text | None:
+    """Headings inside an example would break the page structure; the card header has 'title:'."""
+    for lang, text in (value or {}).items():
+        if re.search(r"^\s*#", text, re.MULTILINE):
+            errors.append(f"field '{field}' ({lang}) contains a heading – put it into the example's 'title:'")
+    return value
+
+
 def _engines(value: Any, field: str, errors: list[str]) -> list[str] | None:
     if value is None:
         return None
@@ -128,7 +136,9 @@ def _example(d: Any, where: str, errors: list[str]) -> Example | None:
         source=_table_spec(d.get("source"), f"{w}.source", errors, need_sql=True),
         result=_table_spec(d.get("result"), f"{w}.result", errors, need_sql=False) or TableSpec(),
         layout=layout,
-        intro=_visible(_text(d.get("intro"), f"{w}.intro", errors), f"{w}.intro", errors),
+        title=_visible(_text(d.get("title"), f"{w}.title", errors), f"{w}.title", errors),
+        intro=_no_heading(_visible(_text(d.get("intro"), f"{w}.intro", errors), f"{w}.intro", errors),
+                          f"{w}.intro", errors),
         after=_visible(_text(d.get("after"), f"{w}.after", errors), f"{w}.after", errors),
         boxes=_boxes(d.get("boxes"), f"{w}.boxes", errors),
         engines=_engines(d.get("engines"), f"{w}.engines", errors),

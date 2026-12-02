@@ -20,7 +20,7 @@ class SqlEditor:
         theme = "basicDark" if ctx.dark else "basicLight"
         self.editor = ui.codemirror(value, language=language, theme=theme, line_wrapping=True,
                                     keymap={"Mod-Enter": self.run}) \
-            .classes("w-full border rounded").style(f"min-height:{height}px; max-height: 60vh; font-size: 0.95em")
+            .classes("w-full border rounded").style(f"height:{height}px; resize: vertical; overflow: hidden; font-size: 0.95em")
         self.buttons = ui.row().classes("items-center gap-2")
         with self.buttons:
             ui.button(ctx.t("editor.run"), icon="play_arrow", on_click=self.run).props("color=primary dense") \

@@ -68,6 +68,7 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
         ui.link(APP_TITLE, "/").classes("text-white text-lg font-bold no-underline")
         if crumbs:
             ui.label(" › ".join(crumbs)).classes("text-white opacity-80 text-sm gt-xs ellipsis")
+        ctx.header_slot = ui.row().classes("items-center gap-2")   # page-specific buttons (e.g. data model)
         ui.space()
         search = ui.input(placeholder=ctx.t("search.placeholder")).props(
             "dense dark standout clearable input-class=text-white").classes("w-48 gt-xs")

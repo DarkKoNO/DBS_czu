@@ -20,9 +20,20 @@ def _inline(text: str) -> str:
     return markdown.render(text).strip().removeprefix("<p>").removesuffix("</p>")
 
 
-def task_bar(ctx: PageContext, text: str, label: str) -> None:
-    ui.html(f'<div class="task"><span class="task-label">{html.escape(label)}</span>{_inline(text)}</div>',
-            sanitize=False).classes("w-full")
+def task_bar(ctx: PageContext, text: str) -> None:
+    """The task of an example or exercise: small label + text."""
+    ui.html(f'<div class="task"><span class="task-label">{html.escape(ctx.t("exercise.task"))}</span>'
+            f'<span class="task-text">{_inline(text)}</span></div>', sanitize=False).classes("w-full")
+
+
+def card_head(badge: str, title_html: str = "") -> ui.row:
+    """Header row of an example / exercise card: numbered badge, title; returns the row for extra items."""
+    row = ui.row().classes("card-head w-full items-center no-wrap gap-3")
+    with row:
+        ui.html(f'<span class="card-badge">{html.escape(badge)}</span>', sanitize=False).classes("shrink-0")
+        if title_html:
+            ui.html(f'<div class="card-title">{title_html}</div>', sanitize=False).classes("min-w-0")
+    return row
 
 
 def _legend(ctx: PageContext, spec: TableSpec | None) -> str | None:
@@ -40,10 +51,18 @@ def _table(ctx: PageContext, data: TableData | None, caption: str | None, legend
 
 def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number: int) -> None:
     ex = prep.example
-    with ui.column().classes("example-card w-full gap-1 my-3"):
-        if ex.intro:
-            render_markdown(ctx.tr(ex.intro))
-        task_bar(ctx, ctx.tr(ex.task), ctx.t("example.title", n=number))
+    with ui.card().props("flat bordered").classes("st-card st-card-example w-full gap-1"):
+        badge = ctx.t("example.title", n=number)
+        if ex.title:
+            card_head(badge, html.escape(ctx.tr(ex.title)))
+            if ex.intro:
+                render_markdown(ctx.tr(ex.intro))
+            task_bar(ctx, ctx.tr(ex.task))
+        else:
+            # without a title the task itself is the heading of the card
+            card_head(badge, _inline(ctx.tr(ex.task)))
+            if ex.intro:
+                render_markdown(ctx.tr(ex.intro))
         src_caption = ctx.tr(ex.source.caption) if ex.source and ex.source.caption else ctx.t("example.source")
         res_caption = ctx.tr(ex.result.caption) if ex.result.caption else ctx.t("example.result")
         if ex.expect_error:

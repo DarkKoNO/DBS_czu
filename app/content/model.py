@@ -64,6 +64,7 @@ class Example:
     source: TableSpec | None = None
     result: TableSpec = field(default_factory=TableSpec)
     layout: str = "stacked"            # stacked | side-by-side
+    title: Text | None = None          # short heading shown in the example card header
     intro: Text | None = None
     after: Text | None = None
     boxes: list[Box] = field(default_factory=list)

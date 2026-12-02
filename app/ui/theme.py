@@ -5,9 +5,13 @@ CSS = r"""
 :root { --head: #1F4E79; --accent: #2E75B6; --font-scale: 1; }
 body { font-size: calc(15px * var(--font-scale)); }
 .content-col { max-width: 1100px; width: 100%; margin: 0 auto; }
-.content-col h1 { font-size: 1.9em; font-weight: 600; margin: .2em 0 .3em; line-height: 1.2; }
-.st-md h2 { font-size: 1.35em; font-weight: 600; margin: 1.1em 0 .4em; }
-.st-md h3 { font-size: 1.15em; font-weight: 600; margin: 1em 0 .3em; }
+/* type scale: page title 2em > section 1.5em > heading in text 1.2em > card title 1.08em > text 1em */
+.content-col h1 { font-size: 2em; font-weight: 650; margin: .3em 0 0; line-height: 1.2; letter-spacing: normal; color: var(--head); }
+body.body--dark .content-col h1 { color: #cfe3f7; }
+.page-subtitle { font-size: .82em; color: #7a8794; margin: .1em 0 .8em; }
+/* Quasar sets big line-heights and letter-spacing on h1-h3; reset them */
+.st-md h2 { font-size: 1.2em; font-weight: 650; margin: 1.3em 0 .4em; line-height: 1.3; letter-spacing: normal; }
+.st-md h3 { font-size: 1.05em; font-weight: 650; margin: 1em 0 .3em; line-height: 1.3; letter-spacing: normal; }
 .st-md p { margin: .45em 0; line-height: 1.55; }
 .st-md ul, .st-md ol { margin: .4em 0 .6em 1.4em; line-height: 1.5; }
 .st-md ul { list-style: disc; } .st-md ol { list-style: decimal; }
@@ -17,8 +21,14 @@ body.body--dark .st-md code { color: #f0a070; }
 .st-md table { border-collapse: collapse; margin: .6em 0; font-size: .93em; }
 .st-md th { background: var(--head); color: #fff; text-align: left; padding: 4px 10px; font-weight: 600; }
 .st-md td { border: 1px solid #A6A6A6; padding: 3px 10px; vertical-align: top; }
-.section-title { font-size: 1.3em; font-weight: 600; margin: 1.2em 0 .3em; color: var(--head); }
-body.body--dark .section-title { color: #9cc3ea; }
+.section-title { font-size: 1.5em; font-weight: 650; margin: 1.8em 0 .5em; color: var(--head);
+  border-bottom: 2px solid #d3e0ee; padding-bottom: .2em; display: flex; align-items: center; gap: .5em;
+  line-height: 1.3; letter-spacing: normal; }
+.section-count { font-size: .55em; font-weight: 700; background: #e4edf7; color: var(--head); border-radius: 10px;
+  padding: .1em .65em; line-height: 1.5; }
+.section-info { font-size: .9em; color: #6b7785; margin: -.2em 0 .4em; }
+body.body--dark .section-title { color: #9cc3ea; border-color: #34465c; }
+body.body--dark .section-count { background: #23384f; color: #cfe3f7; }
 
 /* SQL code */
 pre.sql-code { background: #F5F5F5; border: 1px solid #D0D0D0; border-left: 5px solid var(--head);
@@ -82,16 +92,26 @@ body.body--dark .box { background: #262a30; }
 body.body--dark .overview { background: #1f2630; border-color: #34465c; }
 body.body--dark .ov-title, body.body--dark .ov-label { color: #9cc3ea; }
 
-/* ERD button + dialog */
-.erd-sticky { z-index: 2000; }
-.content-col h1.below-erd-btn { margin-top: 1.9em; }
+/* ERD dialog */
 .erd-dialog { width: 92vw; max-width: 1300px !important; }
 
-/* task bar */
-.task { background: #E2EFDA; border-left: 5px solid #38761D; padding: .4em .8em; margin: .4em 0; color: #274E13; font-weight: 600; border-radius: 3px; }
-.task-label { background: #38761D; color: #fff; padding: 0 .5em; margin-right: .5em; border-radius: 2px; }
-body.body--dark .task { background: #1f3318; color: #cfe8c4; }
-.exercise-card, .example-card { width: 100%; }
+/* example and exercise cards (same structure, different accent colour) */
+.st-card { --card-accent: #2E75B6; padding: .9em 1.2em 1em !important; margin: .9em 0; border-radius: 8px !important;
+  border-left: 4px solid var(--card-accent) !important; }
+.st-card-exercise { --card-accent: #38761D; }
+body.body--dark .st-card { background: #1d2127; }
+.card-head { margin-bottom: .15em; }
+.card-badge { display: inline-block; background: var(--card-accent); color: #fff; font-size: .74em; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; padding: .2em .65em; border-radius: 4px; white-space: nowrap; }
+.card-title { font-size: 1.08em; font-weight: 600; line-height: 1.35; }
+.card-title code { font-size: .9em; }
+.st-card .st-md p:first-child { margin-top: .2em; }
+
+/* task line */
+.task { display: flex; gap: .7em; align-items: baseline; padding: .15em 0; margin: .2em 0; }
+.task-label { font-size: .72em; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #7a8794;
+  white-space: nowrap; }
+.task-text { font-weight: 500; }
 .solved-badge { color: #2E7D32; font-weight: 700; }
 
 /* table chips */

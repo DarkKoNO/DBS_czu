@@ -29,6 +29,7 @@ class PageContext:
             self.progress = Progress(FileProgress(cfg.data_dir / "progress.json"))
         self._sandbox: Sandbox | None = None
         self.windows = None                       # TableWindows, set by the layout
+        self.header_slot = None                   # ui.row in the top bar for page-specific buttons
         self._change_listeners: list[Callable[[], None]] = []
 
     # ------------------------------------------------------------------ helpers
