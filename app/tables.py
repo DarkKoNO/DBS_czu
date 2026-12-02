@@ -88,15 +88,13 @@ def prepare_topic(engine: Engine, sandbox: Sandbox, topic: Topic) -> list[Prepar
         runnable = ex.engines is None or engine.name in ex.engines
         prep = PreparedExample(ex, runnable)
         parts = []
-        if not runnable:
-            if ex.stored_result:
-                prep.result = stored_table(ex.stored_result)
-            raw.append((prep, parts))
-            continue
+        if not runnable and ex.stored_result:
+            prep.result = stored_table(ex.stored_result)
         specs = []
         if ex.source and ex.source.sql:
+            # the source table is plain SQL, so it is shown even when the example itself needs another engine
             specs.append(("source", ex.source, ex.source.sql))
-        if ex.show_result:
+        if ex.show_result and runnable:
             specs.append(("result", ex.result, ex.sql))
         for slot, spec, sql in specs:
             try:

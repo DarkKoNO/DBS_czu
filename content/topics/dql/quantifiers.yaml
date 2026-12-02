@@ -1,0 +1,266 @@
+id: quantifiers
+group: dql
+title: {en: "IN, ANY / ALL, EXISTS", cs: "IN, ANY / ALL, EXISTS"}
+tables: [employee, customer, reservation, cinema, performance, movie, rental]
+lecture: "L7; study material 11.1–11.4, 11.7"
+
+overview:
+  what:
+    en: "Predicates that compare a value with the **whole result of a subquery**: `IN` (equal to some value), `ANY` / `ALL` (compared with some / every value) and `EXISTS` (the subquery returns at least one row)."
+    cs: "Predikáty, které porovnávají hodnotu s **celým výsledkem poddotazu**: `IN` (rovná se některé hodnotě), `ANY` / `ALL` (porovnání s některou / každou hodnotou) a `EXISTS` (poddotaz vrátí aspoň jeden řádek)."
+  why:
+    en: "Questions with the words **some**, **any**, **none**, **only** – \"customers who reserved some movie\", \"cinemas that show nothing\", \"a salary higher than all salaries in Prague\"."
+    cs: "Otázky se slovy **nějaký**, **některý**, **žádný**, **jen** – „zákazníci, kteří si rezervovali nějaký film“, „kina, která nic nehrají“, „plat vyšší než všechny platy v Praze“."
+  when:
+    en: "`EXISTS` / `NOT EXISTS` with a correlated subquery for \"has some / has none\". `IN` for a list of values. `NOT IN` only when the subquery cannot return NULL. \"For all\" questions have their own page."
+    cs: "`EXISTS` / `NOT EXISTS` s korelovaným poddotazem pro „má nějaký / nemá žádný“. `IN` pro seznam hodnot. `NOT IN` jen tehdy, když poddotaz nemůže vrátit NULL. Otázky „pro všechny“ mají vlastní stránku."
+
+theory:
+  en: |
+    | Expression | Is TRUE when … |
+    |---|---|
+    | `x IN (subquery)` | x is equal to **at least one** value |
+    | `x > ANY (subquery)` | x is greater than **at least one** value (= greater than the smallest one) |
+    | `x > ALL (subquery)` | x is greater than **every** value (= greater than the largest one) |
+    | `x = ANY (subquery)` | the same as `IN` |
+    | `x <> ALL (subquery)` | the same as `NOT IN` |
+    | `EXISTS (subquery)` | the subquery returns **at least one row** |
+
+    `SOME` is just another name for `ANY`. Any comparison operator can be used: `=, <>, <, >, <=, >=`.
+  cs: |
+    | Výraz | Je TRUE, když … |
+    |---|---|
+    | `x IN (poddotaz)` | x se rovná **aspoň jedné** hodnotě |
+    | `x > ANY (poddotaz)` | x je větší než **aspoň jedna** hodnota (= větší než nejmenší) |
+    | `x > ALL (poddotaz)` | x je větší než **každá** hodnota (= větší než největší) |
+    | `x = ANY (poddotaz)` | totéž co `IN` |
+    | `x <> ALL (poddotaz)` | totéž co `NOT IN` |
+    | `EXISTS (poddotaz)` | poddotaz vrátí **aspoň jeden řádek** |
+
+    `SOME` je jen jiný název pro `ANY`. Použít lze libovolný operátor porovnání: `=, <>, <, >, <=, >=`.
+
+examples:
+  - id: quant-not-in-null
+    title: {en: "NOT IN and the NULL trap", cs: "NOT IN a past s NULL"}
+    intro:
+      en: |
+        - `x IN (empty set)` is **FALSE**.
+        - If x is not found and the subquery contains a NULL, the result is **UNKNOWN** (x might be equal to the unknown value).
+      cs: |
+        - `x IN (prázdná množina)` je **FALSE**.
+        - Když se x nenajde a poddotaz obsahuje NULL, výsledek je **UNKNOWN** (x se možná rovná neznámé hodnotě).
+    task:
+      en: "Find employees whose salary is different from all salaries of employees from Ostrava. In Ostrava works only Müller H., whose salary is NULL."
+      cs: "Najdi zaměstnance, jejichž plat se liší od všech platů zaměstnanců z Ostravy. V Ostravě pracuje jen Müller H. a jeho plat je NULL."
+    sql: |
+      SELECT name, salary
+      FROM employee
+      WHERE salary {{r|NOT IN}} (SELECT salary FROM employee WHERE address LIKE 'Ostrava%');
+    result:
+      caption: {en: "Result – empty!", cs: "Výsledek – prázdný!"}
+    after:
+      en: "`32000 NOT IN (NULL)` means `NOT (32000 = NULL)` = `NOT UNKNOWN` = UNKNOWN – for every employee. One NULL in the subquery makes the whole `NOT IN` useless."
+      cs: "`32000 NOT IN (NULL)` znamená `NOT (32000 = NULL)` = `NOT UNKNOWN` = UNKNOWN – pro každého zaměstnance. Jediné NULL v poddotazu udělá celé `NOT IN` nepoužitelným."
+    boxes:
+      - type: remember
+        title: {en: "Safe solutions", cs: "Bezpečná řešení"}
+        text:
+          en: "Add `WHERE salary IS NOT NULL` to the subquery, or use `NOT EXISTS` (below), which does not have this problem."
+          cs: "Přidej do poddotazu `WHERE salary IS NOT NULL`, nebo použij `NOT EXISTS` (níže), které tento problém nemá."
+
+  - id: quant-all
+    title: {en: "> ALL", cs: "> ALL"}
+    task: {en: "Find employees who have a higher salary than ALL employees from Prague.", cs: "Najdi zaměstnance, kteří mají vyšší plat než VŠICHNI zaměstnanci z Prahy."}
+    source:
+      sql: SELECT name, address, salary FROM employee ORDER BY personal_n;
+      caption: {en: "Source: employee (Prague salaries are blue)", cs: "Zdroj: employee (pražské platy jsou modře)"}
+      highlight:
+        - {rows: "address LIKE 'Praha%'", color: blue}
+      legend:
+        en: "Blue: employees from Prague – the values returned by the subquery."
+        cs: "Modře: zaměstnanci z Prahy – hodnoty, které vrátí poddotaz."
+    sql: |
+      SELECT personal_n, name, salary
+      FROM employee
+      WHERE salary {{y|> ALL}} (SELECT E.salary
+                           FROM employee E
+                           WHERE E.address LIKE 'Praha%');
+    engines: [postgres]
+    stored_result:
+      columns: [personal_n, name, salary]
+      rows:
+        - [3, "Smith J.", 50800]
+    after:
+      en: |
+        The Prague salaries are 32000 and 41000, so we need a salary greater than 41000. The same can be written with `MAX`:
+
+        ```sql
+        SELECT personal_n, name, salary
+        FROM employee
+        WHERE salary > (SELECT MAX(E.salary)
+                        FROM employee E
+                        WHERE E.address LIKE 'Praha%');
+        ```
+      cs: |
+        Pražské platy jsou 32000 a 41000, potřebujeme tedy plat vyšší než 41000. Totéž lze zapsat pomocí `MAX`:
+
+        ```sql
+        SELECT personal_n, name, salary
+        FROM employee
+        WHERE salary > (SELECT MAX(E.salary)
+                        FROM employee E
+                        WHERE E.address LIKE 'Praha%');
+        ```
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite does not know `ANY`, `SOME` and `ALL`. The result above comes from PostgreSQL; in SQLite use the version with `MAX` / `MIN`."
+          cs: "SQLite nezná `ANY`, `SOME` ani `ALL`. Výsledek výše pochází z PostgreSQL; v SQLite použij verzi s `MAX` / `MIN`."
+      - type: warning
+        title: {en: "> ALL and > MAX are not always the same", cs: "> ALL a > MAX nejsou vždy totéž"}
+        text:
+          en: |
+            - If the subquery is **empty** (e.g. nobody lives in Plzeň): `salary > ALL (empty)` is **TRUE** for every employee ("greater than all of nobody" is true), but `MAX` of an empty set is NULL, so `salary > NULL` gives nothing.
+            - If the subquery contains a **NULL**, `> ALL` cannot be TRUE (the unknown value could be bigger), while `MAX` simply ignores NULL.
+          cs: |
+            - Když je poddotaz **prázdný** (např. v Plzni nikdo nebydlí): `salary > ALL (prázdná)` je **TRUE** pro každého zaměstnance („větší než všichni z nikoho“ platí), ale `MAX` prázdné množiny je NULL, takže `salary > NULL` nevrátí nic.
+            - Když poddotaz obsahuje **NULL**, `> ALL` nemůže být TRUE (neznámá hodnota může být větší), kdežto `MAX` hodnotu NULL prostě ignoruje.
+
+  - id: quant-exists
+    title: {en: "EXISTS", cs: "EXISTS"}
+    intro:
+      en: "`EXISTS (subquery)` asks just one thing: **does the subquery return at least one row?** It does not matter what is in the row. `EXISTS` is never UNKNOWN – only TRUE or FALSE."
+      cs: "`EXISTS (poddotaz)` se ptá jen na jedno: **vrátí poddotaz aspoň jeden řádek?** Na obsahu řádku nezáleží. `EXISTS` nikdy není UNKNOWN – jen TRUE nebo FALSE."
+    task: {en: "Find the names of customers who have reserved some movie.", cs: "Najdi jména zákazníků, kteří si rezervovali nějaký film."}
+    sql: |
+      SELECT name
+      FROM customer C
+      WHERE EXISTS (SELECT 1
+                    FROM reservation R
+                    WHERE R.customer_n = {{y|C.customer_n}});
+    after:
+      en: "Because the content of the row does not matter, people write `SELECT 1`, `SELECT 'X'` or `SELECT *` inside `EXISTS` – all mean the same. The subquery is almost always **correlated** (here `C.customer_n`). This is the **semi-join** from relational algebra."
+      cs: "Protože na obsahu řádku nezáleží, píše se uvnitř `EXISTS` `SELECT 1`, `SELECT 'X'` nebo `SELECT *` – všechno znamená totéž. Poddotaz je téměř vždy **korelovaný** (tady `C.customer_n`). Je to **polospojení** z relační algebry."
+
+  - id: quant-not-exists
+    title: {en: "NOT EXISTS", cs: "NOT EXISTS"}
+    task: {en: "Find cinemas that show nothing (anti-join).", cs: "Najdi kina, která nic nehrají (antispojení)."}
+    sql: |
+      SELECT name_c
+      FROM cinema C
+      WHERE {{y|NOT EXISTS}} (SELECT 'X'
+                        FROM performance P
+                        WHERE P.name_c = C.name_c);
+
+  - id: quant-at-most-one
+    title: {en: "\"At most one\"", cs: "„Nejvýše jeden“"}
+    intro:
+      en: |
+        Standard SQL also defines the predicate `UNIQUE (subquery)` – TRUE if the subquery returns no duplicate rows. The lecture example (customers with **at most one** rental):
+
+        ```sql
+        SELECT C.name, C.address
+        FROM customer C
+        WHERE UNIQUE (SELECT R.customer_n FROM rental R WHERE R.customer_n = C.customer_n);
+        ```
+
+        PostgreSQL, Oracle and SQLite do **not** implement `UNIQUE` – use counting instead:
+      cs: |
+        Standard SQL definuje také predikát `UNIQUE (poddotaz)` – TRUE, když poddotaz nevrátí duplicitní řádky. Příklad z přednášky (zákazníci s **nejvýše jednou** výpůjčkou):
+
+        ```sql
+        SELECT C.name, C.address
+        FROM customer C
+        WHERE UNIQUE (SELECT R.customer_n FROM rental R WHERE R.customer_n = C.customer_n);
+        ```
+
+        PostgreSQL, Oracle ani SQLite `UNIQUE` **neimplementují** – použij místo toho počítání:
+    task: {en: "Find customers who have at most one rental.", cs: "Najdi zákazníky, kteří mají nejvýše jednu výpůjčku."}
+    sql: |
+      SELECT C.name, C.address
+      FROM customer C
+      WHERE (SELECT COUNT(*) FROM rental R WHERE R.customer_n = C.customer_n) <= 1;
+
+  - id: quant-only
+    title: {en: "Patterns: some, none, only", cs: "Vzory: nějaký, žádný, jen"}
+    intro:
+      en: |
+        Most questions with quantifiers follow one of these patterns (customers and the movies they reserved):
+
+        | Question | Pattern |
+        |---|---|
+        | reserved **some** Frič movie | `EXISTS` (Frič movie reserved by C) |
+        | reserved **no** Frič movie | `NOT EXISTS` (Frič movie reserved by C) |
+        | reserved **only** Frič movies | `EXISTS` (a reservation) `AND NOT EXISTS` (non-Frič movie reserved by C) |
+        | reserved **all** Frič movies | `NOT EXISTS` (Frič movie `NOT EXISTS` (reserved by C)) – see the page *"For all" queries* |
+      cs: |
+        Většina otázek s kvantifikátory odpovídá jednomu z těchto vzorů (zákazníci a filmy, které si rezervovali):
+
+        | Otázka | Vzor |
+        |---|---|
+        | rezervoval si **nějaký** Fričův film | `EXISTS` (Fričův film rezervovaný zákazníkem C) |
+        | nerezervoval si **žádný** Fričův film | `NOT EXISTS` (Fričův film rezervovaný zákazníkem C) |
+        | rezervoval si **jen** Fričovy filmy | `EXISTS` (nějaká rezervace) `AND NOT EXISTS` (jiný než Fričův film rezervovaný C) |
+        | rezervoval si **všechny** Fričovy filmy | `NOT EXISTS` (Fričův film `NOT EXISTS` (rezervace C)) – viz stránka *Dotazy „pro všechny“* |
+    task:
+      en: "Find customers who reserved ONLY movies by Frič M. (and at least one movie)."
+      cs: "Najdi zákazníky, kteří si rezervovali JEN filmy Friče M. (a aspoň jeden film)."
+    sql: |
+      SELECT C.name
+      FROM customer C
+      WHERE EXISTS (SELECT 1 FROM reservation R          -- has some reservation
+                    WHERE R.customer_n = C.customer_n)
+        AND NOT EXISTS (SELECT 1                          -- but none of another director
+                        FROM reservation R JOIN movie M ON (R.name_m = M.name_m)
+                        WHERE R.customer_n = C.customer_n
+                          AND M.director <> 'Frič M.');
+    boxes:
+      - type: tip
+        title: {en: "\"Only\" without the first EXISTS", cs: "„Jen“ bez prvního EXISTS"}
+        text:
+          en: "Without the `EXISTS` part, customers with **no** reservations would also be returned (they have no reservation of another director – trivially). Whether you want them depends on the question."
+          cs: "Bez části `EXISTS` by se vrátili i zákazníci **bez** rezervací (nemají žádnou rezervaci jiného režiséra – triviálně). Zda je chceš, záleží na otázce."
+
+exercises:
+  - id: quantifiers-ex-1
+    task: {en: "Find movies that have at least one copy (use EXISTS).", cs: "Najdi filmy, které mají aspoň jednu kopii (použij EXISTS)."}
+    solution: |
+      SELECT name_m
+      FROM movie M
+      WHERE EXISTS (SELECT 1 FROM copy C WHERE C.name_m = M.name_m);
+    hint: {en: "A correlated subquery on [[copy]]: `WHERE C.name_m = M.name_m`.", cs: "Korelovaný poddotaz nad [[copy]]: `WHERE C.name_m = M.name_m`."}
+  - id: quantifiers-ex-2
+    task: {en: "Find actors (name) who do not play in any movie ([[actor]], [[movie_cast]]).", cs: "Najdi herce (jméno), kteří nehrají v žádném filmu ([[actor]], [[movie_cast]])."}
+    solution: |
+      SELECT A.name
+      FROM actor A
+      WHERE NOT EXISTS (SELECT 1 FROM movie_cast MC WHERE MC.actor_n = A.actor_n);
+    hint: {en: "NOT EXISTS with a correlated subquery on movie_cast.", cs: "NOT EXISTS s korelovaným poddotazem nad movie_cast."}
+  - id: quantifiers-ex-3
+    doc_check: false
+    task:
+      en: "Find employees (name and salary) who have a lower salary than at least one employee from Prague."
+      cs: "Najdi zaměstnance (jméno a plat), kteří mají nižší plat než aspoň jeden zaměstnanec z Prahy."
+    solution: |
+      SELECT name, salary
+      FROM employee
+      WHERE salary < (SELECT MAX(salary) FROM employee WHERE address LIKE 'Praha%');
+    hint:
+      en: "\"Lower than at least one\" = lower than the largest one. In PostgreSQL you can also write `salary < ANY (SELECT …)`."
+      cs: "„Nižší než aspoň jeden“ = nižší než ten největší. V PostgreSQL můžeš psát i `salary < ANY (SELECT …)`."
+    note:
+      en: "The study material solves this with `< ANY`, which SQLite does not support; the `MAX` version gives the same result."
+      cs: "Studijní materiál to řeší pomocí `< ANY`, které SQLite nepodporuje; verze s `MAX` dává stejný výsledek."
+  - id: quantifiers-ex-4
+    task:
+      en: "Find cinemas that show ONLY movies made in 1939 (and show at least one movie)."
+      cs: "Najdi kina, která hrají JEN filmy natočené v roce 1939 (a hrají aspoň jeden film)."
+    solution: |
+      SELECT C.name_c
+      FROM cinema C
+      WHERE EXISTS (SELECT 1 FROM performance P WHERE P.name_c = C.name_c)
+        AND NOT EXISTS (SELECT 1
+                        FROM performance P JOIN movie M ON (P.name_m = M.name_m)
+                        WHERE P.name_c = C.name_c AND M.year <> 1939);
+    hint: {en: "The pattern \"only\": EXISTS (some performance) AND NOT EXISTS (a performance of a movie from another year).", cs: "Vzor „jen“: EXISTS (nějaké představení) AND NOT EXISTS (představení filmu z jiného roku)."}

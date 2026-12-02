@@ -1,0 +1,202 @@
+id: division
+group: dql
+title: {en: "\"For all\" queries (division)", cs: "Dotazy „pro všechny“ (dělení)"}
+tables: [cinema, movie, performance, movie_cast, actor]
+lecture: "L7; study material 11.5–11.6, 14.2"
+
+overview:
+  what:
+    en: "Queries with the word **all**: \"cinemas that show **all** movies by Frič M.\". In relational algebra this operation is called **division**."
+    cs: "Dotazy se slovem **všechny**: „kina, která hrají **všechny** filmy Friče M.“. V relační algebře se tato operace nazývá **dělení**."
+  why:
+    en: "SQL has no FOR ALL operator. \"For all\" questions are among the most difficult for beginners – but they always follow the same pattern with two negations."
+    cs: "SQL nemá operátor PRO VŠECHNY. Otázky „pro všechny“ patří pro začátečníky k nejtěžším – vždy ale odpovídají stejnému vzoru se dvěma negacemi."
+  when:
+    en: "Whenever a question says **all** / **every** about a set of rows in another table. Choose one of three ways: double `NOT EXISTS`, counting with `HAVING`, or `EXCEPT` with `WITH`."
+    cs: "Kdykoli otázka říká **všechny** / **každý** o množině řádků v jiné tabulce. Vyber jeden ze tří způsobů: dvojité `NOT EXISTS`, počítání s `HAVING`, nebo `EXCEPT` s `WITH`."
+
+theory:
+  en: |
+    - **Existential quantifier** ∃x P(x) – "there exists x such that P(x)". In SQL: `EXISTS`.
+    - **Universal quantifier** ∀x P(x) – "for all x, P(x) holds". SQL has **no** direct FOR ALL. We use the rule **∀x P(x) ≡ ¬∃x ¬P(x)**.
+
+    "Every movie has a director" = "There is **no** movie that does **not** have a director."
+    So "for all" is written in SQL with **two negations**: `NOT EXISTS … NOT EXISTS`.
+  cs: |
+    - **Existenční kvantifikátor** ∃x P(x) – „existuje x takové, že platí P(x)“. V SQL: `EXISTS`.
+    - **Obecný (univerzální) kvantifikátor** ∀x P(x) – „pro všechna x platí P(x)“. SQL **nemá** přímé PRO VŠECHNY. Použijeme pravidlo **∀x P(x) ≡ ¬∃x ¬P(x)**.
+
+    „Každý film má režiséra“ = „Neexistuje film, který by **neměl** režiséra.“
+    „Pro všechny“ se proto v SQL píše **dvěma negacemi**: `NOT EXISTS … NOT EXISTS`.
+
+examples:
+  - id: division-trace
+    doc_check: false
+    title: {en: "Step 1 and 2: rewrite the sentence, look at all combinations", cs: "Krok 1 a 2: přepiš větu, prohlédni všechny kombinace"}
+    intro:
+      en: "**Task:** find cinemas that show ALL movies directed by Frič M. **Step 1** – rewrite the sentence with two negations: \"Cinema C shows all Frič's movies\" = \"There is **no** Frič movie M that cinema C does **not** show.\""
+      cs: "**Úloha:** najdi kina, která hrají VŠECHNY filmy režiséra Friče M. **Krok 1** – přepiš větu se dvěma negacemi: „Kino C hraje všechny Fričovy filmy“ = „**Neexistuje** Fričův film M, který by kino C **nehrálo**.“"
+    task:
+      en: "**Step 2** – every cinema × every Frič movie: is the movie shown in the cinema?"
+      cs: "**Krok 2** – každé kino × každý Fričův film: hraje se film v tom kině?"
+    sql: |
+      SELECT c.name_c, m.name_m,
+             CASE WHEN EXISTS (SELECT 1 FROM performance p
+                               WHERE p.name_c = c.name_c AND p.name_m = m.name_m)
+                  THEN 'yes' ELSE 'NO' END AS shown
+      FROM cinema c CROSS JOIN movie m
+      WHERE m.director = 'Frič M.'
+      ORDER BY c.name_c, m.name_m;
+    result:
+      highlight:
+        - {cells: {column: shown, where: "shown = 'yes'", color: green}}
+        - {cells: {column: shown, where: "shown = 'NO'", color: red}}
+      legend:
+        en: "Green yes: the movie is shown in the cinema. Red NO: it is missing – such a cinema does not show all movies."
+        cs: "Zelené yes: film se v kině hraje. Červené NO: chybí – takové kino nehraje všechny filmy."
+    after:
+      en: "A cinema qualifies if it has **no** red NO. Only **Mir** has all three yes. Lucerna does not show Cesta do hlubin študákovy duše; Aero and Světozor show none of them."
+      cs: "Kino vyhovuje, když nemá **žádné** červené NO. Všechna tři yes má jen **Mir**. Lucerna nehraje Cestu do hlubin študákovy duše; Aero a Světozor nehrají žádný z nich."
+
+  - id: division-not-exists
+    title: {en: "Step 3: double NOT EXISTS", cs: "Krok 3: dvojité NOT EXISTS"}
+    task:
+      en: "Translate the sentence into SQL, part by part: cinemas showing ALL movies by Frič M."
+      cs: "Přelož větu do SQL, část po části: kina, která hrají VŠECHNY filmy Friče M."
+    sql: |
+      SELECT C.name_c
+      FROM cinema C
+      WHERE NOT EXISTS (                                -- there is no ...
+              SELECT 1
+              FROM movie M
+              WHERE M.director = 'Frič M.'               -- ... Frič movie M ...
+                AND {{r|NOT EXISTS (}}                         -- ... that is NOT ...
+                      {{r|SELECT 1
+                      FROM performance P
+                      WHERE P.name_c = C.name_c          -- ... shown in cinema C
+                        AND P.name_m = M.name_m)}}
+            );
+    after:
+      en: "The {{r|red}} inner part finds a \"NO\" from the table above. The outer `NOT EXISTS` says: \"there must be no such NO\". In relational algebra: performance[name_c, name_m] ÷ Frič's movies."
+      cs: "{{r|Červená}} vnitřní část najde „NO“ z tabulky výše. Vnější `NOT EXISTS` říká: „žádné takové NO nesmí existovat“. V relační algebře: performance[name_c, name_m] ÷ Fričovy filmy."
+
+  - id: division-count
+    title: {en: "Another way: counting", cs: "Jiný způsob: počítání"}
+    intro:
+      en: "A cinema shows all Frič's movies if the number of **different** Frič movies it shows equals the number of **all** Frič movies."
+      cs: "Kino hraje všechny Fričovy filmy, když se počet **různých** Fričových filmů, které hraje, rovná počtu **všech** Fričových filmů."
+    task: {en: "The same task with GROUP BY and HAVING.", cs: "Stejná úloha pomocí GROUP BY a HAVING."}
+    sql: |
+      SELECT P.name_c
+      FROM performance P JOIN movie M ON (P.name_m = M.name_m)
+      WHERE M.director = 'Frič M.'
+      GROUP BY P.name_c
+      HAVING COUNT(DISTINCT P.name_m) = (SELECT COUNT(*)
+                                         FROM movie
+                                         WHERE director = 'Frič M.');
+    boxes:
+      - type: warning
+        title: {en: "Empty divisor", cs: "Prázdný dělitel"}
+        text:
+          en: "If the director had no movies at all, the double NOT EXISTS version returns **all** cinemas (\"there is no movie the cinema does not show\" is trivially true), while the counting version returns **none**. Logic says the first is correct, but think about what makes sense for your question."
+          cs: "Kdyby režisér neměl žádný film, verze s dvojitým NOT EXISTS vrátí **všechna** kina („neexistuje film, který kino nehraje“ platí triviálně), kdežto verze s počítáním **žádné**. Podle logiky je správně první, ale zvaž, co dává smysl pro tvou otázku."
+
+  - id: division-except
+    doc_check: false
+    title: {en: "Third way: EXCEPT with WITH", cs: "Třetí způsob: EXCEPT s WITH"}
+    intro:
+      en: |
+        **Task:** cinemas that show all movies in which the actor Nový O. plays. The idea:
+
+        1. make all pairs (cinema, movie of Nový O.) that **should** exist,
+        2. remove the pairs that **really** exist in the program,
+        3. what remains are the **missing** pairs – the cinemas in them do not show everything,
+        4. all cinemas minus those cinemas = the answer.
+      cs: |
+        **Úloha:** kina, která hrají všechny filmy, ve kterých hraje herec Nový O. Myšlenka:
+
+        1. vytvoř všechny dvojice (kino, film Nového O.), které **by měly** existovat,
+        2. odeber dvojice, které v programu **opravdu** jsou,
+        3. zbydou **chybějící** dvojice – kina v nich nehrají všechno,
+        4. všechna kina minus tato kina = odpověď.
+    task: {en: "Division with WITH and EXCEPT.", cs: "Dělení pomocí WITH a EXCEPT."}
+    sql: |
+      WITH -- r1: cinemas that have a program
+           r1 AS (SELECT DISTINCT name_c FROM performance),
+           -- r2: movies of Nový O.
+           r2 AS (SELECT mc.name_m
+                  FROM movie_cast mc JOIN actor a ON (mc.actor_n = a.actor_n)
+                  WHERE a.name = 'Nový O.'),
+           -- r: all pairs (cinema, movie) that should exist
+           r  AS (SELECT * FROM r1 CROSS JOIN r2),
+           -- s: pairs that are missing in the program
+           s  AS (SELECT * FROM r
+                  EXCEPT
+                  SELECT name_c, name_m FROM performance),
+           -- t: cinemas with something missing
+           t  AS (SELECT DISTINCT name_c FROM s)
+      SELECT name_c FROM r1
+      EXCEPT
+      SELECT name_c FROM t;
+    after:
+      en: |
+        Mir and Lucerna show both movies of Nový O. (Kristián and Eva tropí hlouposti); Aero shows neither of them. The same steps in relational algebra:
+
+        ```
+        R1 := performance[name_c]
+        R2 := (movie_cast * actor)(name = 'Nový O.')[name_m]
+        R  := R1 × R2
+        S  := R − performance[name_c, name_m]
+        T  := S[name_c]
+        U  := R1 − T
+        ```
+      cs: |
+        Mir a Lucerna hrají oba filmy Nového O. (Kristián a Eva tropí hlouposti); Aero nehraje ani jeden. Stejné kroky v relační algebře:
+
+        ```
+        R1 := performance[name_c]
+        R2 := (movie_cast * actor)(name = 'Nový O.')[name_m]
+        R  := R1 × R2
+        S  := R − performance[name_c, name_m]
+        T  := S[name_c]
+        U  := R1 − T
+        ```
+    boxes:
+      - type: tip
+        text:
+          en: "Three ways to write \"for all\": double NOT EXISTS, counting with HAVING and EXCEPT with WITH. All are correct; use the one you understand best."
+          cs: "Tři způsoby, jak zapsat „pro všechny“: dvojité NOT EXISTS, počítání s HAVING a EXCEPT s WITH. Všechny jsou správně; použij ten, kterému nejlépe rozumíš."
+
+exercises:
+  - id: division-ex-1
+    task:
+      en: "Find cinemas that show ALL movies in which the actor Nový O. plays (use double NOT EXISTS)."
+      cs: "Najdi kina, která hrají VŠECHNY filmy, ve kterých hraje herec Nový O. (použij dvojité NOT EXISTS)."
+    solution: |
+      SELECT C.name_c
+      FROM cinema C
+      WHERE NOT EXISTS (
+              SELECT 1
+              FROM movie_cast MC JOIN actor A ON (MC.actor_n = A.actor_n)
+              WHERE A.name = 'Nový O.'
+                AND NOT EXISTS (SELECT 1
+                                FROM performance P
+                                WHERE P.name_c = C.name_c
+                                  AND P.name_m = MC.name_m));
+    hint:
+      en: "\"There is no movie of Nový O. that is not shown in cinema C.\" The movies of an actor are in [[movie_cast]] joined with [[actor]]."
+      cs: "„Neexistuje film Nového O., který by se v kině C nehrál.“ Filmy herce jsou v [[movie_cast]] spojené s [[actor]]."
+  - id: division-ex-2
+    doc_check: false
+    task:
+      en: "Find cinemas that show all movies directed by Čáp F. (use counting with HAVING)."
+      cs: "Najdi kina, která hrají všechny filmy režiséra Čápa F. (použij počítání s HAVING)."
+    solution: |
+      SELECT P.name_c
+      FROM performance P JOIN movie M ON (P.name_m = M.name_m)
+      WHERE M.director = 'Čáp F.'
+      GROUP BY P.name_c
+      HAVING COUNT(DISTINCT P.name_m) = (SELECT COUNT(*) FROM movie WHERE director = 'Čáp F.');
+    hint:
+      en: "Count the different movies by Čáp F. in each cinema and compare with the number of all his movies."
+      cs: "Spočítej různé filmy Čápa F. v každém kině a porovnej s počtem všech jeho filmů."

@@ -1,0 +1,210 @@
+id: set-operations
+group: dql
+title: {en: "Set operations: UNION, INTERSECT, EXCEPT", cs: "Množinové operace: UNION, INTERSECT, EXCEPT"}
+tables: [reservation, rental, copy, cinema, performance, customer, employee]
+lecture: "L7; study material chapter 13"
+
+overview:
+  what:
+    en: "Set operations combine the **results of two queries** into one result – like union, intersection and difference of sets in mathematics."
+    cs: "Množinové operace spojí **výsledky dvou dotazů** do jednoho výsledku – jako sjednocení, průnik a rozdíl množin v matematice."
+  why:
+    en: "Some questions naturally consist of two lists: \"reserved **or** rented\", \"reserved **and** rented\", \"reserved **but not** rented\". With a set operation each list is a simple query of its own."
+    cs: "Některé otázky se přirozeně skládají ze dvou seznamů: „rezervované **nebo** půjčené“, „rezervované **a zároveň** půjčené“, „rezervované, **ale ne** půjčené“. S množinovou operací je každý seznam samostatný jednoduchý dotaz."
+  when:
+    en: "When both queries return the **same number of columns** with **compatible types**. Use `UNION ALL` when you want (or know there are no) duplicates – it is faster."
+    cs: "Když oba dotazy vracejí **stejný počet sloupců** se **slučitelnými typy**. `UNION ALL` použij, když duplicity chceš (nebo víš, že nevzniknou) – je rychlejší."
+
+theory:
+  en: |
+    | SQL | Set operation | Result contains rows that are … |
+    |---|---|---|
+    | `A UNION B` | union A ∪ B | in A **or** in B (duplicates removed) |
+    | `A UNION ALL B` | union with duplicates | in A or in B – all rows of both |
+    | `A INTERSECT B` | intersection A ∩ B | in A **and** also in B |
+    | `A EXCEPT B` | difference A − B | in A but **not** in B |
+
+    The two queries must be **compatible**: the same number of columns, compatible data types at the same position.
+    Column **names** do not have to be the same – the result takes the names from the first query.
+  cs: |
+    | SQL | Množinová operace | Výsledek obsahuje řádky, které jsou … |
+    |---|---|---|
+    | `A UNION B` | sjednocení A ∪ B | v A **nebo** v B (bez duplicit) |
+    | `A UNION ALL B` | sjednocení s duplicitami | v A nebo v B – všechny řádky obou |
+    | `A INTERSECT B` | průnik A ∩ B | v A **a zároveň** v B |
+    | `A EXCEPT B` | rozdíl A − B | v A, ale **ne** v B |
+
+    Oba dotazy musí být **kompatibilní**: stejný počet sloupců, slučitelné datové typy na stejné pozici.
+    **Názvy** sloupců se shodovat nemusí – výsledek převezme názvy z prvního dotazu.
+
+boxes:
+  - type: oracle
+    text:
+      en: "Oracle uses `MINUS` instead of `EXCEPT` (since version 21c it accepts `EXCEPT` too)."
+      cs: "Oracle používá místo `EXCEPT` slovo `MINUS` (od verze 21c přijme i `EXCEPT`)."
+  - type: engine
+    engine: sqlite
+    text:
+      en: "The study material writes each query in parentheses: `(SELECT …) UNION (SELECT …)`. PostgreSQL allows it, SQLite does not – on this site the queries are written without parentheses."
+      cs: "Studijní materiál píše každý dotaz do závorek: `(SELECT …) UNION (SELECT …)`. PostgreSQL to dovolí, SQLite ne – na tomto webu jsou dotazy zapsané bez závorek."
+
+examples:
+  - id: set-inputs
+    doc_check: false
+    title: {en: "Two input sets", cs: "Dvě vstupní množiny"}
+    task:
+      en: "We will combine two lists of movie names: A = movies that are **reserved**, B = movies that are **rented** (a rented copy → its movie)."
+      cs: "Budeme kombinovat dva seznamy názvů filmů: A = **rezervované** filmy, B = **půjčené** filmy (půjčená kopie → její film)."
+    source:
+      sql: SELECT name_m FROM reservation ORDER BY name_m;
+      caption: {en: "A = reserved movies", cs: "A = rezervované filmy"}
+      highlight:
+        - {groups: [name_m], only_duplicates: true}
+      legend: &dups
+        en: "Coloured: duplicates – a movie can be reserved or rented more times."
+        cs: "Barevně: duplicity – film může být rezervovaný nebo půjčený vícekrát."
+    sql: |
+      SELECT name_m FROM rental JOIN copy USING (copy_n) ORDER BY name_m;
+    result:
+      caption: {en: "B = rented movies", cs: "B = půjčené filmy"}
+      highlight:
+        - {groups: [name_m], only_duplicates: true}
+      legend: *dups
+    layout: side-by-side
+
+  - id: set-union
+    doc_check: false
+    title: {en: "UNION – reserved OR rented", cs: "UNION – rezervované NEBO půjčené"}
+    task: {en: "Find movies that are reserved or rented.", cs: "Najdi filmy, které jsou rezervované nebo půjčené."}
+    sql: |
+      SELECT name_m FROM reservation
+      {{y|UNION}}
+      SELECT name_m FROM rental JOIN copy USING (copy_n);
+    after:
+      en: "`UNION` removes duplicates, so every movie appears only once."
+      cs: "`UNION` odstraní duplicity, takže se každý film objeví jen jednou."
+
+  - id: set-union-all
+    doc_check: false
+    task: {en: "The same with `UNION ALL` – duplicates are kept.", cs: "Totéž s `UNION ALL` – duplicity zůstanou."}
+    sql: |
+      SELECT name_m FROM reservation
+      {{y|UNION ALL}}
+      SELECT name_m FROM rental JOIN copy USING (copy_n);
+    after:
+      en: "The result has **13 rows** (6 reservations + 7 rentals)."
+      cs: "Výsledek má **13 řádků** (6 rezervací + 7 výpůjček)."
+    boxes:
+      - type: tip
+        title: {en: "UNION ALL is faster", cs: "UNION ALL je rychlejší"}
+        text:
+          en: "`UNION` must find and remove duplicates (it sorts or hashes the rows). `UNION ALL` just puts the results one after another. Neither of them guarantees any order – use `ORDER BY`."
+          cs: "`UNION` musí duplicity najít a odstranit (řádky třídí nebo hashuje). `UNION ALL` jen dá výsledky za sebe. Ani jeden nezaručuje pořadí – použij `ORDER BY`."
+
+  - id: set-intersect
+    doc_check: false
+    title: {en: "INTERSECT – reserved AND rented", cs: "INTERSECT – rezervované A ZÁROVEŇ půjčené"}
+    task: {en: "Find movies that are reserved and also rented.", cs: "Najdi filmy, které jsou rezervované a zároveň půjčené."}
+    sql: |
+      SELECT name_m FROM reservation
+      {{y|INTERSECT}}
+      SELECT name_m FROM rental JOIN copy USING (copy_n);
+
+  - id: set-except
+    doc_check: false
+    title: {en: "EXCEPT – reserved but NOT rented", cs: "EXCEPT – rezervované, ale NE půjčené"}
+    task: {en: "Find movies that are reserved but not rented.", cs: "Najdi filmy, které jsou rezervované, ale nejsou půjčené."}
+    sql: |
+      SELECT name_m FROM reservation
+      {{y|EXCEPT}}
+      SELECT name_m FROM rental JOIN copy USING (copy_n);
+
+  - id: set-except-reverse
+    doc_check: false
+    task:
+      en: "The order matters: `B EXCEPT A` = rented but not reserved."
+      cs: "Na pořadí záleží: `B EXCEPT A` = půjčené, ale nerezervované."
+    sql: |
+      SELECT name_m FROM rental JOIN copy USING (copy_n)
+      {{y|EXCEPT}}
+      SELECT name_m FROM reservation
+      ORDER BY 1;
+
+  - id: set-empty-cinemas
+    doc_check: false
+    title: {en: "More examples", cs: "Další příklady"}
+    task: {en: "Find cinemas that show nothing.", cs: "Najdi kina, která nic nehrají."}
+    sql: |
+      SELECT name_c FROM cinema
+      EXCEPT
+      SELECT name_c FROM performance;
+    after:
+      en: "Compare with the `NOT EXISTS` solution on the page *IN, ANY / ALL, EXISTS* – the same result."
+      cs: "Porovnej s řešením pomocí `NOT EXISTS` na stránce *IN, ANY / ALL, EXISTS* – stejný výsledek."
+
+  - id: set-people
+    title: {en: "Who is who", cs: "Kdo je kdo"}
+    task:
+      en: "List the names and addresses of all customers and employees together (who is who)."
+      cs: "Vypiš jména a adresy všech zákazníků a zaměstnanců dohromady (kdo je kdo)."
+    sql: |
+      SELECT name, address, 'customer' AS person_type FROM customer
+      UNION
+      SELECT name, address, 'employee' FROM employee
+      ORDER BY name;
+    after:
+      en: |
+        - The column names of the result come from the first query (`name, address, person_type`).
+        - `ORDER BY` is written **once, at the very end**, and sorts the whole result.
+        - The constant column `person_type` tells us where each row came from.
+      cs: |
+        - Názvy sloupců výsledku pocházejí z prvního dotazu (`name, address, person_type`).
+        - `ORDER BY` se píše **jednou, úplně na konci** a řadí celý výsledek.
+        - Konstantní sloupec `person_type` říká, odkud který řádek pochází.
+    boxes:
+      - type: warning
+        title: {en: "CORRESPONDING", cs: "CORRESPONDING"}
+        text:
+          en: "Standard SQL allows `UNION CORRESPONDING`, which matches the columns by **name** instead of by position. PostgreSQL, Oracle and SQLite do **not** support it – list the columns yourself."
+          cs: "Standard SQL dovoluje `UNION CORRESPONDING`, které páruje sloupce podle **názvu** místo podle pozice. PostgreSQL, Oracle ani SQLite ho **nepodporují** – vypiš sloupce sám."
+
+exercises:
+  - id: set-operations-ex-1
+    task: {en: "Find the numbers of customers who have a reservation or a rental.", cs: "Najdi čísla zákazníků, kteří mají rezervaci nebo výpůjčku."}
+    solution: |
+      SELECT customer_n FROM reservation
+      UNION
+      SELECT customer_n FROM rental
+      ORDER BY 1;
+    hint: {en: "UNION of two one-column queries.", cs: "UNION dvou jednosloupcových dotazů."}
+  - id: set-operations-ex-2
+    task: {en: "Find the numbers of customers who have a rental but no reservation.", cs: "Najdi čísla zákazníků, kteří mají výpůjčku, ale žádnou rezervaci."}
+    solution: |
+      SELECT customer_n FROM rental
+      EXCEPT
+      SELECT customer_n FROM reservation;
+    hint: {en: "EXCEPT – the order of the queries matters.", cs: "EXCEPT – záleží na pořadí dotazů."}
+  - id: set-operations-ex-3
+    task: {en: "Find the movies that are shown in a cinema and also have at least one copy.", cs: "Najdi filmy, které se hrají v kině a zároveň mají aspoň jednu kopii."}
+    solution: |
+      SELECT name_m FROM performance
+      INTERSECT
+      SELECT name_m FROM copy
+      ORDER BY 1;
+    hint: {en: "INTERSECT of [[performance]] and [[copy]].", cs: "INTERSECT tabulek [[performance]] a [[copy]]."}
+  - id: set-operations-ex-4
+    doc_check: false
+    task: {en: "Find the movies that are neither shown in a cinema nor have a copy.", cs: "Najdi filmy, které se nehrají v žádném kině a nemají ani kopii."}
+    solution: |
+      SELECT name_m FROM movie
+      EXCEPT
+      SELECT name_m FROM performance
+      EXCEPT
+      SELECT name_m FROM copy
+      ORDER BY 1;
+    hint:
+      en: "All movies, minus the shown ones, minus the ones with a copy. Set operations are evaluated from left to right."
+      cs: "Všechny filmy, minus hrané, minus ty s kopií. Množinové operace se vyhodnocují zleva doprava."
+    note:
+      en: "The study material writes `movie EXCEPT (performance UNION copy)` with parentheses; SQLite does not allow parentheses around a set operation, so here two EXCEPTs are used – the result is the same."
+      cs: "Studijní materiál píše `movie EXCEPT (performance UNION copy)` se závorkami; SQLite závorky kolem množinové operace nedovolí, proto jsou tu dvě EXCEPT – výsledek je stejný."

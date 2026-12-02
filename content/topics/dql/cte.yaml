@@ -1,0 +1,144 @@
+id: cte
+group: dql
+title: {en: "The WITH clause (common table expressions)", cs: "Klauzule WITH (CTE)"}
+tables: [copy, rental, customer, movie]
+lecture: "Study material chapter 14"
+
+overview:
+  what:
+    en: "`WITH` gives a **name** to a subquery; the query can then use it like a table. Such a named subquery is called a **CTE** (Common Table Expression)."
+    cs: "`WITH` dá poddotazu **jméno**; dotaz ho pak může používat jako tabulku. Takový pojmenovaný poddotaz se nazývá **CTE** (Common Table Expression)."
+  why:
+    en: "Long queries with subqueries inside subqueries are hard to read. With `WITH` the query reads from top to bottom, in steps – like a calculation written on paper: \"first compute X, then Y from X, then the answer\"."
+    cs: "Dlouhé dotazy s poddotazy v poddotazech se špatně čtou. S `WITH` se dotaz čte shora dolů, po krocích – jako výpočet na papíře: „nejdřív spočítej X, z něj Y, pak odpověď“."
+  when:
+    en: "When a subquery in `FROM` gets long, when the same intermediate result is needed more times, or when you want to solve a task step by step. The named tables exist **only during this one query**."
+    cs: "Když je poddotaz ve `FROM` dlouhý, když stejný mezivýsledek potřebuješ víckrát, nebo když chceš úlohu řešit po krocích. Pojmenované tabulky existují **jen během tohoto jednoho dotazu**."
+
+theory:
+  en: |
+    ```sql
+    WITH name1 AS (SELECT ...),
+         name2 AS (SELECT ... FROM name1 ...)   -- may use the previous ones
+    SELECT ...
+    FROM name1 JOIN name2 ...;
+    ```
+  cs: |
+    ```sql
+    WITH jmeno1 AS (SELECT ...),
+         jmeno2 AS (SELECT ... FROM jmeno1 ...)   -- smí použít předchozí
+    SELECT ...
+    FROM jmeno1 JOIN jmeno2 ...;
+    ```
+
+examples:
+  - id: cte-avg-copies
+    title: {en: "A simple example", cs: "Jednoduchý příklad"}
+    task:
+      en: "What is the average number of copies per movie (only movies that have copies)?"
+      cs: "Jaký je průměrný počet kopií na film (jen filmy, které kopie mají)?"
+    sql: |
+      WITH {{y|copies_per_movie}} AS (
+          SELECT name_m, COUNT(*) AS cnt
+          FROM copy
+          GROUP BY name_m
+      )
+      SELECT ROUND(AVG(cnt), 2) AS avg_copies
+      FROM {{y|copies_per_movie}};
+    after:
+      en: "It is the same query as the subquery in `FROM` on the page *Subqueries*, but the subquery has a name and stands at the beginning, so the query reads from top to bottom."
+      cs: "Je to stejný dotaz jako poddotaz ve `FROM` na stránce *Poddotazy*, ale poddotaz má jméno a stojí na začátku, takže se dotaz čte shora dolů."
+
+  - id: cte-step-1
+    doc_check: false
+    title: {en: "Step by step", cs: "Po krocích"}
+    intro:
+      en: "**Task:** customers who paid more than the average of what customers paid. We build the query in two steps; each step can be tried on its own."
+      cs: "**Úloha:** zákazníci, kteří zaplatili víc, než je průměr toho, co zákazníci zaplatili. Dotaz postavíme ve dvou krocích; každý krok si můžeš vyzkoušet samostatně."
+    task: {en: "Step 1 – the total price paid by each customer.", cs: "Krok 1 – celková cena, kterou zaplatil každý zákazník."}
+    sql: |
+      WITH totals AS (
+          SELECT customer_n, SUM(price) AS total
+          FROM rental
+          GROUP BY customer_n
+      )
+      SELECT * FROM totals ORDER BY customer_n;
+
+  - id: cte-step-2
+    doc_check: false
+    task:
+      en: "Step 2 – use the named table `totals` twice: in the join and in the subquery for the average."
+      cs: "Krok 2 – pojmenovanou tabulku `totals` použijeme dvakrát: ve spojení a v poddotazu pro průměr."
+    sql: |
+      WITH totals AS (
+          SELECT customer_n, SUM(price) AS total
+          FROM rental
+          GROUP BY customer_n
+      )
+      SELECT c.name, t.total
+      FROM {{y|totals}} t JOIN customer c ON (t.customer_n = c.customer_n)
+      WHERE t.total > (SELECT AVG(total) FROM {{y|totals}})
+      ORDER BY t.total DESC;
+    after:
+      en: "Without `WITH` we would have to write the same grouping subquery twice."
+      cs: "Bez `WITH` bychom museli stejný seskupovací poddotaz napsat dvakrát."
+
+  - id: cte-chain
+    doc_check: false
+    title: {en: "One CTE uses another", cs: "Jedno CTE používá druhé"}
+    task:
+      en: "For each director, the number of his movies; then only the directors with the largest number."
+      cs: "Pro každého režiséra počet jeho filmů; pak jen režiséři s největším počtem."
+    sql: |
+      WITH per_director AS (
+               SELECT director, COUNT(*) AS movies
+               FROM movie
+               GROUP BY director),
+           top AS (
+               SELECT MAX(movies) AS max_movies
+               FROM {{y|per_director}})
+      SELECT d.director, d.movies
+      FROM per_director d JOIN top ON (d.movies = top.max_movies);
+    after:
+      en: "`top` uses `per_director`, which is defined before it. A longer example with five CTEs – a \"for all\" query – is on the page *\"For all\" queries (division)*."
+      cs: "`top` používá `per_director`, které je definované před ním. Delší příklad s pěti CTE – dotaz „pro všechny“ – je na stránce *Dotazy „pro všechny“ (dělení)*."
+    boxes:
+      - type: oracle
+        text:
+          en: "Oracle supports `WITH` the same way. In old Oracle code you may see `SELECT UNIQUE` – an old Oracle synonym for `SELECT DISTINCT`. Use `DISTINCT`."
+          cs: "Oracle podporuje `WITH` stejně. Ve starém kódu pro Oracle můžeš vidět `SELECT UNIQUE` – starý synonymní zápis pro `SELECT DISTINCT`. Používej `DISTINCT`."
+      - type: tip
+        text:
+          en: "`WITH RECURSIVE` (not part of this course) can even query hierarchies, e.g. an organisation chart of who is whose boss."
+          cs: "`WITH RECURSIVE` (není součástí kurzu) umí dokonce procházet hierarchie, např. organizační schéma, kdo je čí nadřízený."
+
+exercises:
+  - id: cte-ex-1
+    task:
+      en: "Using WITH, first compute the total price paid by each customer, then show the customers (name and total) who paid more than the average of these totals."
+      cs: "Pomocí WITH nejdřív spočítej celkovou cenu, kterou zaplatil každý zákazník, pak vypiš zákazníky (jméno a součet), kteří zaplatili víc, než je průměr těchto součtů."
+    solution: |
+      WITH totals AS (
+          SELECT customer_n, SUM(price) AS total
+          FROM rental
+          GROUP BY customer_n
+      )
+      SELECT c.name, t.total
+      FROM totals t JOIN customer c ON (t.customer_n = c.customer_n)
+      WHERE t.total > (SELECT AVG(total) FROM totals);
+    hint: {en: "The named table can be used twice – in FROM and in the subquery with AVG.", cs: "Pojmenovanou tabulku lze použít dvakrát – ve FROM i v poddotazu s AVG."}
+  - id: cte-ex-2
+    doc_check: false
+    task:
+      en: "Using WITH, compute the number of performances of each movie ([[performance]]); then show the movies (name and number) that have more performances than the average."
+      cs: "Pomocí WITH spočítej počet představení každého filmu ([[performance]]); pak vypiš filmy (název a počet), které mají víc představení, než je průměr."
+    solution: |
+      WITH perf AS (
+          SELECT name_m, COUNT(*) AS cnt
+          FROM performance
+          GROUP BY name_m
+      )
+      SELECT name_m, cnt
+      FROM perf
+      WHERE cnt > (SELECT AVG(cnt) FROM perf);
+    hint: {en: "The same pattern as the previous exercise.", cs: "Stejný vzor jako v předchozím cvičení."}

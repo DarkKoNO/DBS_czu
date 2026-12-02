@@ -42,7 +42,10 @@ def _load_doc():
         elif nxt and nxt["t"] == "side":
             entry = {"result": nxt["tables"][-1], "source": nxt["tables"][0] if len(nxt["tables"]) > 1 else None}
         if entry:
-            out.setdefault(_key(b["sql"]), entry)
+            key = _key(b["sql"])
+            # the same query can appear more times; prefer the occurrence that shows a source table
+            if key not in out or (out[key]["source"] is None and entry["source"] is not None):
+                out[key] = entry
     return out
 
 

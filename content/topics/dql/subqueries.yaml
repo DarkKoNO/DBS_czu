@@ -1,0 +1,353 @@
+id: subqueries
+group: dql
+title: {en: "Subqueries (nested queries)", cs: "Poddotazy (vnořené dotazy)"}
+tables: [movie, rental, cinema, performance, customer, reservation, copy]
+lecture: "L7; study material chapter 10"
+
+overview:
+  what:
+    en: "A **subquery** is a `SELECT` written inside another SQL command, always in parentheses. The result of the inner query is used by the outer query."
+    cs: "**Poddotaz** je `SELECT` zapsaný uvnitř jiného příkazu SQL, vždy v závorkách. Výsledek vnitřního dotazu použije vnější dotaz."
+  why:
+    en: "Many questions need a value we do not know in advance: \"movies by the same director as Kristián\", \"rentals with the highest price\". The subquery finds the value, the outer query uses it – like using the result of one calculation in the next one."
+    cs: "Mnoho otázek potřebuje hodnotu, kterou předem neznáme: „filmy stejného režiséra jako Kristián“, „výpůjčky s nejvyšší cenou“. Poddotaz hodnotu najde, vnější dotaz ji použije – jako když výsledek jednoho výpočtu použiješ v dalším."
+  when:
+    en: "In `WHERE` / `HAVING` to compare with a computed value or list (`=`, `IN`), in `SELECT` to compute an extra value for each row, in `FROM` as a temporary table."
+    cs: "Ve `WHERE` / `HAVING` pro porovnání se spočítanou hodnotou nebo seznamem (`=`, `IN`), v `SELECT` pro výpočet další hodnoty pro každý řádek, ve `FROM` jako dočasná tabulka."
+
+theory:
+  en: |
+    | Kind | Description | How many times it runs |
+    |---|---|---|
+    | **non-correlated** | the inner query does not use anything from the outer query – it can run on its own | once |
+    | **correlated** | the inner query uses a column of the outer query (e.g. `C.name_c`) | (logically) once for every row of the outer query |
+  cs: |
+    | Druh | Popis | Kolikrát se provede |
+    |---|---|---|
+    | **nekorelovaný** | vnitřní dotaz nepoužívá nic z vnějšího dotazu – dá se spustit samostatně | jednou |
+    | **korelovaný** | vnitřní dotaz používá sloupec vnějšího dotazu (např. `C.name_c`) | (logicky) jednou pro každý řádek vnějšího dotazu |
+
+examples:
+  - id: subq-kristian-inner
+    doc_check: false
+    title: {en: "A subquery returning one value", cs: "Poddotaz vracející jednu hodnotu"}
+    intro:
+      en: "We do not know who directed Kristián, so we let the database find it out. **Step 1** – the inner query alone:"
+      cs: "Nevíme, kdo režíroval Kristiána, tak to necháme zjistit databázi. **Krok 1** – samotný vnitřní dotaz:"
+    task: {en: "Who directed the movie Kristián?", cs: "Kdo režíroval film Kristián?"}
+    sql: |
+      SELECT director FROM movie WHERE name_m = 'Kristián';
+
+  - id: subq-kristian
+    doc_check: false
+    task:
+      en: "**Step 2** – find movies that have the same director as the movie Kristián."
+      cs: "**Krok 2** – najdi filmy, které mají stejného režiséra jako film Kristián."
+    sql: |
+      SELECT name_m, director
+      FROM movie
+      WHERE director = {{y|(SELECT director
+                        FROM movie
+                        WHERE name_m = 'Kristián')}};
+    after:
+      en: "The outer query runs as if we had written `WHERE director = 'Frič M.'`. Kristián itself is in the result too; if we do not want it, we add `AND name_m <> 'Kristián'`."
+      cs: "Vnější dotaz proběhne, jako bychom napsali `WHERE director = 'Frič M.'`. Ve výsledku je i samotný Kristián; pokud ho nechceme, přidáme `AND name_m <> 'Kristián'`."
+    boxes:
+      - type: warning
+        title: {en: "\"=\" needs exactly one value", cs: "„=“ potřebuje právě jednu hodnotu"}
+        text:
+          en: |
+            - The operator `=` (and `<`, `>`, …) expects **one** value on each side. Here it is safe: `name_m` is the primary key of `movie`, so there is only one movie called Kristián.
+            - If the inner query returned more rows, PostgreSQL would stop with the error *more than one row returned by a subquery used as an expression*.
+            - If you are not sure that the subquery returns only one value, use `IN` instead of `=`.
+            - If the inner query returns no row, its value is NULL – the comparison is UNKNOWN and the result is empty.
+          cs: |
+            - Operátor `=` (a `<`, `>`, …) očekává na každé straně **jednu** hodnotu. Tady je to bezpečné: `name_m` je primární klíč tabulky `movie`, takže existuje jen jeden film Kristián.
+            - Kdyby vnitřní dotaz vrátil víc řádků, PostgreSQL skončí chybou *more than one row returned by a subquery used as an expression*.
+            - Pokud si nejsi jistý, že poddotaz vrátí jen jednu hodnotu, použij místo `=` operátor `IN`.
+            - Pokud vnitřní dotaz nevrátí žádný řádek, je jeho hodnota NULL – porovnání je UNKNOWN a výsledek je prázdný.
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite does not report an error when the subquery returns more rows – it silently takes the first one. PostgreSQL and Oracle report an error."
+          cs: "SQLite chybu nehlásí, když poddotaz vrátí víc řádků – potichu vezme první. PostgreSQL a Oracle chybu hlásí."
+
+  - id: subq-max-price
+    title: {en: "Subquery with an aggregate function", cs: "Poddotaz s agregační funkcí"}
+    task: {en: "Find the highest rental price and list the rentals with this price.", cs: "Najdi nejvyšší cenu výpůjčky a vypiš výpůjčky s touto cenou."}
+    source:
+      sql: SELECT * FROM rental ORDER BY copy_n;
+      caption: {en: "Source: rental (MAX(price) = 150)", cs: "Zdroj: rental (MAX(price) = 150)"}
+      highlight:
+        - {rows: "price = 150", color: green, else: removed}
+      legend:
+        en: "Green: `price` equals the result of the subquery (150), the row stays. Red, crossed out: the row is removed."
+        cs: "Zeleně: `price` se rovná výsledku poddotazu (150), řádek zůstane. Červeně přeškrtnuté: řádek vypadne."
+    sql: |
+      SELECT *
+      FROM rental
+      WHERE price = {{y|(SELECT MAX(price) FROM rental)}};
+    after:
+      en: "An aggregate function without GROUP BY always returns exactly one value, so `=` is safe here. This is the correct solution of the task that failed on the page *Aggregate functions* (`WHERE price = MAX(price)` is not allowed)."
+      cs: "Agregační funkce bez GROUP BY vrací vždy právě jednu hodnotu, takže `=` je tu bezpečné. To je správné řešení úlohy, která na stránce *Agregační funkce* selhala (`WHERE price = MAX(price)` není povoleno)."
+
+  - id: subq-in
+    title: {en: "Subquery with IN – a list of values", cs: "Poddotaz s IN – seznam hodnot"}
+    intro:
+      en: "When the inner query returns a **column of values** (more rows), we use `IN`: \"is the value one of these?\""
+      cs: "Když vnitřní dotaz vrátí **sloupec hodnot** (víc řádků), použijeme `IN`: „je hodnota jedna z těchto?“"
+    task: {en: "Find the addresses of cinemas that show the movie Kristián.", cs: "Najdi adresy kin, která hrají film Kristián."}
+    sql: |
+      SELECT name_c, address
+      FROM cinema
+      WHERE name_c {{y|IN}} (SELECT name_c
+                       FROM performance
+                       WHERE name_m = 'Kristián');
+    after:
+      en: "The inner query returns `Mir, Mir, Lucerna` (Mir shows Kristián twice). Duplicates do not matter for `IN`."
+      cs: "Vnitřní dotaz vrátí `Mir, Mir, Lucerna` (Mir hraje Kristiána dvakrát). Pro `IN` na duplicitách nezáleží."
+
+  - id: subq-nested
+    doc_check: false
+    title: {en: "More levels of nesting", cs: "Víc úrovní vnoření"}
+    task:
+      en: "Find the names of customers who have a reservation for a movie directed by Frič M."
+      cs: "Najdi jména zákazníků, kteří mají rezervaci na film režiséra Friče M."
+    sql: |
+      SELECT name
+      FROM customer
+      WHERE customer_n IN ({{b|SELECT customer_n}}
+                           {{b|FROM reservation}}
+                           {{b|WHERE name_m IN}} ({{o|SELECT name_m}}
+                                            {{o|FROM movie}}
+                                            {{o|WHERE director = 'Frič M.'}}));
+    after:
+      en: |
+        Read it **from the inside out**: (1) the {{o|orange}} query finds Frič's movies, (2) the {{b|blue}} query finds who reserved them, (3) the outer query shows their names.
+
+        The same result can be obtained with joins. Choose the version that is easier for you to read – a good optimizer handles both well:
+
+        ```sql
+        SELECT DISTINCT c.name
+        FROM customer c
+             JOIN reservation r ON (c.customer_n = r.customer_n)
+             JOIN movie m       ON (r.name_m = m.name_m)
+        WHERE m.director = 'Frič M.';
+        ```
+      cs: |
+        Čti ho **zevnitř ven**: (1) {{o|oranžový}} dotaz najde Fričovy filmy, (2) {{b|modrý}} dotaz najde, kdo si je rezervoval, (3) vnější dotaz vypíše jejich jména.
+
+        Stejný výsledek dostaneme i spojením tabulek. Vyber verzi, která se ti lépe čte – dobrý optimalizátor zvládne obě:
+
+        ```sql
+        SELECT DISTINCT c.name
+        FROM customer c
+             JOIN reservation r ON (c.customer_n = r.customer_n)
+             JOIN movie m       ON (r.name_m = m.name_m)
+        WHERE m.director = 'Frič M.';
+        ```
+
+  - id: subq-correlated
+    title: {en: "Correlated subquery", cs: "Korelovaný poddotaz"}
+    intro:
+      en: "In a correlated subquery the inner query **refers to a column of the outer query**. Imagine that the database takes the outer rows one by one and runs the inner query again for each row, with the current values."
+      cs: "V korelovaném poddotazu se vnitřní dotaz **odkazuje na sloupec vnějšího dotazu**. Představ si, že databáze bere vnější řádky jeden po druhém a pro každý řádek spustí vnitřní dotaz znovu, s aktuálními hodnotami."
+    task:
+      en: "Find the names and addresses of cinemas that show at least 4 different movies."
+      cs: "Najdi názvy a adresy kin, která hrají aspoň 4 různé filmy."
+    sql: |
+      SELECT C.name_c, C.address
+      FROM cinema {{y|C}}
+      WHERE (SELECT COUNT(DISTINCT name_m)
+             FROM performance P
+             WHERE P.name_c = {{y|C.name_c}}) >= 4;
+    after:
+      en: "`C.name_c` inside the subquery is the cinema the outer query is just looking at. The next example shows what the subquery returns for each cinema."
+      cs: "`C.name_c` uvnitř poddotazu je kino, na které se vnější dotaz právě dívá. Další příklad ukazuje, co poddotaz vrací pro jednotlivá kina."
+
+  - id: subq-correlated-trace
+    doc_check: false
+    task:
+      en: "What the correlated subquery returns for each outer row:"
+      cs: "Co korelovaný poddotaz vrací pro jednotlivé vnější řádky:"
+    sql: |
+      SELECT C.name_c,
+             (SELECT COUNT(DISTINCT name_m)
+              FROM performance P
+              WHERE P.name_c = C.name_c) AS subquery_returns
+      FROM cinema C
+      ORDER BY C.name_c;
+    result:
+      highlight:
+        - {rows: "subquery_returns >= 4", color: green, else: removed}
+      legend:
+        en: "Green: the condition `>= 4` is true, the cinema is in the result. Red, crossed out: the cinema is left out."
+        cs: "Zeleně: podmínka `>= 4` platí, kino je ve výsledku. Červeně přeškrtnuté: kino vypadne."
+    boxes:
+      - type: warning
+        title: {en: "COUNT(name_m) vs. COUNT(DISTINCT name_m)", cs: "COUNT(name_m) vs. COUNT(DISTINCT name_m)"}
+        text:
+          en: "Mir shows Kristián on two days, so it has 5 performances but only 4 different movies. `COUNT(name_m)` would count performances, not movies. Always ask yourself: \"What exactly am I counting?\""
+          cs: "Mir hraje Kristiána ve dva dny, takže má 5 představení, ale jen 4 různé filmy. `COUNT(name_m)` by počítal představení, ne filmy. Vždy se ptej: „Co přesně počítám?“"
+      - type: tip
+        title: {en: "The same with GROUP BY", cs: "Totéž pomocí GROUP BY"}
+        text:
+          en: |
+            Correlated subqueries are usually more demanding for the database (the inner query is evaluated many times). The same task with `GROUP BY` and `HAVING`:
+
+            ```sql
+            SELECT C.name_c, C.address
+            FROM cinema C JOIN performance P ON (C.name_c = P.name_c)
+            GROUP BY C.name_c, C.address
+            HAVING COUNT(DISTINCT P.name_m) >= 4;
+            ```
+          cs: |
+            Korelované poddotazy jsou pro databázi obvykle náročnější (vnitřní dotaz se vyhodnocuje mnohokrát). Stejná úloha pomocí `GROUP BY` a `HAVING`:
+
+            ```sql
+            SELECT C.name_c, C.address
+            FROM cinema C JOIN performance P ON (C.name_c = P.name_c)
+            GROUP BY C.name_c, C.address
+            HAVING COUNT(DISTINCT P.name_m) >= 4;
+            ```
+
+  - id: subq-as-many-as-mir
+    title: {en: "Correlated and non-correlated together", cs: "Korelovaný a nekorelovaný dohromady"}
+    task:
+      en: "Find cinemas that show at least as many different movies as the cinema Mir (Mir itself not included)."
+      cs: "Najdi kina, která hrají aspoň tolik různých filmů jako kino Mir (Mir samotný nepočítej)."
+    sql: |
+      SELECT C.name_c, C.address
+      FROM cinema C
+      WHERE C.name_c <> 'Mir'
+        AND (SELECT COUNT(DISTINCT P1.name_m)
+             FROM performance P1
+             WHERE P1.name_c = C.name_c)        -- correlated: this cinema
+            >=
+            (SELECT COUNT(DISTINCT P2.name_m)
+             FROM performance P2
+             WHERE P2.name_c = 'Mir');           -- non-correlated: Mir
+
+  - id: subq-in-select
+    title: {en: "Subquery in the SELECT clause", cs: "Poddotaz v klauzuli SELECT"}
+    intro:
+      en: "A subquery in `SELECT` computes one extra value for every row of the result. It must return exactly one value (one row, one column)."
+      cs: "Poddotaz v `SELECT` spočítá pro každý řádek výsledku jednu hodnotu navíc. Musí vrátit právě jednu hodnotu (jeden řádek, jeden sloupec)."
+    task: {en: "List all movies and for each one show the number of its copies.", cs: "Vypiš všechny filmy a u každého počet jeho kopií."}
+    sql: |
+      SELECT M.name_m,
+             {{b|(SELECT COUNT(copy_n)
+              FROM copy C
+              WHERE C.name_m = M.name_m)}} AS copies_number
+      FROM movie M
+      ORDER BY M.name_m;
+    result:
+      highlight:
+        - {rows: "copies_number = 0", color: yellow}
+      legend:
+        en: "Yellow: movies without copies – `COUNT` of an empty set is 0."
+        cs: "Žlutě: filmy bez kopií – `COUNT` prázdné množiny je 0."
+    after:
+      en: "It is the same result as the LEFT JOIN + GROUP BY solution on the page *GROUP BY and HAVING*."
+      cs: "Je to stejný výsledek jako řešení LEFT JOIN + GROUP BY na stránce *GROUP BY a HAVING*."
+
+  - id: subq-in-from
+    title: {en: "Subquery in the FROM clause", cs: "Poddotaz v klauzuli FROM"}
+    intro:
+      en: "The result of a query is a table, so it can be used in `FROM` like any other table. It must have an alias."
+      cs: "Výsledek dotazu je tabulka, takže ji můžeme použít ve `FROM` jako kteroukoli jinou tabulku. Musí mít alias."
+    task:
+      en: "What is the average number of copies of a movie (counting only movies that have at least one copy)?"
+      cs: "Jaký je průměrný počet kopií filmu (počítej jen filmy, které mají aspoň jednu kopii)?"
+    sql: |
+      SELECT ROUND(AVG(cnt), 2) AS avg_copies
+      FROM (SELECT name_m, COUNT(*) AS cnt
+            FROM copy
+            GROUP BY name_m) {{y|AS t}};
+    after:
+      en: "The inner query creates a small table `t` (movie, number of copies); the outer query computes the average of the column `cnt`. Such queries are often easier to read with `WITH` – see the page *WITH (CTE)*."
+      cs: "Vnitřní dotaz vytvoří malou tabulku `t` (film, počet kopií); vnější dotaz spočítá průměr sloupce `cnt`. Takové dotazy se často lépe čtou s `WITH` – viz stránka *WITH (CTE)*."
+
+  - id: subq-empty-wrong
+    doc_check: false
+    title: {en: "Subqueries and the empty set", cs: "Poddotazy a prázdná množina"}
+    task:
+      en: "Find customers who spent less than 130 CZK on rentals in total. Customers who rented nothing (spent 0) should be included too. A first attempt:"
+      cs: "Najdi zákazníky, kteří za výpůjčky utratili celkem méně než 130 Kč. Zahrnuti mají být i zákazníci, kteří si nic nepůjčili (utratili 0). První pokus:"
+    sql: |
+      SELECT C.customer_n, C.name
+      FROM customer C
+      WHERE (SELECT SUM(R.price)
+             FROM rental R
+             WHERE R.customer_n = C.customer_n) < 130
+      ORDER BY 1;
+    after:
+      en: "Kučera R. (106) is missing. He rented nothing, so the subquery sums an empty set – the result is **NULL**, and `NULL < 130` is UNKNOWN."
+      cs: "Chybí Kučera R. (106). Nic si nepůjčil, takže poddotaz sčítá prázdnou množinu – výsledek je **NULL** a `NULL < 130` je UNKNOWN."
+
+  - id: subq-empty-coalesce
+    doc_check: false
+    task: {en: "The fix: turn NULL into 0 with `COALESCE`.", cs: "Oprava: NULL převedeme na 0 pomocí `COALESCE`."}
+    sql: |
+      SELECT C.customer_n, C.name
+      FROM customer C
+      WHERE {{y|COALESCE(}}(SELECT SUM(R.price)
+                       FROM rental R
+                       WHERE R.customer_n = C.customer_n){{y|, 0)}} < 130
+      ORDER BY 1;
+    result:
+      highlight:
+        - {rows: "customer_n = 106", color: yellow}
+      legend:
+        en: "Yellow: the customer who was missing in the first attempt."
+        cs: "Žlutě: zákazník, který v prvním pokusu chyběl."
+
+exercises:
+  - id: subqueries-ex-1
+    task:
+      en: "Find movies (name and year) made in the same year as the movie Noční motýl."
+      cs: "Najdi filmy (název a rok) natočené ve stejném roce jako film Noční motýl."
+    solution: |
+      SELECT name_m, year
+      FROM movie
+      WHERE year = (SELECT year FROM movie WHERE name_m = 'Noční motýl');
+    hint: {en: "The subquery finds the year of Noční motýl.", cs: "Poddotaz najde rok filmu Noční motýl."}
+  - id: subqueries-ex-2
+    task:
+      en: "Find employees (name and salary) who earn more than the average salary ([[employee]])."
+      cs: "Najdi zaměstnance (jméno a plat), kteří vydělávají víc, než je průměrný plat ([[employee]])."
+    solution: |
+      SELECT name, salary
+      FROM employee
+      WHERE salary > (SELECT AVG(salary) FROM employee);
+    hint: {en: "`WHERE salary > AVG(salary)` is not allowed – compute the average in a subquery.", cs: "`WHERE salary > AVG(salary)` není povoleno – průměr spočítej v poddotazu."}
+  - id: subqueries-ex-3
+    task:
+      en: "Find the names of customers who have rented a copy of the movie Eva tropí hlouposti (use IN)."
+      cs: "Najdi jména zákazníků, kteří si půjčili kopii filmu Eva tropí hlouposti (použij IN)."
+    solution: |
+      SELECT name
+      FROM customer
+      WHERE customer_n IN (SELECT r.customer_n
+                           FROM rental r JOIN copy c ON (r.copy_n = c.copy_n)
+                           WHERE c.name_m = 'Eva tropí hlouposti');
+    hint: {en: "The movie of a rental is in [[copy]] – join rental with copy inside the subquery.", cs: "Film výpůjčky je v [[copy]] – v poddotazu spoj rental s copy."}
+  - id: subqueries-ex-4
+    task:
+      en: "For every cinema show its name and the number of its performances (also 0) – use a subquery in SELECT."
+      cs: "Pro každé kino vypiš jeho název a počet jeho představení (i 0) – použij poddotaz v SELECT."
+    solution: |
+      SELECT c.name_c,
+             (SELECT COUNT(*) FROM performance p WHERE p.name_c = c.name_c) AS performances
+      FROM cinema c
+      ORDER BY c.name_c;
+    hint: {en: "A correlated subquery: `WHERE p.name_c = c.name_c`.", cs: "Korelovaný poddotaz: `WHERE p.name_c = c.name_c`."}
+  - id: subqueries-ex-5
+    task:
+      en: "Find the newest movie (or movies) – the movie with the largest year (name and year)."
+      cs: "Najdi nejnovější film (nebo filmy) – film s největším rokem (název a rok)."
+    solution: |
+      SELECT name_m, year
+      FROM movie
+      WHERE year = (SELECT MAX(year) FROM movie);
+    hint: {en: "Compare the year with `MAX(year)` computed in a subquery.", cs: "Porovnej rok s `MAX(year)` spočítaným v poddotazu."}

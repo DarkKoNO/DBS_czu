@@ -1,0 +1,243 @@
+id: expressions
+group: dql
+title: {en: "Useful expressions: CASE, COALESCE, CAST, row values", cs: "Užitečné výrazy: CASE, COALESCE, CAST, řádkové hodnoty"}
+tables: [rental, performance, employee, movie]
+lecture: "L7; study material chapter 12"
+
+overview:
+  what:
+    en: "`CASE` chooses a value according to a condition (\"if … then … else\"), `COALESCE` replaces NULL with another value, `CAST` converts a value to another data type and **row values** `(a, b)` compare several values at once."
+    cs: "`CASE` vybere hodnotu podle podmínky („když … pak … jinak“), `COALESCE` nahradí NULL jinou hodnotou, `CAST` převede hodnotu na jiný datový typ a **řádkové hodnoty** `(a, b)` porovnají několik hodnot najednou."
+  why:
+    en: "The data in the tables is rarely exactly in the form we want to show: we need categories (cheap / expensive), readable texts instead of NULL, numbers as text or text as dates."
+    cs: "Data v tabulkách málokdy přesně odpovídají tomu, co chceme zobrazit: potřebujeme kategorie (levné / drahé), čitelný text místo NULL, čísla jako text nebo text jako datum."
+  when:
+    en: "Anywhere an expression may stand – in `SELECT`, `WHERE`, `ORDER BY`, `GROUP BY`, inside aggregate functions."
+    cs: "Všude, kde smí stát výraz – v `SELECT`, `WHERE`, `ORDER BY`, `GROUP BY`, uvnitř agregačních funkcí."
+
+theory:
+  en: |
+    `CASE` has two forms:
+
+    ```sql
+    -- searched CASE (general form)        -- simple CASE (one expression compared with values)
+    CASE                                   CASE expression
+        WHEN condition1 THEN value1            WHEN value1 THEN result1
+        WHEN condition2 THEN value2            WHEN value2 THEN result2
+        [ELSE valueN]                          [ELSE resultN]
+    END                                    END
+    ```
+
+    - The conditions are checked **from top to bottom**; the first one that is TRUE wins.
+    - If no condition is TRUE and there is no `ELSE`, the result is **NULL**.
+  cs: |
+    `CASE` má dvě podoby:
+
+    ```sql
+    -- vyhledávací CASE (obecná podoba)    -- jednoduchý CASE (jeden výraz porovnaný s hodnotami)
+    CASE                                   CASE výraz
+        WHEN podmínka1 THEN hodnota1           WHEN hodnota1 THEN výsledek1
+        WHEN podmínka2 THEN hodnota2           WHEN hodnota2 THEN výsledek2
+        [ELSE hodnotaN]                        [ELSE výsledekN]
+    END                                    END
+    ```
+
+    - Podmínky se kontrolují **shora dolů**; vyhraje první, která je TRUE.
+    - Když žádná podmínka není TRUE a chybí `ELSE`, výsledek je **NULL**.
+
+examples:
+  - id: expr-case-category
+    title: {en: "CASE – categories", cs: "CASE – kategorie"}
+    task: {en: "Complete the list of rentals with the category cheap / expensive.", cs: "Doplň k seznamu výpůjček kategorii levná / drahá (cheap / expensive)."}
+    sql: |
+      SELECT copy_n, price,
+             CASE
+               WHEN price < 100  THEN {{g|'cheap'}}
+               WHEN price >= 100 THEN {{o|'expensive'}}
+               ELSE                   {{gr|'unknown'}}
+             END AS category
+      FROM rental
+      ORDER BY copy_n;
+    result:
+      highlight:
+        - {cells: {column: category, where: "category = 'cheap'", color: green}}
+        - {cells: {column: category, where: "category = 'expensive'", color: orange}}
+        - {cells: {column: category, where: "category = 'unknown'", color: grey}}
+      legend:
+        en: "The colour of the category is the colour of the `CASE` branch that produced it. Grey: the price is NULL, no `WHEN` is TRUE, so `ELSE` is used."
+        cs: "Barva kategorie odpovídá barvě větve `CASE`, která ji vytvořila. Šedě: cena je NULL, žádné `WHEN` není TRUE, použije se `ELSE`."
+    boxes:
+      - type: warning
+        title: {en: "Do not forget ELSE", cs: "Nezapomeň na ELSE"}
+        text:
+          en: "Without `ELSE 'unknown'` the rental with a NULL price would get NULL as its category. Also check that the conditions cover all values: `price < 10` and `price > 100` would leave all prices between 10 and 100 without a category."
+          cs: "Bez `ELSE 'unknown'` by výpůjčka s cenou NULL dostala kategorii NULL. Zkontroluj také, že podmínky pokrývají všechny hodnoty: `price < 10` a `price > 100` by nechaly všechny ceny mezi 10 a 100 bez kategorie."
+
+  - id: expr-case-sentence
+    title: {en: "Simple CASE", cs: "Jednoduchý CASE"}
+    task: {en: "Is the movie Rozina sebranec shown anywhere? Answer with a sentence.", cs: "Hraje se někde film Rozina sebranec? Odpověz větou."}
+    sql: |
+      SELECT 'Movie Rozina sebranec is ' ||
+             CASE COUNT(*)
+               WHEN 0 THEN 'not '
+               ELSE ''
+             END || 'shown.' AS answer
+      FROM performance
+      WHERE name_m = 'Rozina sebranec';
+    after:
+      en: "`||` joins texts. Watch the spaces: `'not '` must end with a space, otherwise the result would be *notshown*."
+      cs: "`||` spojuje texty. Pozor na mezery: `'not '` musí končit mezerou, jinak by výsledek byl *notshown*."
+
+  - id: expr-case-in-count
+    title: {en: "CASE inside an aggregate function", cs: "CASE uvnitř agregační funkce"}
+    task: {en: "Count cheap and expensive rentals in one query.", cs: "Spočítej levné a drahé výpůjčky v jednom dotazu."}
+    sql: |
+      SELECT COUNT(CASE WHEN price < 100 THEN 1 END)  AS cheap,
+             COUNT(CASE WHEN price >= 100 THEN 1 END) AS expensive
+      FROM rental;
+    after:
+      en: "`CASE` without ELSE returns NULL for the other rows, and `COUNT` ignores NULLs – so each COUNT counts only \"its\" rows."
+      cs: "`CASE` bez ELSE vrátí pro ostatní řádky NULL a `COUNT` hodnoty NULL ignoruje – každý COUNT tedy počítá jen „své“ řádky."
+
+  - id: expr-coalesce-salary
+    title: {en: "COALESCE", cs: "COALESCE"}
+    intro:
+      en: |
+        `COALESCE(v1, v2, …, vn)` returns the first value that is not NULL. It is a short way of writing:
+
+        ```sql
+        CASE WHEN v1 IS NOT NULL THEN v1
+             WHEN v2 IS NOT NULL THEN v2
+             ...
+             ELSE NULL
+        END
+        ```
+      cs: |
+        `COALESCE(v1, v2, …, vn)` vrátí první hodnotu, která není NULL. Je to zkrácený zápis:
+
+        ```sql
+        CASE WHEN v1 IS NOT NULL THEN v1
+             WHEN v2 IS NOT NULL THEN v2
+             ...
+             ELSE NULL
+        END
+        ```
+    task: {en: "Some employees do not have a salary. List all employees; instead of NULL show 0.", cs: "Někteří zaměstnanci nemají plat. Vypiš všechny zaměstnance; místo NULL ukaž 0."}
+    sql: |
+      SELECT personal_n, name,
+             COALESCE(salary, 0) AS month_salary
+      FROM employee;
+    result:
+      highlight:
+        - {cells: {column: month_salary, where: "name = 'Müller H.'", color: yellow}}
+      legend:
+        en: "Yellow: the salary was NULL, `COALESCE` replaced it with 0."
+        cs: "Žlutě: plat byl NULL, `COALESCE` ho nahradil nulou."
+
+  - id: expr-coalesce-text
+    task:
+      en: "Show the birth number of each employee, and if it is missing, the text 'foreigner'."
+      cs: "U každého zaměstnance ukaž rodné číslo, a pokud chybí, text 'foreigner' (cizinec)."
+    sql: |
+      SELECT name, COALESCE(birth_number, 'foreigner') AS id_or_note
+      FROM employee;
+    boxes:
+      - type: oracle
+        text:
+          en: "Oracle also has `NVL(a, b)` – the same as `COALESCE(a, b)` with two arguments. `COALESCE` works everywhere, so prefer it."
+          cs: "Oracle má také `NVL(a, b)` – totéž co `COALESCE(a, b)` se dvěma argumenty. `COALESCE` funguje všude, proto mu dej přednost."
+      - type: tip
+        title: {en: "NULLIF", cs: "NULLIF"}
+        text:
+          en: "A related function: `NULLIF(a, b)` returns NULL if a = b, otherwise a. Typical use – avoid division by zero: `total / NULLIF(count, 0)`."
+          cs: "Příbuzná funkce: `NULLIF(a, b)` vrátí NULL, když a = b, jinak a. Typické použití – zabránit dělení nulou: `total / NULLIF(count, 0)`."
+
+  - id: expr-cast
+    title: {en: "Converting data types: CAST", cs: "Převod datových typů: CAST"}
+    intro:
+      en: "Many conversions happen automatically (*implicitly*), others must be written *explicitly* with `CAST(value AS type)`."
+      cs: "Mnoho převodů proběhne automaticky (*implicitně*), jiné je nutné zapsat *explicitně* pomocí `CAST(hodnota AS typ)`."
+    task: {en: "Convert text to a date and a number to text.", cs: "Převeď text na datum a číslo na text."}
+    sql: |
+      SELECT CAST('2026-12-24' AS DATE)  AS christmas,
+             CAST(1939 AS VARCHAR(4))     AS year_text,
+             '2026-12-24'::date + 7       AS week_later;   -- :: is PostgreSQL shorthand
+    engines: [postgres]
+    stored_result:
+      columns: [christmas, year_text, week_later]
+      rows:
+        - ["2026-12-24", "1939", "2026-12-31"]
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite has no DATE type – dates are stored as text, and `CAST('2026-12-24' AS DATE)` returns the number 2026. It also does not know `::`. Use date functions instead: `date('2026-12-24', '+7 days')`. The result above comes from PostgreSQL."
+          cs: "SQLite nemá typ DATE – data ukládá jako text a `CAST('2026-12-24' AS DATE)` vrátí číslo 2026. Nezná ani `::`. Použij místo toho datové funkce: `date('2026-12-24', '+7 days')`. Výsledek výše pochází z PostgreSQL."
+
+  - id: expr-row-compare
+    title: {en: "Row value expressions", cs: "Řádkové hodnoty"}
+    intro:
+      en: |
+        SQL can compare several values at once, written in parentheses as a "row":
+
+        | Row expression | Means the same as |
+        |---|---|
+        | `(a, b) = (x, y)` | `a = x AND b = y` |
+        | `(a, b) <> (x, y)` | `a <> x OR b <> y` |
+        | `(a, b) > (x, y)` | `a > x OR (a = x AND b > y)` – like sorting in a dictionary |
+      cs: |
+        SQL umí porovnat několik hodnot najednou, zapsaných v závorkách jako „řádek“:
+
+        | Řádkový výraz | Znamená totéž co |
+        |---|---|
+        | `(a, b) = (x, y)` | `a = x AND b = y` |
+        | `(a, b) <> (x, y)` | `a <> x OR b <> y` |
+        | `(a, b) > (x, y)` | `a > x OR (a = x AND b > y)` – jako řazení ve slovníku |
+    task:
+      en: "Find movies that come after the movie Madla zpívá Evropě when sorted by year and name."
+      cs: "Najdi filmy, které jsou při řazení podle roku a názvu až za filmem Madla zpívá Evropě."
+    sql: |
+      SELECT year, name_m
+      FROM movie
+      WHERE (year, name_m) > (1940, 'Madla zpívá Evropě')
+      ORDER BY year, name_m;
+
+  - id: expr-row-in
+    task:
+      en: "Row values with IN: find performances of the pairs (Mir, Kristián) and (Aero, Noční motýl)."
+      cs: "Řádkové hodnoty s IN: najdi představení dvojic (Mir, Kristián) a (Aero, Noční motýl)."
+    sql: |
+      SELECT *
+      FROM performance
+      WHERE (name_c, name_m) IN (('Mir', 'Kristián'), ('Aero', 'Noční motýl'));
+
+exercises:
+  - id: expressions-ex-1
+    task:
+      en: "For every movie show its name, year and the text 'old' if it was made before 1940, otherwise 'new' (column `age`). Sort by year."
+      cs: "U každého filmu vypiš název, rok a text 'old', pokud byl natočen před rokem 1940, jinak 'new' (sloupec `age`). Seřaď podle roku."
+    solution: |
+      SELECT name_m, year,
+             CASE WHEN year < 1940 THEN 'old' ELSE 'new' END AS age
+      FROM movie
+      ORDER BY year;
+    hint: {en: "`CASE WHEN … THEN … ELSE … END AS age`", cs: "`CASE WHEN … THEN … ELSE … END AS age`"}
+  - id: expressions-ex-2
+    task:
+      en: "For every rental show the copy number, the return date and the state: 'returned' if the return date is known, otherwise 'still out'. Sort by copy number."
+      cs: "U každé výpůjčky vypiš číslo kopie, datum vrácení a stav: 'returned', pokud je datum vrácení známé, jinak 'still out'. Seřaď podle čísla kopie."
+    solution: |
+      SELECT copy_n, date_r,
+             CASE WHEN date_r IS NULL THEN 'still out' ELSE 'returned' END AS state
+      FROM rental
+      ORDER BY copy_n;
+    hint: {en: "Test NULL with `IS NULL`, not with `= NULL`.", cs: "NULL testuj pomocí `IS NULL`, ne `= NULL`."}
+  - id: expressions-ex-3
+    task:
+      en: "Count how many employees are Czech (they have a birth number) and how many are foreigners – in one row."
+      cs: "Spočítej, kolik zaměstnanců jsou Češi (mají rodné číslo) a kolik cizinci – v jednom řádku."
+    solution: |
+      SELECT COUNT(birth_number) AS czech,
+             COUNT(CASE WHEN birth_number IS NULL THEN 1 END) AS foreign_employees
+      FROM employee;
+    hint: {en: "`COUNT(column)` skips NULLs; for the foreigners count a `CASE` that returns 1 only for NULL.", cs: "`COUNT(sloupec)` přeskočí NULL; pro cizince spočítej `CASE`, který vrátí 1 jen pro NULL."}
