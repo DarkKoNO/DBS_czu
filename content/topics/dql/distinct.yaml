@@ -1,0 +1,67 @@
+id: distinct
+group: dql
+title: {en: "Removing duplicates: DISTINCT", cs: "Odstranění duplicit: DISTINCT"}
+tables: [movie]
+lecture: "L6, Q2; study material 4.4"
+
+theory:
+  en: |
+    An SQL table is not a set – the same row can appear more than once (see the projection on the page
+    *SELECT and FROM*). `DISTINCT` removes duplicate rows. The data come from [[movie]].
+  cs: |
+    Tabulka v SQL není množina – stejný řádek se v ní může objevit vícekrát (viz projekce na stránce
+    *SELECT a FROM*). `DISTINCT` duplicitní řádky odstraní. Data jsou z tabulky [[movie]].
+
+examples:
+  - id: distinct-1
+    task: {en: "Select unique pairs (director, year).", cs: "Vyberte jedinečné dvojice (režisér, rok)."}
+    source:
+      sql: SELECT director, year FROM movie;
+      caption: {en: Before DISTINCT, cs: Před DISTINCT}
+      highlight:
+        - {groups: [director, year], only_duplicates: true}
+    sql: SELECT DISTINCT director, year FROM movie;
+    result:
+      caption: {en: After DISTINCT, cs: Po DISTINCT}
+    layout: side-by-side
+    after:
+      en: |
+        - `DISTINCT` is written right after `SELECT` and applies to the **whole row** (all selected columns together),
+          not to one column. `Bínovec V. 1939` and `Bínovec V. 1940` are different rows, so both stay.
+        - The opposite is `ALL` – keep duplicates. It is the default, so nobody writes it.
+        - The order of rows after `DISTINCT` is **not guaranteed**. Some databases return the rows sorted, some do not.
+          If you need an order, use `ORDER BY`.
+      cs: |
+        - `DISTINCT` se píše hned za `SELECT` a platí pro **celý řádek** (všechny vybrané sloupce dohromady),
+          ne pro jeden sloupec. `Bínovec V. 1939` a `Bínovec V. 1940` jsou různé řádky, takže zůstanou oba.
+        - Opakem je `ALL` – duplicity ponechat. Je to výchozí chování, takže ho nikdo nepíše.
+        - Pořadí řádků po `DISTINCT` **není zaručené**. Některé databáze vracejí řádky seřazené, jiné ne.
+          Pokud pořadí potřebuješ, použij `ORDER BY`.
+
+exercises:
+  - id: distinct-ex-1
+    task:
+      en: "Which different years appear in the table [[movie]]? Sort them from the newest."
+      cs: "Které různé roky se vyskytují v tabulce [[movie]]? Seřaď je od nejnovějšího."
+    solution: |
+      SELECT DISTINCT year
+      FROM movie
+      ORDER BY year DESC;
+    check: ordered
+    hint: {en: "Use DISTINCT and ORDER BY ... DESC.", cs: "Použij DISTINCT a ORDER BY ... DESC."}
+  - id: distinct-ex-2
+    doc_check: false
+    task:
+      en: "Which different specializations do the actors have (table [[actor]])?"
+      cs: "Jaké různé specializace mají herci (tabulka [[actor]])?"
+    solution: SELECT DISTINCT specialization FROM actor;
+    hint: {en: "Without DISTINCT you get 7 rows.", cs: "Bez DISTINCT dostaneš 7 řádků."}
+  - id: distinct-ex-3
+    doc_check: false
+    task:
+      en: "List the different addresses of customers ([[customer]]). How many are there?"
+      cs: "Vypiš různé adresy zákazníků ([[customer]]). Kolik jich je?"
+    solution: SELECT DISTINCT address FROM customer;
+    note:
+      en: "There are 4 different addresses – two pairs of customers live at the same address."
+      cs: "Různé adresy jsou 4 – dvě dvojice zákazníků bydlí na stejné adrese."

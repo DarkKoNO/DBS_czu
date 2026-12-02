@@ -1,0 +1,82 @@
+id: sample-db
+group: start
+title: {en: Our sample database, cs: Naše ukázková databáze}
+tables: [cinema, movie, customer, employee, actor, copy, rental, reservation, performance, movie_cast]
+erd_expanded: true
+lecture: "Study material, chapter 3"
+
+theory:
+  en: |
+    All examples use one small database of a **cinema and video rental** business. It is the same schema that
+    is used in the lectures. Underlined attributes in the lecture form the primary key – here they are marked
+    with **PK**, and foreign keys with **FK**.
+
+    | Table | Columns | Meaning |
+    |---|---|---|
+    | [[cinema]] | name_c (PK), address, manager_name | cinemas |
+    | [[movie]] | name_m (PK), director, year | movies |
+    | [[customer]] | customer_n (PK), name, address | customers of the video rental |
+    | [[employee]] | personal_n (PK), birth_number, address, name, salary | employees; foreign employees have no Czech birth number (NULL) |
+    | [[actor]] | actor_n (PK), name, address, specialization | actors |
+    | [[copy]] | copy_n (PK), name_m (FK → movie) | physical copies (DVDs) of movies |
+    | [[rental]] | copy_n (FK), personal_n (FK), customer_n (FK), price, date_r | rentals: which copy, which employee rented it, to which customer, for what price; date_r = return date (NULL = not returned yet) |
+    | [[reservation]] | name_m (FK), customer_n (FK) | customers' reservations of movies |
+    | [[performance]] | name_c (FK), name_m (FK), perf_date | which cinema shows which movie on which day |
+    | [[movie_cast]] | name_m (FK), actor_n (FK), role | which actor plays in which movie |
+  cs: |
+    Všechny příklady používají jednu malou databázi firmy, která provozuje **kina a půjčovnu videa**.
+    Je to stejné schéma jako v přednáškách. Podtržené atributy v přednášce tvoří primární klíč – tady jsou
+    označené **PK**, cizí klíče **FK**.
+
+    | Tabulka | Sloupce | Význam |
+    |---|---|---|
+    | [[cinema]] | name_c (PK), address, manager_name | kina |
+    | [[movie]] | name_m (PK), director, year | filmy |
+    | [[customer]] | customer_n (PK), name, address | zákazníci půjčovny |
+    | [[employee]] | personal_n (PK), birth_number, address, name, salary | zaměstnanci; cizinci nemají české rodné číslo (NULL) |
+    | [[actor]] | actor_n (PK), name, address, specialization | herci |
+    | [[copy]] | copy_n (PK), name_m (FK → movie) | fyzické kopie (DVD) filmů |
+    | [[rental]] | copy_n (FK), personal_n (FK), customer_n (FK), price, date_r | výpůjčky: která kopie, který zaměstnanec ji půjčil, kterému zákazníkovi a za kolik; date_r = datum vrácení (NULL = zatím nevráceno) |
+    | [[reservation]] | name_m (FK), customer_n (FK) | rezervace filmů zákazníky |
+    | [[performance]] | name_c (FK), name_m (FK), perf_date | které kino promítá který film a kdy |
+    | [[movie_cast]] | name_m (FK), actor_n (FK), role | který herec hraje ve kterém filmu |
+
+boxes:
+  - type: remember
+    title: {en: Small changes against the lecture, cs: Drobné změny proti přednášce}
+    text:
+      en: |
+        - The table `Cast` is called `movie_cast`, because `CAST` is an SQL keyword (a function that converts data types).
+        - The column `date` in Performance is called `perf_date` – `DATE` is a data type, and using type names as column names only causes confusion.
+        - The rest of the lecture schema is unchanged. The data in the tables is invented for practice.
+      cs: |
+        - Tabulka `Cast` se jmenuje `movie_cast`, protože `CAST` je klíčové slovo SQL (funkce pro převod datových typů).
+        - Sloupec `date` v tabulce Performance se jmenuje `perf_date` – `DATE` je datový typ a používat názvy typů jako názvy sloupců jen mate.
+        - Zbytek schématu z přednášky je beze změny. Data v tabulkách jsou vymyšlená pro procvičování.
+  - type: engine
+    engine: sqlite
+    text:
+      en: "In SQLite the columns `salary` and `price` have the type `REAL` (PostgreSQL: `DECIMAL`), because SQLite has no exact decimal type. Dates are stored as text `'YYYY-MM-DD'`."
+      cs: "V SQLite mají sloupce `salary` a `price` typ `REAL` (PostgreSQL: `DECIMAL`), protože SQLite nemá přesný desetinný typ. Data (datumy) se ukládají jako text `'RRRR-MM-DD'`."
+
+examples:
+  - id: sample-db-movie
+    doc_check: false
+    intro:
+      en: "## The data
+
+Here are all the tables with all their rows. Come back to this page whenever you want to check a result \"by hand\"."
+      cs: "## Data
+
+Tady jsou všechny tabulky se všemi řádky. Vrať se sem, kdykoli si budeš chtít výsledek ověřit „ručně“."
+    task: {en: Table movie, cs: Tabulka movie}
+    sql: "SELECT * FROM movie ORDER BY year, name_m;"
+  - {id: sample-db-cinema, doc_check: false, task: {en: Table cinema, cs: Tabulka cinema}, sql: "SELECT * FROM cinema ORDER BY name_c;"}
+  - {id: sample-db-performance, doc_check: false, task: {en: Table performance, cs: Tabulka performance}, sql: "SELECT * FROM performance ORDER BY name_c, perf_date, name_m;"}
+  - {id: sample-db-copy, doc_check: false, task: {en: Table copy, cs: Tabulka copy}, sql: "SELECT * FROM copy ORDER BY copy_n;"}
+  - {id: sample-db-rental, doc_check: false, task: {en: Table rental, cs: Tabulka rental}, sql: "SELECT * FROM rental ORDER BY copy_n;"}
+  - {id: sample-db-customer, doc_check: false, task: {en: Table customer, cs: Tabulka customer}, sql: "SELECT * FROM customer ORDER BY customer_n;"}
+  - {id: sample-db-reservation, doc_check: false, task: {en: Table reservation, cs: Tabulka reservation}, sql: "SELECT * FROM reservation ORDER BY customer_n, name_m;"}
+  - {id: sample-db-employee, doc_check: false, task: {en: Table employee, cs: Tabulka employee}, sql: "SELECT * FROM employee ORDER BY personal_n;"}
+  - {id: sample-db-actor, doc_check: false, task: {en: Table actor, cs: Tabulka actor}, sql: "SELECT * FROM actor ORDER BY actor_n;"}
+  - {id: sample-db-movie-cast, doc_check: false, task: {en: Table movie_cast, cs: Tabulka movie_cast}, sql: "SELECT * FROM movie_cast ORDER BY name_m, actor_n;"}

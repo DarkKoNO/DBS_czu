@@ -1,0 +1,137 @@
+"""Global CSS and JavaScript (added once for all pages)."""
+from nicegui import ui
+
+CSS = r"""
+:root { --head: #1F4E79; --accent: #2E75B6; --font-scale: 1; }
+body { font-size: calc(15px * var(--font-scale)); }
+.content-col { max-width: 1100px; width: 100%; margin: 0 auto; }
+.content-col h1 { font-size: 1.9em; font-weight: 600; margin: .2em 0 .3em; line-height: 1.2; }
+.md h2 { font-size: 1.35em; font-weight: 600; margin: 1.1em 0 .4em; }
+.md h3 { font-size: 1.15em; font-weight: 600; margin: 1em 0 .3em; }
+.md p { margin: .45em 0; line-height: 1.55; }
+.md ul, .md ol { margin: .4em 0 .6em 1.4em; line-height: 1.5; }
+.md ul { list-style: disc; } .md ol { list-style: decimal; }
+.md code, .tw-window code { background: rgba(127,127,127,.13); color: #7B2C00; padding: 0 .25em; border-radius: 3px;
+  font-family: Consolas, 'Courier New', monospace; font-size: .93em; }
+body.body--dark .md code { color: #f0a070; }
+.md table { border-collapse: collapse; margin: .6em 0; font-size: .93em; }
+.md th { background: var(--head); color: #fff; text-align: left; padding: 4px 10px; font-weight: 600; }
+.md td { border: 1px solid #A6A6A6; padding: 3px 10px; vertical-align: top; }
+.section-title { font-size: 1.3em; font-weight: 600; margin: 1.2em 0 .3em; color: var(--head); }
+body.body--dark .section-title { color: #9cc3ea; }
+
+/* SQL code */
+pre.sql-code { background: #F5F5F5; border: 1px solid #D0D0D0; border-left: 5px solid var(--head);
+  padding: .55em .9em; margin: .5em 0; font-family: Consolas, 'Courier New', monospace; font-size: .95em;
+  white-space: pre-wrap; color: #000; border-radius: 3px; }
+body.body--dark pre.sql-code { background: #1e1e1e; color: #ddd; border-color: #444; border-left-color: #5b9bd5; }
+.sq-k { color: #0033B3; font-weight: bold; } .sq-s { color: #A31515; } .sq-c { color: #2E7D32; font-style: italic; }
+.sq-n { color: #B85C00; } .sq-q { color: #6A1B9A; }
+body.body--dark .sq-k { color: #79b8ff; } body.body--dark .sq-s { color: #f19c8c; } body.body--dark .sq-c { color: #8bc48a; }
+pre.sql-error { background: #FDECEC; border: 1px solid #f3b6b6; border-left: 5px solid #C00000; color: #C00000;
+  padding: .5em .9em; white-space: pre-wrap; font-family: Consolas, monospace; font-size: .93em; margin: .4em 0; }
+body.body--dark pre.sql-error { background: #3a1d1d; color: #ff9a9a; border-color: #803030; }
+
+/* colours (same as the study document) */
+.hl-g { background: #D9EAD3 !important; } .hl-r { background: #F8D7DA !important; } .hl-y { background: #FFF2CC !important; }
+.hl-b { background: #DDEBF7 !important; } .hl-o { background: #FCE4D6 !important; } .hl-p { background: #E8DDF3 !important; }
+.hl-t { background: #CFEDEB !important; } .hl-gr { background: #E7E6E6 !important; } .hl-k { background: #FFE699 !important; }
+.hl-mark { border-radius: 3px; padding: 0 2px; color: #000 !important; font-weight: 600; }
+body.body--dark .hl-mark .sq-k { color: #0033B3; }
+body.body--dark [class^="hl-"] td, body.body--dark td[class^="hl-"], body.body--dark tr[class^="hl-"] td { color: #111; }
+
+/* result tables */
+.rt-wrap { overflow-x: auto; max-width: 100%; }
+table.rt { border-collapse: collapse; font-size: .92em; margin: .2em 0; }
+table.rt th { background: var(--head); color: #fff; padding: 4px 10px; text-align: left; font-weight: 600; white-space: nowrap; }
+table.rt td { border: 1px solid #A6A6A6; padding: 3px 10px; white-space: nowrap; }
+table.rt tr.strike td { text-decoration: line-through; color: #9A9A9A !important; }
+table.rt td.num { text-align: right; }
+.null { color: #808080 !important; font-style: italic; }
+.rt-caption { font-size: .88em; font-weight: 600; color: #555; margin-top: .4em; }
+body.body--dark .rt-caption { color: #bbb; }
+.rt-empty { font-style: italic; color: #7F7F7F; font-size: .9em; padding: .3em 0; }
+.rt-msg { font-size: .9em; color: #2E7D32; font-weight: 600; padding: .3em 0; }
+.stored-badge { font-size: .8em; background: #E8DDF3; color: #4b2a75; padding: 1px 8px; border-radius: 9px; }
+
+/* boxes */
+.box { border-left: 5px solid; padding: .5em .9em; margin: .7em 0; border-radius: 3px; }
+.box-title { font-weight: 700; font-size: .8em; letter-spacing: .06em; margin-bottom: .15em; }
+.box .md p:first-child { margin-top: 0; } .box .md p:last-child { margin-bottom: 0; }
+.box-remember { border-color: #2E75B6; background: #EAF2FB; } .box-remember .box-title { color: #2E75B6; }
+.box-warning { border-color: #C00000; background: #FDECEC; } .box-warning .box-title { color: #C00000; }
+.box-oracle { border-color: #7030A0; background: #F4EEFA; } .box-oracle .box-title { color: #7030A0; }
+.box-tip { border-color: #548235; background: #EEF6E8; } .box-tip .box-title { color: #548235; }
+.box-why { border-color: #BF8F00; background: #FFF8E1; } .box-why .box-title { color: #BF8F00; }
+.box-idea { border-color: #1F4E79; background: #F2F2F2; } .box-idea .box-title { color: #1F4E79; }
+.box-engine { border-color: #00838F; background: #E0F4F5; } .box-engine .box-title { color: #00838F; }
+body.body--dark .box { background: #262a30; }
+
+/* task bar */
+.task { background: #E2EFDA; border-left: 5px solid #38761D; padding: .4em .8em; margin: .4em 0; color: #274E13; font-weight: 600; border-radius: 3px; }
+.task-label { background: #38761D; color: #fff; padding: 0 .5em; margin-right: .5em; border-radius: 2px; }
+body.body--dark .task { background: #1f3318; color: #cfe8c4; }
+.exercise-card, .example-card { width: 100%; }
+.solved-badge { color: #2E7D32; font-weight: 700; }
+
+/* table chips */
+.table-chip { display: inline-block; background: #DDEBF7; color: #1F4E79; border: 1px solid #9fc3e7; border-radius: 10px;
+  padding: 0 .55em; font-family: Consolas, monospace; font-size: .92em; cursor: pointer; line-height: 1.45; }
+.table-chip:hover { background: #c3dcf3; }
+body.body--dark .table-chip { background: #23384f; color: #cfe3f7; border-color: #3c5f85; }
+
+/* menu */
+.menu-item { display: flex; align-items: center; gap: .4em; padding: .2em .6em .2em 1.4em; border-radius: 4px;
+  color: inherit; text-decoration: none; font-size: .95em; }
+.menu-item:hover { background: rgba(46,117,182,.10); }
+.menu-item.active { background: rgba(46,117,182,.18); font-weight: 600; color: #1F4E79; }
+body.body--dark .menu-item.active { color: #9cc3ea; }
+.menu-item.coming { color: #9e9e9e; }
+.coming-badge { font-size: .68em; border: 1px solid #bbb; border-radius: 8px; padding: 0 .4em; color: #999; white-space: nowrap; }
+.menu-check { color: #2E7D32; font-weight: 700; margin-left: auto; }
+
+/* ERD */
+.erd svg { width: 100%; height: auto; max-height: 520px; }
+.erd .erd-table { cursor: pointer; }
+.erd .erd-table:hover rect.erd-box { stroke: #C00000; }
+
+/* floating table windows */
+.tw-layer { position: fixed; inset: 0; pointer-events: none; z-index: 3000; }
+.tw-window { position: fixed; pointer-events: auto; min-width: 280px; max-width: 92vw; padding: 0 !important;
+  box-shadow: 0 6px 24px rgba(0,0,0,.28) !important; border: 1px solid #8aa9c9; }
+.tw-header { background: var(--head); color: #fff; cursor: move; padding: 2px 4px 2px 10px; user-select: none;
+  flex-wrap: nowrap; border-radius: 4px 4px 0 0; }
+.tw-body { padding: 6px 8px; overflow: auto; resize: both; max-height: 60vh; min-height: 60px; width: 520px; }
+.tw-meta { font-size: .8em; color: #666; }
+.tw-colhead { font-weight: 600; } .tw-coltype { font-weight: 400; font-size: .78em; opacity: .85; }
+"""
+
+JS = r"""
+<script>
+(function () {
+  let drag = null, z = 3001;
+  document.addEventListener('pointerdown', function (e) {
+    const win = e.target.closest('.tw-window');
+    if (win) { win.style.zIndex = ++z; }
+    const head = e.target.closest('.tw-header');
+    if (!head || e.target.closest('button')) return;
+    const r = win.getBoundingClientRect();
+    drag = { win: win, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    e.preventDefault();
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    const x = Math.max(0, Math.min(window.innerWidth - 80, e.clientX - drag.dx));
+    const y = Math.max(0, Math.min(window.innerHeight - 30, e.clientY - drag.dy));
+    drag.win.style.left = x + 'px'; drag.win.style.top = y + 'px';
+  });
+  document.addEventListener('pointerup', function () { drag = null; });
+  window.sqlTrainerScale = function (s) { document.documentElement.style.setProperty('--font-scale', s); };
+})();
+</script>
+"""
+
+
+def install() -> None:
+    ui.add_css(CSS, shared=True)
+    ui.add_head_html(JS, shared=True)

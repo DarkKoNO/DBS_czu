@@ -1,0 +1,12 @@
+# Positions of the table boxes in the ERD (top-left corner, SVG units).
+# Tables without a position (e.g. created by the student) are placed automatically below.
+cinema:      {x: 20,  y: 20}
+performance: {x: 260, y: 20}
+movie:       {x: 500, y: 20}
+copy:        {x: 740, y: 20}
+rental:      {x: 980, y: 20}
+actor:       {x: 20,  y: 230}
+movie_cast:  {x: 260, y: 230}
+reservation: {x: 500, y: 230}
+customer:    {x: 740, y: 230}
+employee:    {x: 980, y: 230}

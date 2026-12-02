@@ -1,0 +1,18 @@
+services:
+  sql-trainer:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SQLTRAINER_MODE: web
+      # required in web mode – change to a long random string
+      SQLTRAINER_SERVER_STORAGE_SECRET: "change-me-to-a-long-random-string"
+      # optional external PostgreSQL instead of SQLite:
+      # SQLTRAINER_DATABASE_ENGINE: postgres
+      # SQLTRAINER_DATABASE_PG_HOST: db
+      # SQLTRAINER_DATABASE_PG_DATABASE: sqltrainer
+      # SQLTRAINER_DATABASE_PG_USER: sqltrainer
+      # SQLTRAINER_PG_PASSWORD: secret
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,133 @@
+id: how-to-use
+group: start
+title: {en: How to use this site, cs: Jak používat tento web}
+tables: [movie]
+lecture: "Study material, chapter 1"
+
+theory:
+  en: |
+    This site explains the SQL language step by step, from the very first query to creating tables,
+    users and permissions. It follows Lectures 6, 7 and 8 and adds a few topics that help you understand the rest.
+
+    Every topic is explained in the same way:
+
+    1. a short explanation in plain words,
+    2. a **task** – what we want to find out,
+    3. the **source table** (the data we start with),
+    4. the **SQL command** that solves the task,
+    5. the **result table** that the database returns.
+
+    All results on this site are produced by really running the commands on the sample database
+    (see *Sample database*). You can try everything yourself – every example has the button **Edit and run**,
+    and every page ends with exercises.
+
+    ## Colours used in the tables
+
+    Colours connect the SQL command with the rows in the tables, so you can see what each part of the command does:
+
+    | Colour | Meaning |
+    |---|---|
+    | {{g|green}} | row that passes the condition (it will be in the result) |
+    | {{r|~~red, crossed out~~}} | row that does not pass the condition (it is removed) |
+    | {{y|yellow}} | a value that is new, changed or important |
+    | {{b|blue}} / {{o|orange}} / {{p|purple}} / {{t|teal}} | rows that belong to the same group (GROUP BY) or the same duplicate |
+    | <span class="null">NULL</span> (grey italics) | missing value – the cell is empty |
+
+    The same colour can also appear inside an SQL command: the part of the command highlighted in {{g|green}}
+    is the condition that selects the green rows. Look at the example below.
+
+    ## How to work with the page
+
+    - **Data model (ERD)** at the top of every page shows the tables of the database. Tables used on the page are highlighted.
+      **Click a table** (in the diagram or a name like [[movie]] in the text) and a floating window shows its columns and data.
+      You can open several windows, move them by their title bar, minimize and close them.
+    - **Run again** runs the example once more; **Edit and run** copies the SQL into an editor where you can change it.
+    - **Exercises**: write your query, press **Run** (or Ctrl+Enter) to see the result and **Check** to compare it with the
+      correct solution. **Hint** and **Solution** help when you are stuck. Solved exercises are marked ✓ and remembered.
+    - **Playground** (top bar) is a free SQL console.
+    - Everything you run works on **your own copy** of the database (a *sandbox*). You cannot break anything –
+      and if you do, **Settings → Restore data** brings the original data back.
+  cs: |
+    Tento web vysvětluje jazyk SQL krok za krokem, od úplně prvního dotazu až po vytváření tabulek,
+    uživatelů a oprávnění. Navazuje na přednášky 6, 7 a 8 a přidává několik témat, která pomáhají pochopit zbytek.
+
+    Každé téma je vysvětlené stejně:
+
+    1. krátké vysvětlení jednoduchými slovy,
+    2. **úkol** – co chceme zjistit,
+    3. **zdrojová tabulka** (data, se kterými začínáme),
+    4. **SQL příkaz**, který úkol řeší,
+    5. **výsledná tabulka**, kterou databáze vrátí.
+
+    Všechny výsledky na tomto webu vznikly skutečným spuštěním příkazů nad ukázkovou databází
+    (viz *Ukázková databáze*). Všechno si můžeš sám vyzkoušet – každý příklad má tlačítko **Upravit a spustit**
+    a na konci každé stránky jsou cvičení.
+
+    ## Barvy v tabulkách
+
+    Barvy propojují SQL příkaz s řádky v tabulkách, takže je vidět, co která část příkazu dělá:
+
+    | Barva | Význam |
+    |---|---|
+    | {{g|zelená}} | řádek, který splňuje podmínku (bude ve výsledku) |
+    | {{r|~~červená, přeškrtnutá~~}} | řádek, který podmínku nesplňuje (vypadne) |
+    | {{y|žlutá}} | hodnota, která je nová, změněná nebo důležitá |
+    | {{b|modrá}} / {{o|oranžová}} / {{p|fialová}} / {{t|tyrkysová}} | řádky, které patří do stejné skupiny (GROUP BY) nebo jsou stejnou duplicitou |
+    | <span class="null">NULL</span> (šedá kurzíva) | chybějící hodnota – buňka je prázdná |
+
+    Stejná barva se může objevit i uvnitř SQL příkazu: část příkazu zvýrazněná {{g|zeleně}} je podmínka,
+    která vybírá zelené řádky. Podívej se na příklad níže.
+
+    ## Jak se stránkou pracovat
+
+    - **Datový model (ERD)** nahoře na každé stránce ukazuje tabulky databáze. Tabulky použité na stránce jsou zvýrazněné.
+      **Klikni na tabulku** (v diagramu nebo na název v textu, např. [[movie]]) a v plovoucím okně uvidíš její sloupce a data.
+      Oken můžeš otevřít víc najednou, přesouvat je za horní lištu, minimalizovat a zavírat.
+    - **Spustit znovu** spustí příklad ještě jednou; **Upravit a spustit** zkopíruje SQL do editoru, kde ho můžeš měnit.
+    - **Cvičení**: napiš dotaz, stiskni **Spustit** (nebo Ctrl+Enter) a uvidíš výsledek; **Zkontrolovat** ho porovná
+      se správným řešením. Když nevíš jak dál, pomůže **Nápověda** a **Řešení**. Vyřešená cvičení jsou označená ✓ a pamatují se.
+    - **Playground** (horní lišta) je volná SQL konzole.
+    - Všechno, co spustíš, běží ve **tvé vlastní kopii** databáze (*sandbox*). Nic nerozbiješ –
+      a kdyby ano, **Nastavení → Obnova dat** vrátí původní data.
+
+boxes:
+  - type: remember
+    text: {en: "The most important rule of the section. Learn this.", cs: "Nejdůležitější pravidlo dané části. Tohle se nauč."}
+  - type: warning
+    text: {en: "A typical mistake that students (and programmers) make.", cs: "Typická chyba, kterou dělají studenti (i programátoři)."}
+  - type: oracle
+    text: {en: "Where Oracle Database works differently from PostgreSQL.", cs: "Kde se databáze Oracle chová jinak než PostgreSQL."}
+  - type: tip
+    text: {en: "Practical advice that makes your work easier.", cs: "Praktická rada, která ti usnadní práci."}
+  - type: idea
+    text: {en: "The same idea explained in everyday words.", cs: "Stejná myšlenka vysvětlená obyčejnými slovy."}
+  - type: engine
+    engine: sqlite
+    text:
+      en: "Where the database used by this site (SQLite) works differently from PostgreSQL, which is used in the lectures."
+      cs: "Kde se databáze, kterou tento web používá (SQLite), chová jinak než PostgreSQL z přednášek."
+
+examples:
+  - id: how-to-use-colours
+    task: {en: Select all movies made before 1940., cs: Vyberte všechny filmy natočené před rokem 1940.}
+    source:
+      sql: SELECT name_m, director, year FROM movie ORDER BY year, name_m;
+      caption: {en: "Source: movie (green = condition is TRUE)", cs: "Zdroj: movie (zelená = podmínka platí)"}
+      highlight:
+        - {rows: "year < 1940", color: green, else: removed}
+    sql: |
+      SELECT *
+      FROM movie
+      WHERE {{g|year < 1940}};
+    after:
+      en: "The green rows of the source table passed the green condition and are in the result. The red rows were thrown away. More about `WHERE` comes later."
+      cs: "Zelené řádky zdrojové tabulky splnily zelenou podmínku a jsou ve výsledku. Červené řádky vypadly. Víc o `WHERE` najdeš později."
+
+exercises:
+  - id: how-to-use-ex-1
+    doc_check: false
+    task:
+      en: "Try the editor: show the whole table [[cinema]]. Type `SELECT * FROM cinema;`, press **Run** and then **Check**."
+      cs: "Vyzkoušej editor: zobraz celou tabulku [[cinema]]. Napiš `SELECT * FROM cinema;`, stiskni **Spustit** a pak **Zkontrolovat**."
+    solution: SELECT * FROM cinema;
+    hint: {en: "Copy the command from the task exactly.", cs: "Opiš příkaz ze zadání přesně tak, jak je."}

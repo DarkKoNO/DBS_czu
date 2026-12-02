@@ -1,0 +1,9 @@
+.venv/
+data/
+.nicegui/
+secrets.toml
+__pycache__/
+*.pyc
+.pytest_cache/
+~$*
+podklady_dokumenty/

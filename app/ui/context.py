@@ -1,0 +1,74 @@
+"""Per-page context: language, user, sandbox, progress, open table windows."""
+from __future__ import annotations
+
+from typing import Callable
+
+from nicegui import app
+
+from .. import i18n
+from ..auth import User
+from ..content.model import tr
+from ..db.engine import Sandbox
+from ..progress import FileProgress, Progress, StorageProgress
+from ..state import AppState
+
+
+class PageContext:
+    def __init__(self, state: AppState):
+        self.state = state
+        self.storage = app.storage.user
+        cfg = state.config
+        lang = self.storage.get("lang") or cfg.ui.get("default_language", "cs")
+        self.lang = lang if lang in i18n.languages() else i18n.FALLBACK
+        self.font_scale = float(self.storage.get("font_scale", cfg.ui.get("font_scale", 1.0)))
+        self.dark = bool(self.storage.get("dark", False))
+        self.user: User = state.auth.current_user(self.storage)
+        if cfg.is_web:
+            self.progress = Progress(StorageProgress(self.storage))
+        else:
+            self.progress = Progress(FileProgress(cfg.data_dir / "progress.json"))
+        self._sandbox: Sandbox | None = None
+        self.windows = None                       # TableWindows, set by the layout
+        self._change_listeners: list[Callable[[], None]] = []
+
+    # ------------------------------------------------------------------ helpers
+    @property
+    def engine(self):
+        return self.state.engine
+
+    @property
+    def content(self):
+        return self.state.content
+
+    @property
+    def sandbox(self) -> Sandbox:
+        if self._sandbox is None or self._sandbox.location == "":
+            self._sandbox = self.engine.create_sandbox(self.user.id)
+        return self._sandbox
+
+    def reset_sandbox_handle(self) -> None:
+        self._sandbox = None
+
+    def t(self, key: str, **params) -> str:
+        return i18n.t(key, self.lang, **params)
+
+    def tr(self, text) -> str:
+        return tr(text, self.lang)
+
+    @property
+    def can_admin(self) -> bool:
+        return (not self.state.config.is_web) or self.user.is_admin
+
+    # ------------------------------------------------------------------ change notifications
+    def on_change(self, callback: Callable[[], None]) -> None:
+        self._change_listeners.append(callback)
+
+    def data_changed(self) -> None:
+        """Called after a successful DML/DDL in the sandbox: refresh windows and listeners."""
+        if self.windows is not None:
+            self.windows.refresh_all()
+        for cb in list(self._change_listeners):
+            try:
+                cb()
+            except Exception:       # a closed element must not break the others
+                pass

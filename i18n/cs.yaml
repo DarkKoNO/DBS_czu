@@ -1,0 +1,166 @@
+language.name: Čeština
+
+nav.playground: Playground
+nav.settings: Nastavení
+menu.coming: připravuje se
+search.placeholder: Hledat…
+search.title: Hledání
+search.none: Nic nenalezeno.
+
+common.cancel: Zrušit
+common.confirm: Ano, provést
+
+engine.sqlite: SQLite
+engine.postgres: PostgreSQL
+db.fallback: "Nastavená databáze není dostupná, používá se lokální SQLite. ({error})"
+
+box.remember: Zapamatuj si
+box.warning: Pozor
+box.oracle: V Oracle
+box.tip: Tip
+box.idea: Jednoduše řečeno
+box.why: Proč?
+box.engine: "V {engine}"
+
+erd.title: Datový model (ERD)
+erd.used: "tabulky na této stránce: {tables}"
+erd.hint: Kliknutím na tabulku zobrazíš její sloupce a data.
+
+topic.not_found: "Stránka '{id}' neexistuje."
+topic.coming: Tato stránka se připravuje.
+topic.coming_info: Obsah se připravuje. Zatím si můžeš cokoli vyzkoušet v Playgroundu.
+topic.content_error: "Stránku nelze zobrazit – v souboru s obsahem {file} je chyba:"
+topic.lecture: "Přednáška: {ref}"
+topic.more: Podrobněji
+topic.examples: Příklady
+topic.exercises: Cvičení
+topic.exercises_info: Napiš dotaz sám, spusť ho (Ctrl+Enter) a stiskni Zkontrolovat. Pracuješ na vlastní kopii databáze – nic nerozbiješ.
+
+example.task: Úkol
+example.source: Zdroj
+example.result: Výsledek
+example.error_result: Databáze odpoví chybou
+example.run: Spustit znovu
+example.rerun_done: Hotovo – stejný výsledek.
+example.edit: Upravit a spustit
+example.edit_info: Tvoje vlastní kopie dotazu – uprav ji a stiskni Spustit. Běží na datech tvého sandboxu.
+example.stored: "výsledek z {engine}"
+example.not_runnable: "Tento příklad nejde v {engine} spustit. Výsledek níže byl spočítán v PostgreSQL."
+
+exercise.title: "Cvičení {n}"
+exercise.task: Zadání
+exercise.check: Zkontrolovat
+exercise.hint: Nápověda
+exercise.no_hint: K tomuto cvičení nápověda není – projdi si ještě jednou příklady výše.
+exercise.solution: Řešení
+exercise.solution_info: Jedno správné řešení. Jiné dotazy se stejným výsledkem jsou také správně.
+exercise.copy_solution: Zkopírovat do editoru
+exercise.solved: vyřešeno
+exercise.unsolved: zatím nevyřešeno
+exercise.not_runnable: "Toto cvičení nejde v {engine} zkontrolovat."
+
+editor.run: Spustit
+editor.run_hint: Spustit SQL (Ctrl+Enter)
+editor.empty: Nejdřív napiš SQL příkaz.
+editor.placeholder: Sem napiš SQL…
+
+result.rows: "{n} řádků"
+result.empty: (žádné řádky – výsledek je prázdný)
+result.truncated: "Zobrazeno jen prvních {n} řádků."
+result.affected: "Změněno řádků: {n}"
+result.error: "Chyba:"
+result.error_in: "Chyba v příkazu č. {n}:"
+result.timeout: "Dotaz byl zastaven, protože běžel déle než {s} s."
+
+check.correct: Správně!
+check.columns: "Jiný počet sloupců ({got} místo {expected})."
+check.order: Správné řádky, ale špatné pořadí.
+check.more_rows: "Máš o {n} řádek/řádky víc, než má být."
+check.missing_rows: "Ve výsledku chybí {n} řádek/řádky."
+check.different_rows: "Některé řádky se liší: {extra} by tam být nemělo, {missing} chybí."
+check.empty: Nejdřív napiš dotaz.
+check.error: "Tvůj dotaz skončil chybou:"
+check.no_table: Tvoje SQL nevrací žádnou tabulku (mělo by končit příkazem SELECT).
+check.reference_error: "Referenční řešení selhalo – dej prosím vědět vyučujícímu:"
+check.show_diff: Zobrazit rozdílné řádky
+check.extra_rows: "Řádky, které ve výsledku být nemají:"
+check.missing_rows_list: "Řádky, které chybí:"
+
+window.refresh: Obnovit
+window.minimize: Minimalizovat
+window.close: Zavřít
+window.rows: "{n} řádků"
+window.missing: "Tabulka {table} ve tvé databázi neexistuje."
+
+playground.title: Playground
+playground.info: Volná SQL konzole. Vše běží ve tvé vlastní kopii databáze; v Nastavení ji můžeš obnovit. Ctrl+Enter spustí SQL, více příkazů oddělených ; se spustí postupně.
+playground.tables: "Tabulky:"
+
+settings.title: Nastavení
+settings.language: Jazyk
+settings.display: Zobrazení
+settings.font_normal: Normální písmo
+settings.font_large: Velké písmo
+settings.font_huge: Velmi velké (projektor)
+settings.font_info: Velké velikosti jsou určené pro promítání v posluchárně.
+settings.dark: Tmavý režim
+settings.database: Databáze
+settings.admin_only: Databázi může měnit jen administrátor.
+settings.db_current: "Právě se používá: {engine}"
+settings.db_sqlite: Lokální SQLite (výchozí)
+settings.db_postgres: Externí PostgreSQL
+settings.db_failed: "Databázi se nepodařilo přepnout: {error}"
+settings.db_switched: "Databáze přepnuta: {engine}"
+settings.sqlite_path: Cesta k souboru SQLite
+settings.sqlite_use: Použít tento soubor
+settings.sqlite_create: Vytvořit novou lokální SQLite databázi
+settings.sqlite_create_confirm: "Vytvořit novou ukázkovou databázi v {path}? Existující soubor bude přepsán. Tvůj sandbox zůstane, jak je (pokud chceš čistou kopii, obnov ho níže)."
+settings.sqlite_info: Soubor obsahuje původní ukázková data. Každý uživatel pracuje ve vlastní kopii (sandbox).
+settings.pg_host: Server (host)
+settings.pg_port: Port
+settings.pg_database: Databáze
+settings.pg_user: Uživatel
+settings.pg_password: Heslo
+settings.pg_schema: Schéma
+settings.pg_password_info: Heslo se ukládá do secrets.toml (ne do config.toml). Lze použít i proměnnou prostředí SQLTRAINER_PG_PASSWORD.
+settings.pg_test: Otestovat připojení
+settings.pg_init: Inicializovat ukázková data
+settings.pg_use: Používat PostgreSQL
+settings.pg_ok: "Připojeno: {version}"
+settings.pg_fail: "Připojení selhalo: {error}"
+settings.pg_init_confirm: "Schéma {schema} už existuje. Smazat vše v něm a vytvořit ukázkové tabulky znovu? Mimo toto schéma se nic nezmění."
+settings.pg_initialized: "Ukázková data vytvořena ve schématu {schema}."
+settings.pg_not_initialized: Nejdřív inicializuj ukázková data.
+settings.reset: Obnova dat
+settings.reset_info: Obnoví tvoji vlastní kopii databáze (sandbox). Příklady vždy používají původní data.
+settings.reset_data: Obnovit původní data
+settings.reset_data_info: Řádky ukázkových tabulek se vrátí, struktura zůstane.
+settings.reset_data_confirm: Nahradit všechny řádky ukázkových tabulek původními daty?
+settings.reset_structure: Obnovit původní strukturu i data
+settings.reset_structure_info: Ukázkové tabulky se smažou a vytvoří znovu.
+settings.reset_structure_confirm: Smazat ukázkové tabulky a vytvořit je znovu s původními daty?
+settings.reset_own: Smazat moje vlastní objekty
+settings.reset_own_info: Tabulky a pohledy, které jsi vytvořil(a) sám/sama.
+settings.reset_own_confirm: Smazat všechny tabulky a pohledy, které jsi vytvořil(a)?
+settings.reset_all: Obnovit vše
+settings.reset_all_info: Celý sandbox se vrátí do výchozího stavu.
+settings.reset_all_confirm: Vrátit celý sandbox do výchozího stavu? Všechny tvoje změny se ztratí.
+settings.reset_done: Hotovo.
+settings.reset_failed: "Obnova selhala: {error}"
+settings.progress: Pokrok
+settings.progress_info: "Vyřešená cvičení: {solved} z {total}."
+settings.progress_file: "Ukládá se automaticky do {path}"
+settings.progress_export: Export (JSON)
+settings.progress_import: Import (JSON)
+settings.progress_imported: "Importováno cvičení: {n}."
+settings.progress_import_failed: "Import selhal: {error}"
+settings.progress_clear: Vymazat pokrok
+settings.progress_clear_confirm: Vymazat pokrok u všech cvičení?
+settings.progress_cleared: Pokrok vymazán.
+settings.about: O aplikaci
+about.version: Verze
+about.mode: Režim
+about.engine: Databáze
+about.sandbox: Tvůj sandbox
+about.content: Obsah
+about.content_errors: "Problémů v souborech obsahu: {n}"

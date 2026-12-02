@@ -1,0 +1,84 @@
+id: syntax
+group: basics
+title: {en: How SQL commands are written, cs: Jak se zapisují SQL příkazy}
+tables: [movie, customer]
+lecture: "L6, slides 2–5"
+
+theory:
+  en: |
+    - SQL **keywords** (`SELECT`, `FROM`, `WHERE` …) are written in capital letters. This is only a habit –
+      SQL does not care about upper or lower case in keywords and names.
+    - Names of tables and columns are written in lower case, e.g. `movie`, `name_m`.
+    - Every command ends with a semicolon `;`. It separates commands when you run several of them at once.
+    - Text values are written in **single quotes**: `'Frič M.'`. Numbers are written without quotes: `1939`.
+    - **Double quotes** are for names (identifiers), e.g. a column alias with a space: `AS "Movie name"`.
+    - A comment starts with two dashes `--` (no space between them) and continues to the end of the line.
+      A longer comment can be written between `/*` and `*/`. The database ignores comments.
+    - A command can be split into several lines and indented. Spaces and new lines do not change the meaning.
+  cs: |
+    - **Klíčová slova** SQL (`SELECT`, `FROM`, `WHERE` …) píšeme velkými písmeny. Je to jen zvyk –
+      SQL u klíčových slov a názvů velikost písmen nerozlišuje.
+    - Názvy tabulek a sloupců píšeme malými písmeny, např. `movie`, `name_m`.
+    - Každý příkaz končí středníkem `;`. Odděluje příkazy, když jich spouštíš několik najednou.
+    - Textové hodnoty se píší v **jednoduchých uvozovkách** (apostrofech): `'Frič M.'`. Čísla bez uvozovek: `1939`.
+    - **Dvojité uvozovky** jsou pro názvy (identifikátory), např. alias sloupce s mezerou: `AS "Název filmu"`.
+    - Komentář začíná dvěma pomlčkami `--` (bez mezery mezi nimi) a pokračuje do konce řádku.
+      Delší komentář lze zapsat mezi `/*` a `*/`. Databáze komentáře ignoruje.
+    - Příkaz lze rozdělit na více řádků a odsadit. Mezery a konce řádků nemění význam.
+
+boxes:
+  - type: warning
+    text:
+      en: "`- -` (with a space) is not a comment, it is two minus signs. A comment is `--` without a space."
+      cs: "`- -` (s mezerou) není komentář, ale dvě znaménka minus. Komentář je `--` bez mezery."
+
+examples:
+  - id: syntax-case
+    doc_check: false
+    task:
+      en: "Keywords and names are not case-sensitive: this strange-looking command works."
+      cs: "Klíčová slova a názvy nerozlišují velikost písmen: tento podivně vypadající příkaz funguje."
+    sql: |
+      select NAME_M, Year
+      FROM Movie
+      wHeRe YEAR = 1945;
+  - id: syntax-text-case
+    doc_check: false
+    task:
+      en: "Text values ARE case-sensitive: there is a customer 'Novák J.', but not 'novák j.'."
+      cs: "Textové hodnoty velikost písmen ROZLIŠUJÍ: zákazník 'Novák J.' existuje, 'novák j.' ne."
+    sql: |
+      SELECT customer_n, name
+      FROM customer
+      WHERE name = {{y|'novák j.'}};
+  - id: syntax-quotes-comments
+    doc_check: false
+    task:
+      en: "Single quotes for text, double quotes for a name with a space, and two kinds of comments."
+      cs: "Jednoduché uvozovky pro text, dvojité pro název s mezerou a dva druhy komentářů."
+    sql: |
+      /* Movies of Čáp F.
+         (a comment over several lines) */
+      SELECT name_m AS {{y|"Movie name"}},   -- alias in double quotes
+             year
+      FROM movie
+      WHERE director = {{g|'Čáp F.'}};       -- text in single quotes
+
+exercises:
+  - id: syntax-ex-1
+    doc_check: false
+    task:
+      en: "Find the customer whose name is `Černá M.` (show all columns). Write the name exactly – with the capital letter and the dot."
+      cs: "Najdi zákazníka se jménem `Černá M.` (všechny sloupce). Jméno napiš přesně – s velkým písmenem a tečkou."
+    solution: |
+      SELECT *
+      FROM customer
+      WHERE name = 'Černá M.';
+    hint: {en: "Text in single quotes: `WHERE name = '...'`.", cs: "Text do jednoduchých uvozovek: `WHERE name = '...'`."}
+  - id: syntax-ex-2
+    doc_check: false
+    task:
+      en: "Show the names of all movies in a column called `Movie title` (with a space)."
+      cs: "Vypiš názvy všech filmů ve sloupci pojmenovaném `Movie title` (s mezerou)."
+    solution: SELECT name_m AS "Movie title" FROM movie;
+    hint: {en: "An alias with a space needs double quotes.", cs: "Alias s mezerou potřebuje dvojité uvozovky."}

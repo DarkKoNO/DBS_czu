@@ -1,0 +1,158 @@
+"""Configuration: defaults in code, overridden by config.toml, overridden by SQLTRAINER_* env variables."""
+from __future__ import annotations
+
+import copy
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG_PATH = ROOT / "config.toml"
+SECRETS_PATH = ROOT / "secrets.toml"
+
+DEFAULTS: dict[str, Any] = {
+    "mode": "local",
+    "server": {"host": "127.0.0.1", "port": 8080, "open_browser": True, "storage_secret": ""},
+    "ui": {"default_language": "cs", "font_scale": 1.0},
+    "database": {
+        "engine": "sqlite",
+        "sqlite_path": "data/cinema.db",
+        "pg_host": "",
+        "pg_port": 5432,
+        "pg_database": "",
+        "pg_user": "",
+        "pg_schema": "sql_trainer",
+    },
+    "limits": {"query_timeout_s": 5, "max_rows": 500, "sandbox_max_age_days": 30},
+    "auth": {"provider": "none", "admins": []},
+}
+
+
+def _merge(base: dict, extra: dict) -> dict:
+    for key, value in extra.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            _merge(base[key], value)
+        else:
+            base[key] = value
+    return base
+
+
+def _coerce(text: str, like: Any) -> Any:
+    if isinstance(like, bool):
+        return text.strip().lower() in ("1", "true", "yes", "on")
+    if isinstance(like, int):
+        return int(text)
+    if isinstance(like, float):
+        return float(text)
+    if isinstance(like, list):
+        return [x.strip() for x in text.split(",") if x.strip()]
+    return text
+
+
+def _apply_env(data: dict, env: dict[str, str]) -> None:
+    if "SQLTRAINER_MODE" in env:
+        data["mode"] = env["SQLTRAINER_MODE"]
+    for section, values in data.items():
+        if not isinstance(values, dict):
+            continue
+        for key, value in values.items():
+            name = f"SQLTRAINER_{section}_{key}".upper()
+            if name in env:
+                values[key] = _coerce(env[name], value)
+
+
+@dataclass
+class Config:
+    data: dict = field(default_factory=lambda: copy.deepcopy(DEFAULTS))
+    pg_password: str = ""
+    path: Path = CONFIG_PATH
+
+    # --- convenient accessors
+    @property
+    def mode(self) -> str:
+        return self.data["mode"]
+
+    @property
+    def is_web(self) -> bool:
+        return self.mode == "web"
+
+    @property
+    def server(self) -> dict:
+        return self.data["server"]
+
+    @property
+    def ui(self) -> dict:
+        return self.data["ui"]
+
+    @property
+    def database(self) -> dict:
+        return self.data["database"]
+
+    @property
+    def limits(self) -> dict:
+        return self.data["limits"]
+
+    @property
+    def auth(self) -> dict:
+        return self.data["auth"]
+
+    def resolve(self, relative: str) -> Path:
+        """Path from config, relative to the project root."""
+        p = Path(relative)
+        return p if p.is_absolute() else ROOT / p
+
+    @property
+    def data_dir(self) -> Path:
+        return ROOT / "data"
+
+    def save(self) -> None:
+        """Write the current values to config.toml (the password is never written there)."""
+        self.path.write_text(dump_toml(self.data), encoding="utf-8")
+
+    def save_password(self, password: str) -> None:
+        self.pg_password = password
+        SECRETS_PATH.write_text(dump_toml({"database": {"pg_password": password}}), encoding="utf-8")
+
+
+def load_config(path: Path = CONFIG_PATH, env: dict[str, str] | None = None) -> Config:
+    env = dict(os.environ) if env is None else env
+    data = copy.deepcopy(DEFAULTS)
+    if path.exists():
+        with path.open("rb") as f:
+            _merge(data, tomllib.load(f))
+    _apply_env(data, env)
+    password = env.get("SQLTRAINER_PG_PASSWORD", "")
+    if not password and SECRETS_PATH.exists():
+        with SECRETS_PATH.open("rb") as f:
+            password = tomllib.load(f).get("database", {}).get("pg_password", "")
+    if data["mode"] not in ("local", "web"):
+        raise ValueError(f"config.toml: mode must be 'local' or 'web', not {data['mode']!r}")
+    return Config(data=data, pg_password=password, path=path)
+
+
+# ------------------------------------------------------------------ tiny TOML writer
+def _toml_value(v: Any) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, list):
+        return "[" + ", ".join(_toml_value(x) for x in v) + "]"
+    s = str(v).replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{s}"'
+
+
+def dump_toml(data: dict) -> str:
+    lines = ["# SQL Trainer configuration (written by the Settings page)."]
+    for key, value in data.items():
+        if not isinstance(value, dict):
+            lines.append(f"{key} = {_toml_value(value)}")
+    for key, value in data.items():
+        if isinstance(value, dict):
+            lines.append("")
+            lines.append(f"[{key}]")
+            for k, v in value.items():
+                lines.append(f"{k} = {_toml_value(v)}")
+    return "\n".join(lines) + "\n"

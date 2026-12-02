@@ -1,0 +1,108 @@
+"""Exercise: task, empty editor, Run, Check, Hint, Solution, solved / not solved."""
+from __future__ import annotations
+
+from typing import Callable
+
+from nicegui import run, ui
+
+from .. import checker
+from ..content import markdown
+from ..content.model import Exercise
+from ..db.engine import strip_marks
+from ..tables import TableData
+from .boxes import render_markdown
+from .context import PageContext
+from .example_card import task_bar
+from .result_table import error_html, table_html
+from .sql_editor import SqlEditor
+
+
+def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Callable[[], None] | None = None) -> None:
+    runnable = ex.engines is None or ctx.engine.name in ex.engines
+    with ui.card().classes("exercise-card my-2").props("flat bordered"):
+        with ui.row().classes("w-full items-center"):
+            ui.label(ctx.t("exercise.title", n=number)).classes("font-bold text-base")
+            ui.space()
+            status = ui.label().classes("text-sm")
+
+        def show_status() -> None:
+            if ctx.progress.solved(ex.id):
+                status.text = "✓ " + ctx.t("exercise.solved")
+                status.classes(replace="text-sm solved-badge")
+            else:
+                status.text = ctx.t("exercise.unsolved")
+                status.classes(replace="text-sm text-grey-6")
+
+        show_status()
+        task_bar(ctx, ctx.tr(ex.task), "exercise.task")
+        if not runnable:
+            ui.label(ctx.t("exercise.not_runnable", engine=ctx.t(f"engine.{ctx.engine.name}"))) \
+                .classes("text-sm text-purple-8")
+        editor = SqlEditor(ctx, ctx.progress.last_sql(ex.id), height=110)
+        feedback = ui.column().classes("w-full gap-1")
+        extra = ui.column().classes("w-full gap-1")
+
+        async def do_check() -> None:
+            sql = editor.value
+            feedback.clear()
+            result = await run.io_bound(checker.check, ctx.engine, ctx.sandbox, ex, sql)
+            solved_before = ctx.progress.solved(ex.id)
+            ctx.progress.record(ex.id, sql, result.ok)
+            with feedback:
+                if result.ok:
+                    ui.html(f'<div class="rt-msg" style="font-size:1.05em">✓ {ctx.t("check.correct")}</div>',
+                            sanitize=False)
+                    if ex.note:
+                        render_markdown(ctx.tr(ex.note))
+                elif result.error:
+                    ui.html(error_html(f"{ctx.t(result.code)}\n{result.error}"), sanitize=False)
+                else:
+                    ui.html(error_html(ctx.t(result.code, **result.params)), sanitize=False)
+                    if result.extra_rows or result.missing_rows:
+                        with ui.expansion(ctx.t("check.show_diff")).classes("w-full").props("dense"):
+                            ncols = len(result.columns)
+                            if result.extra_rows:
+                                ui.label(ctx.t("check.extra_rows")).classes("text-sm font-medium")
+                                ui.html(table_html(TableData(result.columns, result.extra_rows),
+                                                   empty_text=""), sanitize=False)
+                            if result.missing_rows:
+                                ui.label(ctx.t("check.missing_rows_list")).classes("text-sm font-medium")
+                                cols = result.columns or [f"#{i + 1}" for i in range(ncols)]
+                                ui.html(table_html(TableData(cols, result.missing_rows), empty_text=""),
+                                        sanitize=False)
+            show_status()
+            if result.ok and not solved_before and on_solved:
+                on_solved()
+
+        async def remember_sql(results, error) -> None:
+            ctx.progress.record(ex.id, editor.value, False)
+
+        editor.after_run = remember_sql
+
+        shown = {"panel": None}
+
+        def toggle(panel: str) -> None:
+            extra.clear()
+            if shown["panel"] == panel:
+                shown["panel"] = None
+                return
+            shown["panel"] = panel
+            with extra:
+                if panel == "hint":
+                    text = ctx.tr(ex.hint) if ex.hint else ctx.t("exercise.no_hint")
+                    ui.html(f'<div class="box box-tip"><div class="box-title">{ctx.t("exercise.hint").upper()}</div>'
+                            f'<div class="md">{markdown.render(text)}</div></div>', sanitize=False).classes("w-full")
+                    return
+                ui.label(ctx.t("exercise.solution_info")).classes("text-xs text-grey-7")
+                ui.html(markdown.sql_block(ex.solution), sanitize=False).classes("w-full")
+                ui.button(ctx.t("exercise.copy_solution"), icon="content_copy",
+                          on_click=lambda: editor.set_value(strip_marks(ex.solution).strip()))                     .props("dense flat size=sm")
+                if ex.note:
+                    render_markdown(ctx.tr(ex.note))
+
+        with editor.buttons:
+            ui.button(ctx.t("exercise.check"), icon="task_alt", on_click=do_check) \
+                .props("color=positive dense" + ("" if runnable else " disable"))
+            ui.button(ctx.t("exercise.hint"), icon="lightbulb", on_click=lambda: toggle("hint")).props("dense outline")
+            ui.button(ctx.t("exercise.solution"), icon="visibility", on_click=lambda: toggle("solution")) \
+                .props("dense outline")

@@ -1,0 +1,87 @@
+id: ra-to-sql
+group: basics
+title: {en: From relational algebra to SQL, cs: Od relační algebry k SQL}
+tables: [movie, reservation]
+lecture: "L6; study material chapter 7"
+
+theory:
+  en: |
+    In the previous lectures you wrote queries in **relational algebra** (RA). SQL is built on the same ideas,
+    so every RA expression can be rewritten into SQL. This table shows how (notation from the lecture:
+    `R(φ)` = selection with condition φ, `[A1, …, Aj]` = projection, `×` = Cartesian product, `*` = natural join):
+
+    | Relational algebra | SQL |
+    |---|---|
+    | R(φ)[A1, A2, …, Aj] | SELECT DISTINCT A1, A2, …, Aj FROM R WHERE φ |
+    | (R1 × R2 × … × Rk)(φ)[A1, …, Aj] | SELECT DISTINCT A1, …, Aj FROM R1, R2, …, Rk WHERE φ (or FROM R1 CROSS JOIN R2 … CROSS JOIN Rk) |
+    | (R1 * R2 * … * Rk)(φ)[A1, …, Aj] | SELECT DISTINCT A1, …, Aj FROM R1 NATURAL JOIN R2 … NATURAL JOIN Rk WHERE φ |
+    | R1[t1 Θ t2]R2 (φ)[A1, …, Aj] (theta-join) | SELECT DISTINCT A1, …, Aj FROM R1 JOIN R2 ON (R1.t1 Θ R2.t2) WHERE φ |
+    | {R1 × R2}(R1.t1 Θ R2.t2 and φ)[A1, …, Aj] | SELECT DISTINCT A1, …, Aj FROM R1 CROSS JOIN R2 WHERE R1.t1 Θ R2.t2 AND φ |
+    | R1 ∪ R2, R1 ∩ R2, R1 − R2 | … UNION …, … INTERSECT …, … EXCEPT … |
+    | R1 ÷ R2 (division – "for all") | double NOT EXISTS |
+    | semi-join, anti-join | EXISTS, NOT EXISTS |
+  cs: |
+    V předchozích přednáškách jsi psal(a) dotazy v **relační algebře** (RA). SQL stojí na stejných myšlenkách,
+    takže každý výraz RA lze přepsat do SQL. Tabulka ukazuje jak (notace z přednášky:
+    `R(φ)` = selekce s podmínkou φ, `[A1, …, Aj]` = projekce, `×` = kartézský součin, `*` = přirozené spojení):
+
+    | Relační algebra | SQL |
+    |---|---|
+    | R(φ)[A1, A2, …, Aj] | SELECT DISTINCT A1, A2, …, Aj FROM R WHERE φ |
+    | (R1 × R2 × … × Rk)(φ)[A1, …, Aj] | SELECT DISTINCT A1, …, Aj FROM R1, R2, …, Rk WHERE φ (nebo FROM R1 CROSS JOIN R2 … CROSS JOIN Rk) |
+    | (R1 * R2 * … * Rk)(φ)[A1, …, Aj] | SELECT DISTINCT A1, …, Aj FROM R1 NATURAL JOIN R2 … NATURAL JOIN Rk WHERE φ |
+    | R1[t1 Θ t2]R2 (φ)[A1, …, Aj] (theta-spojení) | SELECT DISTINCT A1, …, Aj FROM R1 JOIN R2 ON (R1.t1 Θ R2.t2) WHERE φ |
+    | {R1 × R2}(R1.t1 Θ R2.t2 and φ)[A1, …, Aj] | SELECT DISTINCT A1, …, Aj FROM R1 CROSS JOIN R2 WHERE R1.t1 Θ R2.t2 AND φ |
+    | R1 ∪ R2, R1 ∩ R2, R1 − R2 | … UNION …, … INTERSECT …, … EXCEPT … |
+    | R1 ÷ R2 (dělení – „pro všechny“) | dvojité NOT EXISTS |
+    | polospojení, antispojení | EXISTS, NOT EXISTS |
+
+boxes:
+  - type: remember
+    title: {en: "Why DISTINCT?", cs: "Proč DISTINCT?"}
+    text:
+      en: "In relational algebra a relation is a **set** – duplicates are removed automatically. SQL keeps duplicates, so to get exactly the same result as in RA we write `DISTINCT`."
+      cs: "V relační algebře je relace **množina** – duplicity zmizí automaticky. SQL duplicity ponechává, a proto, abychom dostali přesně stejný výsledek jako v RA, píšeme `DISTINCT`."
+
+examples:
+  - id: ra-to-sql-1
+    task:
+      en: "RA: movie(year = 1939)[director]   – directors who made a movie in 1939."
+      cs: "RA: movie(year = 1939)[director]   – režiséři, kteří natočili film v roce 1939."
+    sql: |
+      SELECT DISTINCT director
+      FROM movie
+      WHERE year = 1939;
+  - id: ra-to-sql-2
+    task:
+      en: "RA: {movie × reservation}(movie.name_m = reservation.name_m)[director]"
+      cs: "RA: {movie × reservation}(movie.name_m = reservation.name_m)[director]"
+    sql: |
+      SELECT DISTINCT director
+      FROM movie CROSS JOIN reservation
+      WHERE movie.name_m = reservation.name_m;
+    after:
+      en: "These are directors whose movies are reserved. The same query is usually written with `JOIN … ON` (see the JOIN page)."
+      cs: "To jsou režiséři, jejichž filmy jsou rezervované. Stejný dotaz se obvykle píše pomocí `JOIN … ON` (viz stránka o JOIN)."
+
+exercises:
+  - id: ra-to-sql-ex-1
+    doc_check: false
+    task:
+      en: "Rewrite into SQL: actor(address = 'Praha')[specialization]"
+      cs: "Přepiš do SQL: actor(address = 'Praha')[specialization]"
+    solution: |
+      SELECT DISTINCT specialization
+      FROM actor
+      WHERE address = 'Praha';
+    hint: {en: "Do not forget DISTINCT – RA returns a set.", cs: "Nezapomeň na DISTINCT – RA vrací množinu."}
+  - id: ra-to-sql-ex-2
+    doc_check: false
+    task:
+      en: "Rewrite into SQL: {movie × copy}(movie.name_m = copy.name_m)[director] – directors who have a copy of a movie in the rental."
+      cs: "Přepiš do SQL: {movie × copy}(movie.name_m = copy.name_m)[director] – režiséři, jejichž film má v půjčovně kopii."
+    solution: |
+      SELECT DISTINCT director
+      FROM movie CROSS JOIN copy
+      WHERE movie.name_m = copy.name_m;
+    hint: {en: "Like the second example, only with the table copy.", cs: "Jako druhý příklad, jen s tabulkou copy."}

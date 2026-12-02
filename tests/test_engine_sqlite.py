@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from app import highlight, tables
+from app.db.collation import sort_key
+from app.db.engine import ResetKind, SQLError, format_value, split_sql
+from app.db.sqlite_engine import SQLiteEngine
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_data_matches_source_file():
+    src = (ROOT / "podklady" / "cinema_sample_db.sql")
+    if not src.exists():
+        pytest.skip("podklady not available")
+    s = src.read_text(encoding="utf-8")
+    data = (ROOT / "app" / "db" / "data.sql").read_text(encoding="utf-8")
+    assert s[s.index("INSERT INTO"):].strip() == data[data.index("INSERT INTO"):].strip()
+
+
+def test_tables_and_counts(engine, sandbox):
+    info = {t.name: t for t in engine.tables(sandbox)}
+    assert set(info) == {"cinema", "movie", "customer", "employee", "actor", "copy", "rental",
+                         "reservation", "performance", "movie_cast"}
+    assert info["movie"].row_count == 10 and info["performance"].row_count == 11
+    rental = info["rental"]
+    assert [c.name for c in rental.columns if c.pk] == ["copy_n", "personal_n", "customer_n"]
+    assert {fk.ref_table for fk in rental.foreign_keys} == {"copy", "employee", "customer"}
+    assert next(c for c in info["copy"].columns if c.name == "name_m").fk == ("movie", "name_m")
+
+
+def test_czech_collation():
+    words = ["Čáp", "Cesta", "Chrudim", "Hrad", "Zebra", "Žába", "Řeka", "Rak", "Iva", "ahoj"]
+    assert sorted(words, key=sort_key) == ["ahoj", "Cesta", "Čáp", "Hrad", "Chrudim", "Iva", "Rak", "Řeka",
+                                           "Zebra", "Žába"]
+
+
+def test_order_by_uses_collation(engine):
+    res = engine.run("SELECT director FROM movie GROUP BY director ORDER BY director", engine.pristine())
+    assert [r[0] for r in res[0].rows] == ["Bínovec V.", "Čáp F.", "Frič M.", "Vávra O."]
+
+
+def test_foreign_keys_enforced(engine, sandbox):
+    with pytest.raises(SQLError, match="FOREIGN KEY"):
+        engine.run("INSERT INTO copy VALUES (99, 'No such movie')", sandbox)
+
+
+def test_like_is_case_sensitive(engine, sandbox):
+    assert engine.run("SELECT name FROM customer WHERE name LIKE 'n%'", sandbox)[0].rows == []
+    assert len(engine.run("SELECT name FROM customer WHERE name LIKE 'N%'", sandbox)[0].rows) == 1
+
+
+def test_multiple_statements_and_messages(engine, sandbox):
+    res = engine.run("CREATE TABLE t1 (a INT); INSERT INTO t1 VALUES (1),(2),(3); SELECT * FROM t1;", sandbox)
+    assert [r.returns_rows for r in res] == [False, False, True]
+    assert res[1].rowcount == 3 and len(res[2].rows) == 3
+
+
+def test_error_keeps_partial_results(engine, sandbox):
+    with pytest.raises(SQLError) as e:
+        engine.run("SELECT 1; SELECT * FROM nonexistent; SELECT 2", sandbox)
+    assert e.value.index == 1 and len(e.value.results) == 1 and "no such table" in e.value.message
+
+
+def test_pristine_is_never_changed(engine):
+    engine.run("DELETE FROM movie_cast", engine.pristine())
+    assert engine.run("SELECT COUNT(*) FROM movie_cast", engine.pristine())[0].rows[0][0] == 9
+
+
+def test_rollback_mode(engine, sandbox):
+    engine.run("DELETE FROM movie_cast; COMMIT;", sandbox, rollback=True)
+    assert engine.run("SELECT COUNT(*) FROM movie_cast", sandbox)[0].rows[0][0] == 9
+
+
+def test_attach_and_load_extension_denied(engine, sandbox):
+    with pytest.raises(SQLError):
+        engine.run("ATTACH DATABASE 'x.db' AS x", sandbox)
+    with pytest.raises(SQLError):
+        engine.run("SELECT load_extension('x')", sandbox)
+
+
+def test_restricted_pragmas(tmp_path):
+    eng = SQLiteEngine(tmp_path / "c.db", tmp_path / "sb", restricted=True)
+    sb = eng.create_sandbox("w")
+    with pytest.raises(SQLError):
+        eng.run("PRAGMA foreign_keys = OFF", sb)
+    eng.run("PRAGMA table_info(movie)", sb)
+
+
+def test_timeout(tmp_path):
+    eng = SQLiteEngine(tmp_path / "c.db", tmp_path / "sb", timeout_s=0.3)
+    sb = eng.create_sandbox("slow")
+    with pytest.raises(SQLError) as e:
+        eng.run("WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) SELECT COUNT(*) FROM r", sb)
+    assert e.value.timeout
+
+
+def test_max_rows(tmp_path):
+    eng = SQLiteEngine(tmp_path / "c.db", tmp_path / "sb", max_rows=3)
+    res = eng.run("SELECT * FROM movie", eng.create_sandbox("m"))[0]
+    assert len(res.rows) == 3 and res.truncated
+
+
+def test_reset_kinds(engine, sandbox):
+    count = lambda sql: engine.run(sql, sandbox)[0].rows[0][0]
+    engine.run("DELETE FROM movie_cast; UPDATE movie SET year = 2000", sandbox)
+    engine.reset(sandbox, ResetKind.DATA)
+    assert count("SELECT COUNT(*) FROM movie_cast") == 9
+    assert count("SELECT COUNT(*) FROM movie WHERE year = 2000") == 0
+
+    engine.run("ALTER TABLE actor ADD COLUMN extra INT; CREATE TABLE mine (a INT); CREATE VIEW v AS SELECT 1 AS a",
+               sandbox)
+    engine.reset(sandbox, ResetKind.STRUCTURE)
+    assert "extra" not in [c.name for t in engine.tables(sandbox) if t.name == "actor" for c in t.columns]
+    assert "mine" in [t.name for t in engine.tables(sandbox)]          # own objects stay
+
+    engine.reset(sandbox, ResetKind.OWN_OBJECTS)
+    names = {t.name for t in engine.tables(sandbox)}
+    assert "mine" not in names and "v" not in names and "movie" in names
+
+    engine.run("DROP TABLE movie_cast; CREATE TABLE z (a INT)", sandbox)
+    engine.reset(sandbox, ResetKind.ALL)
+    names = {t.name for t in engine.tables(sandbox)}
+    assert "movie_cast" in names and "z" not in names
+
+
+def test_reset_data_recreates_dropped_table(engine, sandbox):
+    engine.run("DROP TABLE movie_cast", sandbox)
+    engine.reset(sandbox, ResetKind.DATA)
+    assert engine.run("SELECT COUNT(*) FROM movie_cast", sandbox)[0].rows[0][0] == 9
+
+
+def test_split_sql():
+    assert split_sql("SELECT ';' AS a; -- c;\nSELECT 2;") == ["SELECT ';' AS a", "-- c;\nSELECT 2"]
+    assert split_sql("-- only comment") == []
+    assert len(split_sql("SELECT 'it''s'; SELECT \"a;b\" FROM t")) == 2
+
+
+def test_format_value():
+    assert format_value(None) is None
+    assert format_value(1280.0) == "1280"
+    assert format_value(3.5) == "3.5"
+    assert format_value(True) == "TRUE"
+
+
+def test_highlight_rows_and_groups(engine):
+    pristine = engine.pristine()
+    cols, rows, flags = tables.fetch(engine, pristine, "SELECT name_m, year FROM movie ORDER BY year, name_m",
+                                     ["year < 1940"])
+    gc = highlight.GroupColors()
+    rules = [{"rows": "year < 1940", "color": "green", "else": "removed"}]
+    st = highlight.apply_rules(rules, highlight.TableContext(cols, rows, flags, gc))
+    assert st.row_colors[:5] == ["g"] * 5 and st.row_colors[5] == "r" and 5 in st.strike
+    rules = [{"groups": ["year"]}]
+    highlight.collect_groups(rules, cols, rows, gc)
+    st = highlight.apply_rules(rules, highlight.TableContext(cols, rows, {}, gc))
+    assert st.row_colors[0] == "b" and st.row_colors[5] == "o"
+
+
+def test_erd_svg(engine, sandbox):
+    from app.ui.erd import erd_svg
+    engine.run("CREATE TABLE my_table (id INT PRIMARY KEY, movie TEXT REFERENCES movie)", sandbox)
+    svg = erd_svg(engine.tables(sandbox), {"movie"})
+    assert svg.count('class="erd-table"') == 11
+    assert "emitEvent('table_click', 'my_table')" in svg
+    assert len(re.findall(r"<path d=", svg)) >= 11

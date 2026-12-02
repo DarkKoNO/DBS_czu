@@ -1,0 +1,98 @@
+id: data-types
+group: basics
+title: {en: Data types, cs: Datové typy}
+tables: [employee, rental]
+lecture: "L8 (CREATE TABLE); study material 17.2"
+
+theory:
+  en: |
+    Every column of a table has a **data type**. It says what values the column can contain and what we can do with them
+    (we can add numbers, but not texts).
+
+    | Group | Types | Notes |
+    |---|---|---|
+    | exact numbers | INTEGER, SMALLINT, BIGINT, NUMERIC(p,s), DECIMAL(p,s) | p = precision (total digits), s = scale (digits after the decimal point). DECIMAL(5,2): from −999.99 to 999.99. Use for money. |
+    | approximate numbers | REAL, DOUBLE PRECISION, FLOAT | floating point – fast, but not exact (0.1 + 0.2 ≠ 0.3). Not for money. |
+    | text | CHAR(n), VARCHAR(n), TEXT | CHAR(n) has a fixed length n (filled with spaces from the right), VARCHAR(n) has at most n characters. TEXT (PostgreSQL) – unlimited. |
+    | date and time | DATE, TIME, TIMESTAMP, INTERVAL | DATE '2026-12-24', TIMESTAMP '2026-12-24 18:00', INTERVAL '7 days' |
+    | logical | BOOLEAN | TRUE, FALSE (or NULL) |
+    | large objects | CLOB / TEXT, BLOB / BYTEA | long texts and binary data (pictures, files) |
+
+    - Every type also allows **NULL**, unless the column is `NOT NULL`.
+    - Values are converted between types automatically (implicitly) where it is clear, otherwise explicitly with `CAST`.
+
+    Open the table [[employee]]: the window shows the type of every column under its name.
+  cs: |
+    Každý sloupec tabulky má **datový typ**. Ten určuje, jaké hodnoty může sloupec obsahovat a co s nimi můžeme dělat
+    (čísla můžeme sčítat, texty ne).
+
+    | Skupina | Typy | Poznámka |
+    |---|---|---|
+    | přesná čísla | INTEGER, SMALLINT, BIGINT, NUMERIC(p,s), DECIMAL(p,s) | p = přesnost (celkový počet číslic), s = měřítko (číslice za desetinnou čárkou). DECIMAL(5,2): od −999,99 do 999,99. Vhodné pro peníze. |
+    | přibližná čísla | REAL, DOUBLE PRECISION, FLOAT | plovoucí řádová čárka – rychlé, ale nepřesné (0.1 + 0.2 ≠ 0.3). Ne pro peníze. |
+    | text | CHAR(n), VARCHAR(n), TEXT | CHAR(n) má pevnou délku n (zprava doplněno mezerami), VARCHAR(n) má nejvýš n znaků. TEXT (PostgreSQL) – neomezený. |
+    | datum a čas | DATE, TIME, TIMESTAMP, INTERVAL | DATE '2026-12-24', TIMESTAMP '2026-12-24 18:00', INTERVAL '7 days' |
+    | logický | BOOLEAN | TRUE, FALSE (nebo NULL) |
+    | velké objekty | CLOB / TEXT, BLOB / BYTEA | dlouhé texty a binární data (obrázky, soubory) |
+
+    - Každý typ připouští i **NULL**, pokud sloupec není `NOT NULL`.
+    - Mezi typy se hodnoty převádějí automaticky (implicitně), kde je to jasné, jinak explicitně pomocí `CAST`.
+
+    Otevři tabulku [[employee]]: okno ukazuje u každého sloupce pod jeho názvem i typ.
+
+boxes:
+  - type: oracle
+    title: {en: Data types in Oracle, cs: Datové typy v Oracle}
+    text:
+      en: |
+        - Oracle uses `NUMBER(p,s)` for all numbers and `VARCHAR2(n)` for text.
+        - Oracle `DATE` also contains the time of day.
+        - PostgreSQL does not know `NUMBER` or `VARCHAR2` – use `NUMERIC` and `VARCHAR`.
+      cs: |
+        - Oracle používá pro všechna čísla `NUMBER(p,s)` a pro text `VARCHAR2(n)`.
+        - `DATE` v Oracle obsahuje i čas.
+        - PostgreSQL nezná `NUMBER` ani `VARCHAR2` – použij `NUMERIC` a `VARCHAR`.
+  - type: engine
+    engine: sqlite
+    text:
+      en: |
+        SQLite is much less strict about types. The type of a column is only a recommendation ("type affinity"):
+        - there is no exact `DECIMAL` – in this database `salary` and `price` are `REAL`,
+        - there is no `DATE` type – dates are stored as text `'YYYY-MM-DD'` (they sort correctly),
+        - there is no `BOOLEAN` – TRUE is `1` and FALSE is `0`.
+      cs: |
+        SQLite je v typech mnohem benevolentnější. Typ sloupce je jen doporučení („type affinity“):
+        - neexistuje přesný `DECIMAL` – v této databázi jsou `salary` a `price` typu `REAL`,
+        - neexistuje typ `DATE` – data se ukládají jako text `'RRRR-MM-DD'` (správně se řadí),
+        - neexistuje `BOOLEAN` – TRUE je `1` a FALSE je `0`.
+
+examples:
+  - id: data-types-division
+    doc_check: false
+    task:
+      en: "The type decides the result: dividing two integers gives an integer, a decimal number gives a decimal result."
+      cs: "Typ rozhoduje o výsledku: dělení dvou celých čísel dá celé číslo, s desetinným číslem vyjde desetinný výsledek."
+    sql: |
+      SELECT 7 / 2            AS {{y|integer_division}},
+             7 / 2.0          AS decimal_division,
+             CAST('42' AS INTEGER) + 1 AS text_to_number;
+    result:
+      highlight:
+        - {cells: {column: integer_division, color: yellow}}
+    after:
+      en: "`7 / 2` is **3**, not 3.5 – both numbers are integers, so the result is an integer too (the decimal part is cut off). `CAST` converts the text `'42'` to a number."
+      cs: "`7 / 2` je **3**, ne 3,5 – obě čísla jsou celá, a tak je celé i výsledek (desetinná část se usekne). `CAST` převede text `'42'` na číslo."
+
+exercises:
+  - id: data-types-ex-1
+    doc_check: false
+    task:
+      en: "Show `copy_n` and the price of each rental in euros (1 EUR = 25 CZK) in a column `price_eur`."
+      cs: "Vypiš `copy_n` a cenu každé výpůjčky v eurech (1 EUR = 25 Kč) ve sloupci `price_eur`."
+    solution: |
+      SELECT copy_n, price / 25 AS price_eur
+      FROM rental;
+    hint: {en: "Divide the column `price` and give the result an alias with `AS`.", cs: "Vyděl sloupec `price` a výsledku dej alias pomocí `AS`."}
+    note:
+      en: "Where the price is NULL, the result is NULL too – more on the NULL page."
+      cs: "Kde je cena NULL, je NULL i výsledek – víc na stránce o NULL."

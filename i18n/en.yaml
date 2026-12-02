@@ -1,0 +1,166 @@
+language.name: English
+
+nav.playground: Playground
+nav.settings: Settings
+menu.coming: coming soon
+search.placeholder: Search…
+search.title: Search
+search.none: Nothing found.
+
+common.cancel: Cancel
+common.confirm: Yes, do it
+
+engine.sqlite: SQLite
+engine.postgres: PostgreSQL
+db.fallback: "The configured database is not available, using local SQLite instead. ({error})"
+
+box.remember: Remember
+box.warning: Watch out
+box.oracle: In Oracle
+box.tip: Tip
+box.idea: In plain words
+box.why: Why?
+box.engine: "In {engine}"
+
+erd.title: Data model (ERD)
+erd.used: "tables on this page: {tables}"
+erd.hint: Click a table to see its columns and data.
+
+topic.not_found: "Page '{id}' does not exist."
+topic.coming: This page is coming soon.
+topic.coming_info: The content is being prepared. Meanwhile you can try anything in the Playground.
+topic.content_error: "This page cannot be shown – there is an error in the content file {file}:"
+topic.lecture: "Lecture: {ref}"
+topic.more: More detail
+topic.examples: Examples
+topic.exercises: Exercises
+topic.exercises_info: Write the query yourself, run it (Ctrl+Enter) and press Check. Your data is your own copy of the database – you cannot break anything.
+
+example.task: Task
+example.source: Source
+example.result: Result
+example.error_result: The database answers with an error
+example.run: Run again
+example.rerun_done: Done – same result.
+example.edit: Edit and run
+example.edit_info: Your own copy of the query – change it and press Run. It runs on your sandbox data.
+example.stored: "result from {engine}"
+example.not_runnable: "This example cannot run in {engine}. The result below was computed in PostgreSQL."
+
+exercise.title: "Exercise {n}"
+exercise.task: Task
+exercise.check: Check
+exercise.hint: Hint
+exercise.no_hint: No hint for this exercise – read the examples above once more.
+exercise.solution: Solution
+exercise.solution_info: One correct solution. Other queries giving the same result are correct too.
+exercise.copy_solution: Copy into the editor
+exercise.solved: solved
+exercise.unsolved: not solved yet
+exercise.not_runnable: "This exercise cannot be checked in {engine}."
+
+editor.run: Run
+editor.run_hint: Run the SQL (Ctrl+Enter)
+editor.empty: Write an SQL command first.
+editor.placeholder: Write SQL here…
+
+result.rows: "{n} rows"
+result.empty: (no rows – the result is empty)
+result.truncated: "Only the first {n} rows are shown."
+result.affected: "{n} rows affected"
+result.error: "Error:"
+result.error_in: "Error in statement {n}:"
+result.timeout: "The query was stopped because it ran longer than {s} s."
+
+check.correct: Correct!
+check.columns: "Different number of columns ({got} instead of {expected})."
+check.order: Correct rows, but wrong order.
+check.more_rows: "Your result has {n} more row(s) than it should."
+check.missing_rows: "{n} row(s) missing in your result."
+check.different_rows: "Some rows are different: {extra} row(s) should not be there, {missing} row(s) are missing."
+check.empty: Write your query first.
+check.error: "Your query ends with an error:"
+check.no_table: Your SQL does not return any table (it should end with a SELECT).
+check.reference_error: "The reference solution failed – please tell your teacher:"
+check.show_diff: Show the different rows
+check.extra_rows: "Rows that should not be in the result:"
+check.missing_rows_list: "Rows that are missing:"
+
+window.refresh: Refresh
+window.minimize: Minimize
+window.close: Close
+window.rows: "{n} rows"
+window.missing: "Table {table} does not exist in your database."
+
+playground.title: Playground
+playground.info: A free SQL console. Everything runs in your own copy of the database; you can restore it in Settings. Ctrl+Enter runs the SQL; several commands separated by ; run one after another.
+playground.tables: "Tables:"
+
+settings.title: Settings
+settings.language: Language
+settings.display: Display
+settings.font_normal: Normal text
+settings.font_large: Large text
+settings.font_huge: Very large (projector)
+settings.font_info: The large sizes are meant for projecting in a lecture room.
+settings.dark: Dark mode
+settings.database: Database
+settings.admin_only: Only the administrator can change the database.
+settings.db_current: "Now in use: {engine}"
+settings.db_sqlite: Local SQLite (default)
+settings.db_postgres: External PostgreSQL
+settings.db_failed: "Could not switch the database: {error}"
+settings.db_switched: "Database switched: {engine}"
+settings.sqlite_path: Path to the SQLite file
+settings.sqlite_use: Use this file
+settings.sqlite_create: Create a new local SQLite database
+settings.sqlite_create_confirm: "Create a new sample database in {path}? An existing file will be overwritten. Your sandbox stays as it is (reset it below if you want a fresh copy)."
+settings.sqlite_info: The file contains the original sample data. Every user works in their own copy (sandbox).
+settings.pg_host: Host
+settings.pg_port: Port
+settings.pg_database: Database
+settings.pg_user: User
+settings.pg_password: Password
+settings.pg_schema: Schema
+settings.pg_password_info: The password is stored in secrets.toml (not in config.toml). You can also use the environment variable SQLTRAINER_PG_PASSWORD.
+settings.pg_test: Test connection
+settings.pg_init: Initialize sample data
+settings.pg_use: Use PostgreSQL
+settings.pg_ok: "Connected: {version}"
+settings.pg_fail: "Connection failed: {error}"
+settings.pg_init_confirm: "Schema {schema} already exists. Delete everything in it and create the sample tables again? Nothing outside this schema is touched."
+settings.pg_initialized: "Sample data created in schema {schema}."
+settings.pg_not_initialized: Initialize the sample data first.
+settings.reset: Restore data
+settings.reset_info: Restores your own copy of the database (sandbox). Examples always use the original data.
+settings.reset_data: Restore the original data
+settings.reset_data_info: The rows of the sample tables return, the structure stays.
+settings.reset_data_confirm: Replace all rows of the sample tables with the original data?
+settings.reset_structure: Restore the original structure and data
+settings.reset_structure_info: The sample tables are dropped and created again.
+settings.reset_structure_confirm: Drop the sample tables and create them again with the original data?
+settings.reset_own: Delete my own objects
+settings.reset_own_info: Tables and views you created yourself.
+settings.reset_own_confirm: Delete all tables and views you created?
+settings.reset_all: Restore everything
+settings.reset_all_info: The whole sandbox returns to the initial state.
+settings.reset_all_confirm: Return the whole sandbox to the initial state? All your changes will be lost.
+settings.reset_done: Done.
+settings.reset_failed: "Restore failed: {error}"
+settings.progress: Progress
+settings.progress_info: "Solved exercises: {solved} of {total}."
+settings.progress_file: "Saved automatically to {path}"
+settings.progress_export: Export (JSON)
+settings.progress_import: Import (JSON)
+settings.progress_imported: "Imported {n} exercises."
+settings.progress_import_failed: "Import failed: {error}"
+settings.progress_clear: Clear progress
+settings.progress_clear_confirm: Clear the progress of all exercises?
+settings.progress_cleared: Progress cleared.
+settings.about: About
+about.version: Version
+about.mode: Mode
+about.engine: Database
+about.sandbox: Your sandbox
+about.content: Content
+about.content_errors: "{n} problem(s) in the content files"

@@ -1,0 +1,94 @@
+# Menu of the application. Order of groups and topics = order in the left menu.
+# A topic is ready when content/topics/<group>/<id>.yaml exists, otherwise it shows "coming soon".
+groups:
+  - id: start
+    title: {en: Start, cs: Začínáme}
+    topics:
+      - {id: how-to-use, title: {en: How to use this site, cs: Jak používat tento web}}
+      - {id: what-is-sql, title: {en: What is SQL, cs: Co je SQL}}
+      - {id: sample-db, title: {en: Sample database, cs: Ukázková databáze}}
+
+  - id: basics
+    title: {en: Basics, cs: Základy}
+    topics:
+      - {id: syntax, title: {en: Syntax rules, cs: Pravidla zápisu}}
+      - {id: data-types, title: {en: Data types, cs: Datové typy}}
+      - {id: "null", title: {en: NULL and three-valued logic, cs: NULL a tříhodnotová logika}}
+      - {id: processing-order, title: {en: Query processing order, cs: Pořadí zpracování dotazu}}
+      - {id: ra-to-sql, title: {en: Relational algebra → SQL, cs: Relační algebra → SQL}}
+
+  - id: dql
+    title: {en: "Queries – DQL (SELECT)", cs: "Dotazy – DQL (SELECT)"}
+    topics:
+      - {id: select-from, title: {en: SELECT and FROM, cs: SELECT a FROM}}
+      - {id: distinct, title: {en: DISTINCT, cs: DISTINCT}}
+      - {id: where, title: {en: WHERE, cs: WHERE}}
+      - {id: predicates, title: {en: "BETWEEN, IN, LIKE, IS NULL", cs: "BETWEEN, IN, LIKE, IS NULL"}}
+      - {id: order-by, title: {en: ORDER BY, cs: ORDER BY}}
+      - {id: limit, title: {en: LIMIT / FETCH FIRST, cs: LIMIT / FETCH FIRST}}
+      - {id: join-inner, title: {en: "JOIN – inner", cs: "JOIN – vnitřní"}}
+      - {id: join-outer, title: {en: "JOIN – outer, cross, self-join", cs: "JOIN – vnější, křížové, self-join"}}
+      - {id: aggregates, title: {en: Aggregate functions, cs: Agregační funkce}}
+      - {id: group-by, title: {en: GROUP BY and HAVING, cs: GROUP BY a HAVING}}
+      - {id: subqueries, title: {en: Subqueries, cs: Poddotazy}}
+      - {id: quantifiers, title: {en: "EXISTS, ANY / ALL", cs: "EXISTS, ANY / ALL"}}
+      - {id: division, title: {en: "\"For all\" queries (division)", cs: "Dotazy „pro všechny“ (dělení)"}}
+      - {id: set-operations, title: {en: "UNION, INTERSECT, EXCEPT", cs: "UNION, INTERSECT, EXCEPT"}}
+      - {id: expressions, title: {en: "CASE, COALESCE, CAST", cs: "CASE, COALESCE, CAST"}}
+      - {id: cte, title: {en: WITH (CTE), cs: WITH (CTE)}}
+
+  - id: dml
+    title: {en: "Changing data – DML", cs: "Změna dat – DML"}
+    topics:
+      - {id: insert, title: {en: INSERT, cs: INSERT}}
+      - {id: update, title: {en: UPDATE, cs: UPDATE}}
+      - {id: delete, title: {en: DELETE, cs: DELETE}}
+      - {id: upsert, title: {en: UPSERT (ON CONFLICT), cs: UPSERT (ON CONFLICT)}}
+
+  - id: ddl
+    title: {en: "Structure – DDL", cs: "Struktura – DDL"}
+    topics:
+      - {id: create-table, title: {en: CREATE TABLE, cs: CREATE TABLE}}
+      - {id: constraints, title: {en: Integrity constraints, cs: Integritní omezení}}
+      - {id: foreign-keys, title: {en: Foreign keys and referential actions, cs: Cizí klíče a referenční akce}}
+      - {id: alter-table, title: {en: ALTER TABLE, cs: ALTER TABLE}}
+      - {id: drop, title: {en: DROP and TRUNCATE, cs: DROP a TRUNCATE}}
+      - {id: views, title: {en: CREATE VIEW, cs: CREATE VIEW}}
+      - {id: indexes, title: {en: CREATE INDEX, cs: CREATE INDEX}}
+
+  - id: tcl
+    title: {en: "Transactions – TCL", cs: "Transakce – TCL"}
+    topics:
+      - {id: commit-rollback, title: {en: COMMIT and ROLLBACK, cs: COMMIT a ROLLBACK}}
+      - {id: savepoint, title: {en: SAVEPOINT, cs: SAVEPOINT}}
+      - {id: autocommit, title: {en: Autocommit and DDL, cs: Autocommit a DDL}}
+
+  - id: dcl
+    title: {en: "Permissions – DCL", cs: "Oprávnění – DCL"}
+    topics:
+      - {id: users-roles, title: {en: Users and roles, cs: Uživatelé a role}}
+      - {id: grant-revoke, title: {en: GRANT and REVOKE, cs: GRANT a REVOKE}}
+      - {id: dcl-setup, title: {en: Setup scenario, cs: Modelový scénář}}
+
+  - id: catalog
+    title: {en: System catalog, cs: Systémový katalog}
+    topics:
+      - {id: catalog, title: {en: System catalog, cs: Systémový katalog}}
+
+  - id: practice
+    title: {en: Practice, cs: Procvičování}
+    topics:
+      - {id: all-exercises, title: {en: All exercises, cs: Všechna cvičení}}
+      - {id: mixed-test, title: {en: Mixed test, cs: Smíšený test}}
+      - {id: cheat-sheet, title: {en: Cheat sheet, cs: Tahák}}
+      - {id: dialects, title: {en: PostgreSQL vs Oracle vs SQLite, cs: PostgreSQL vs Oracle vs SQLite}}
+
+  - id: playground
+    title: {en: Playground, cs: Playground}
+    topics:
+      - {id: playground, title: {en: Playground, cs: Playground}}
+
+  - id: settings
+    title: {en: Settings, cs: Nastavení}
+    topics:
+      - {id: settings, title: {en: Settings, cs: Nastavení}}

@@ -1,0 +1,150 @@
+id: select-from
+group: dql
+title: {en: "SELECT and FROM: columns, *, aliases, expressions", cs: "SELECT a FROM: sloupce, *, aliasy, výrazy"}
+tables: [movie, employee]
+lecture: "L6, Q1–Q3; study material 4.1–4.3, 4.12"
+
+theory:
+  en: |
+    A **query** is a question we ask the database. The answer is always a **table** (it may have one row, many rows
+    or no rows at all). Every query starts with the word `SELECT`.
+
+    ```sql
+    SELECT  which columns       -- what we want to see
+    FROM    which table(s)      -- where the data is
+    WHERE   condition           -- which rows (optional)
+    ORDER BY columns;           -- in which order (optional)
+    ```
+
+    | Clause | Question it answers | Required? |
+    |---|---|---|
+    | SELECT | Which columns do I want to see? | yes |
+    | FROM | From which table(s)? | yes |
+    | WHERE | Which rows do I want? (a condition) | no |
+    | ORDER BY | How should the rows be sorted? | no |
+
+    The clauses must be written in exactly this order. Everything in square brackets in a syntax description
+    is optional, e.g. `[WHERE condition]`. On this page we use only `SELECT` and `FROM`.
+  cs: |
+    **Dotaz** je otázka, kterou klademe databázi. Odpovědí je vždy **tabulka** (může mít jeden řádek, mnoho řádků
+    nebo žádný). Každý dotaz začíná slovem `SELECT`.
+
+    ```sql
+    SELECT  které sloupce       -- co chceme vidět
+    FROM    které tabulky       -- kde jsou data
+    WHERE   podmínka            -- které řádky (nepovinné)
+    ORDER BY sloupce;           -- v jakém pořadí (nepovinné)
+    ```
+
+    | Klauzule | Na jakou otázku odpovídá | Povinná? |
+    |---|---|---|
+    | SELECT | Které sloupce chci vidět? | ano |
+    | FROM | Ze které tabulky (tabulek)? | ano |
+    | WHERE | Které řádky chci? (podmínka) | ne |
+    | ORDER BY | Jak se mají řádky seřadit? | ne |
+
+    Klauzule se musí psát přesně v tomto pořadí. Vše v hranatých závorkách v popisu syntaxe je nepovinné,
+    např. `[WHERE podmínka]`. Na této stránce používáme jen `SELECT` a `FROM`.
+
+examples:
+  - id: select-star
+    intro:
+      en: "## All columns: SELECT *\n\nThe star `*` means \"all columns\". It is handy for a quick look at a table."
+      cs: "## Všechny sloupce: SELECT *\n\nHvězdička `*` znamená „všechny sloupce“. Hodí se pro rychlý pohled do tabulky."
+    task: {en: Show the whole table of movies., cs: Zobraz celou tabulku filmů.}
+    sql: SELECT * FROM movie;
+    boxes:
+      - type: tip
+        text:
+          en: "In real applications, write the column names instead of `*`. The query is easier to read, and it does not break when somebody adds a new column to the table."
+          cs: "Ve skutečných aplikacích piš místo `*` názvy sloupců. Dotaz se lépe čte a nerozbije se, když někdo do tabulky přidá nový sloupec."
+
+  - id: select-projection
+    intro:
+      en: "## Choosing columns (projection)\n\nAfter `SELECT` we list the columns we want, separated by commas. In relational algebra this operation is called **projection**."
+      cs: "## Výběr sloupců (projekce)\n\nZa `SELECT` vypíšeme sloupce, které chceme, oddělené čárkami. V relační algebře se tato operace jmenuje **projekce**."
+    task:
+      en: Select names of directors and years in which they directed some movie.
+      cs: Vyberte jména režisérů a roky, ve kterých natočili nějaký film.
+    source:
+      sql: SELECT name_m, director, year FROM movie;
+      caption: {en: "Source: movie", cs: "Zdroj: movie"}
+    sql: SELECT director, year FROM movie;
+    result:
+      highlight:
+        - {groups: [director, year], only_duplicates: true}
+    layout: side-by-side
+    after:
+      en: "Look at the coloured rows: **Frič M. 1939** appears three times and **Bínovec V. 1940** twice. SQL **keeps duplicate rows**. This is a big difference from relational algebra, where a relation is a set and duplicates disappear automatically."
+      cs: "Podívej se na barevné řádky: **Frič M. 1939** je tam třikrát a **Bínovec V. 1940** dvakrát. SQL **ponechává duplicitní řádky**. To je velký rozdíl proti relační algebře, kde je relace množina a duplicity zmizí automaticky."
+    boxes:
+      - type: remember
+        text:
+          en: "An SQL table is not a set, it is a *multiset* (a \"bag\"): the same row can appear more than once. If you do not want duplicates, you must say so with `DISTINCT`."
+          cs: "Tabulka v SQL není množina, ale *multimnožina*: stejný řádek se v ní může objevit vícekrát. Pokud duplicity nechceš, musíš to říct pomocí `DISTINCT`."
+
+  - id: select-expression
+    intro:
+      en: "## Expressions and column aliases\n\nIn `SELECT` we can compute new values: use `+ - * /`, functions, and join texts with `||`. With `AS` we give the new column a name (an *alias*)."
+      cs: "## Výrazy a aliasy sloupců\n\nV `SELECT` můžeme počítat nové hodnoty: použít `+ - * /`, funkce a texty spojovat pomocí `||`. Pomocí `AS` dáme novému sloupci jméno (*alias*)."
+    task: {en: "Show employees' salaries in euros (1 EUR = 25 CZK).", cs: "Vypiš platy zaměstnanců v eurech (1 EUR = 25 Kč)."}
+    sql: |
+      SELECT name,
+             salary,
+             {{y|salary / 25}} AS salary_eur
+      FROM employee;
+    result:
+      highlight:
+        - {cells: {column: salary_eur, color: yellow}}
+    after:
+      en: "Müller H. has no salary (`NULL`), so his salary in euros is also `NULL` – every calculation with NULL gives NULL (see the NULL page)."
+      cs: "Müller H. nemá plat (`NULL`), a proto je i jeho plat v eurech `NULL` – každý výpočet s NULL dá NULL (viz stránka o NULL)."
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "Watch out for integer division: in SQLite (and PostgreSQL) `7 / 2` is `3`. Here it works, because `salary` is `REAL` in SQLite (`DECIMAL` in PostgreSQL). With integer columns write `/ 25.0`."
+          cs: "Pozor na celočíselné dělení: v SQLite (i PostgreSQL) je `7 / 2` rovno `3`. Tady to funguje, protože `salary` je v SQLite `REAL` (v PostgreSQL `DECIMAL`). U celočíselných sloupců piš `/ 25.0`."
+
+  - id: select-concat
+    task: {en: Build one text column from two columns., cs: Sestav jeden textový sloupec ze dvou sloupců.}
+    sql: |
+      SELECT name_m || ' (' || year || ')' AS movie_with_year
+      FROM movie
+      WHERE director = 'Čáp F.';
+    after:
+      en: |
+        - `AS` is optional: `salary / 25 salary_eur` also works, but `AS` is clearer.
+        - An alias with spaces or capital letters must be in **double quotes**: `AS "Salary in EUR"`. Single quotes are only for text values.
+        - The usual priority of operations applies (`*` and `/` before `+` and `-`); use parentheses when needed.
+      cs: |
+        - `AS` je nepovinné: funguje i `salary / 25 salary_eur`, ale s `AS` je to přehlednější.
+        - Alias s mezerami nebo velkými písmeny musí být ve **dvojitých uvozovkách**: `AS "Plat v EUR"`. Jednoduché uvozovky jsou jen pro textové hodnoty.
+        - Platí obvyklá priorita operací (`*` a `/` před `+` a `-`); podle potřeby použij závorky.
+
+exercises:
+  - id: select-from-ex-1
+    doc_check: false
+    task: {en: "Show the name and specialization of all actors (table [[actor]]).", cs: "Vypiš jméno a specializaci všech herců (tabulka [[actor]])."}
+    solution: SELECT name, specialization FROM actor;
+    hint: {en: "List the two columns after SELECT, separated by a comma.", cs: "Za SELECT vypiš oba sloupce oddělené čárkou."}
+  - id: select-from-ex-2
+    doc_check: false
+    task:
+      en: "For every movie show its name and how many years old it was in 2026 (`2026 - year`) in a column `age`."
+      cs: "U každého filmu vypiš název a kolik mu bylo let v roce 2026 (`2026 - year`) ve sloupci `age`."
+    solution: SELECT name_m, 2026 - year AS age FROM movie;
+    hint: {en: "An expression in SELECT and an alias with AS.", cs: "Výraz v SELECT a alias pomocí AS."}
+  - id: select-from-ex-3
+    task:
+      en: "Show each employee's name and yearly salary (12 × monthly salary) in a column called `yearly_salary`. Sort from the highest yearly salary (`ORDER BY yearly_salary DESC`)."
+      cs: "Vypiš jméno každého zaměstnance a jeho roční plat (12 × měsíční plat) ve sloupci `yearly_salary`. Seřaď od nejvyššího ročního platu (`ORDER BY yearly_salary DESC`)."
+    solution: |
+      SELECT name, salary * 12 AS yearly_salary
+      FROM employee
+      ORDER BY yearly_salary DESC;
+    check: ordered
+    hint: {en: "`salary * 12 AS yearly_salary`", cs: "`salary * 12 AS yearly_salary`"}
+    note:
+      en: "Where is Müller H. (salary NULL)? In PostgreSQL he is **first**, because NULL values are sorted first with DESC. In SQLite he is **last** (SQLite sorts NULL as the smallest value). Write `DESC NULLS LAST` (or `NULLS FIRST`) if the position matters."
+      cs: "Kde je Müller H. (plat NULL)? V PostgreSQL je **první**, protože při DESC jsou hodnoty NULL na začátku. V SQLite je **poslední** (SQLite řadí NULL jako nejmenší hodnotu). Pokud na pozici záleží, napiš `DESC NULLS LAST` (nebo `NULLS FIRST`)."

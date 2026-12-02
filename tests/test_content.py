@@ -1,0 +1,105 @@
+"""Validation of all content YAML files and UI translations."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import yaml
+
+from app import i18n
+from app.content.loader import load_topic
+from app.content.markdown import render
+from app.db.engine import SAMPLE_TABLES
+
+ROOT = Path(__file__).resolve().parent.parent
+MENU_SPEC = ["how-to-use", "what-is-sql", "sample-db", "syntax", "data-types", "null", "processing-order",
+             "ra-to-sql", "select-from", "distinct", "where", "predicates", "order-by", "limit", "join-inner",
+             "join-outer", "aggregates", "group-by", "subqueries", "quantifiers", "division", "set-operations",
+             "expressions", "cte", "insert", "update", "delete", "upsert", "create-table", "constraints",
+             "foreign-keys", "alter-table", "drop", "views", "indexes", "commit-rollback", "savepoint",
+             "autocommit", "users-roles", "grant-revoke", "dcl-setup", "catalog", "all-exercises", "mixed-test",
+             "cheat-sheet", "dialects", "playground", "settings"]
+STEP1_TOPICS = ["how-to-use", "what-is-sql", "sample-db", "syntax", "data-types", "null", "processing-order",
+                "ra-to-sql", "select-from", "distinct"]
+
+
+def test_no_content_errors(content):
+    assert content.errors == []
+
+
+def test_menu_has_all_items_of_spec(content):
+    ids = [it.id for g in content.groups for it in g.items]
+    assert ids == MENU_SPEC
+
+
+def test_step1_topics_are_ready(content):
+    for tid in STEP1_TOPICS:
+        _, item = content.item(tid)
+        assert item.status == "ready", tid
+
+
+def _texts(obj):
+    """All localized text dicts inside a topic."""
+    if isinstance(obj, dict):
+        if set(obj) & {"en", "cs"} and all(isinstance(v, str) for v in obj.values()):
+            yield obj
+        else:
+            for v in obj.values():
+                yield from _texts(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _texts(v)
+
+
+def test_every_text_has_both_languages():
+    for path in (ROOT / "content" / "topics").glob("*/*.yaml"):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for text in _texts(data):
+            assert "en" in text and "cs" in text, f"{path.name}: {text}"
+    menu = yaml.safe_load((ROOT / "content" / "menu.yaml").read_text(encoding="utf-8"))
+    for text in _texts(menu):
+        assert "en" in text and "cs" in text, text
+
+
+def test_table_links_exist(content):
+    for topic in content.topics.values():
+        for text in _texts(yaml.safe_load(topic.file.read_text(encoding="utf-8"))):
+            for value in text.values():
+                for name in re.findall(r"\[\[(\w+)\]\]", value):
+                    assert name in SAMPLE_TABLES, f"{topic.id}: [[{name}]]"
+
+
+def test_markdown_renders(content):
+    for topic in content.topics.values():
+        for text in _texts(yaml.safe_load(topic.file.read_text(encoding="utf-8"))):
+            for value in text.values():
+                html = render(value)
+                assert "{{" not in html and "[[" not in html, (topic.id, value[:60])
+
+
+def test_i18n_keys_match():
+    langs = i18n.languages()
+    assert {"cs", "en"} <= set(langs)
+    keys = {lang: set(i18n._load(lang)) for lang in langs}
+    for lang in langs:
+        assert keys[lang] == keys["en"], f"{lang}: {keys[lang] ^ keys['en']}"
+
+
+def test_i18n_keys_used_in_code_exist():
+    code = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "app").rglob("*.py"))
+    used = set(re.findall(r"""\bt\(["']([a-z_]+\.[a-z_.]+)["']""", code))
+    known = set(i18n._load("en"))
+    assert used - known == set()
+
+
+def test_validation_reports_errors(tmp_path):
+    bad = tmp_path / "dql" / "broken.yaml"
+    bad.parent.mkdir()
+    bad.write_text("id: broken\ngroup: dql\ntitle: x\ntables: [nonexistent]\n"
+                   "examples:\n  - id: e1\n    task: t\n    sql: SELECT 1\n    result: {highlight: [{bogus: 1}]}\n",
+                   encoding="utf-8")
+    topic = load_topic(bad, set(SAMPLE_TABLES))
+    assert any("unknown table" in e for e in topic.errors)
+    assert any("unknown highlight rule" in e for e in topic.errors)
+    bad.write_text("id: [unclosed\n", encoding="utf-8")
+    assert load_topic(bad, set(SAMPLE_TABLES)).errors

@@ -1,0 +1,4 @@
+nicegui==4.1.0
+PyYAML==6.0.4
+psycopg[binary]==3.3.9
+pytest==9.2.0

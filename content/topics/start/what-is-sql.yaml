@@ -1,0 +1,106 @@
+id: what-is-sql
+group: start
+title: {en: "What is SQL?", cs: "Co je SQL?"}
+tables: [movie]
+lecture: "L6, slides 2–3"
+
+theory:
+  en: |
+    **SQL** (Structured Query Language) is the language we use to talk to a relational database.
+    With SQL we can ask questions ("Which movies were made in 1939?"), add and change data,
+    create tables and decide who may do what.
+
+    ## SQL says WHAT, not HOW
+
+    SQL is a **declarative** language. You describe **what** result you want, not **how** the computer
+    should find it. The database itself (its *optimizer*) decides the fastest way to get the result.
+  cs: |
+    **SQL** (Structured Query Language) je jazyk, kterým mluvíme s relační databází.
+    Pomocí SQL se můžeme ptát („Které filmy byly natočeny v roce 1939?“), přidávat a měnit data,
+    vytvářet tabulky a určovat, kdo smí co dělat.
+
+    ## SQL říká CO, ne JAK
+
+    SQL je **deklarativní** jazyk. Popíšeš, **jaký** výsledek chceš, ne **jak** ho má počítač najít.
+    Nejrychlejší cestu k výsledku si vybere databáze sama (její *optimalizátor*).
+
+boxes:
+  - type: idea
+    text:
+      en: "Imagine a library. In SQL you say: \"Bring me all books by Karel Čapek.\" You do not say: \"Go to shelf 3, start from the left, look at every book …\". The librarian (the database) knows the best way."
+      cs: "Představ si knihovnu. V SQL řekneš: „Přines mi všechny knihy od Karla Čapka.“ Neříkáš: „Jdi k regálu 3, začni zleva a prohlédni každou knihu …“. Knihovník (databáze) nejlépe ví, jak na to."
+
+examples:
+  - id: what-is-sql-1
+    doc_check: false
+    task:
+      en: "SQL commands look like simple English sentences. Read it as: \"**Select** the movie names **from** the table movie **where** the year is 1939.\""
+      cs: "SQL příkazy vypadají jako jednoduché anglické věty. Čti: „**Vyber** názvy filmů **z** tabulky movie, **kde** rok je 1939.“"
+    sql: SELECT name_m FROM movie WHERE year = 1939;
+
+after:
+  en: |
+    ## Basic properties of SQL
+
+    - **Easy to read** – a command can be split into several lines and indented. Spaces and new lines do not change the meaning.
+    - **Keywords and names are not case-sensitive** – `SELECT`, `select` and `Select` are the same; `MOVIE` and `movie` are the same table.
+    - **Text values ARE case-sensitive** – `'Praha'` is not the same as `'PRAHA'` (in PostgreSQL and Oracle; MySQL ignores the case by default).
+    - **SQL is a standard** – ISO/ANSI standards from 1986, 1989, 1992, 1999, 2003, 2006, 2008, 2011, 2016 and 2023.
+      Each new standard adds features (objects, XML, JSON, …). SQL-92 was the last "purely relational" standard.
+    - **Every database product has its own dialect** – PostgreSQL, Oracle, MySQL, Microsoft SQL Server, SQLite all follow
+      the standard, but each has small differences. The lectures use PostgreSQL; Oracle differences are shown in purple boxes.
+
+    ## The parts (sublanguages) of SQL
+
+    SQL commands are divided into groups according to what they do:
+
+    | Part | Full name | What it does | Commands |
+    |---|---|---|---|
+    | DQL / DML | Data Query / Manipulation Language | reads and changes data in tables | SELECT, INSERT, UPDATE, DELETE, MERGE |
+    | DDL | Data Definition Language | creates and changes database objects (tables, views, indexes, …) and integrity constraints | CREATE, ALTER, DROP |
+    | DCL | Data Control Language | manages users, roles and permissions | GRANT, REVOKE |
+    | TCL | Transaction Control Language | confirms or cancels groups of changes | COMMIT, ROLLBACK, SAVEPOINT |
+
+    Sometimes `SELECT` alone is called **DQL** (Data Query Language), because it only reads data. In this course
+    we simply count it as a part of DML.
+
+    Besides these, databases have a **data dictionary** (system catalog) and a procedural language for stored
+    procedures, functions and triggers (PL/pgSQL in PostgreSQL, PL/SQL in Oracle).
+  cs: |
+    ## Základní vlastnosti SQL
+
+    - **Dobře se čte** – příkaz lze rozdělit na více řádků a odsadit. Mezery a konce řádků nemění význam.
+    - **Klíčová slova a názvy nerozlišují velikost písmen** – `SELECT`, `select` i `Select` je totéž; `MOVIE` a `movie` je stejná tabulka.
+    - **Textové hodnoty velikost písmen ROZLIŠUJÍ** – `'Praha'` není totéž co `'PRAHA'` (v PostgreSQL a Oracle; MySQL velikost písmen ve výchozím nastavení ignoruje).
+    - **SQL je standard** – normy ISO/ANSI z let 1986, 1989, 1992, 1999, 2003, 2006, 2008, 2011, 2016 a 2023.
+      Každá nová norma přidává funkce (objekty, XML, JSON, …). SQL-92 byla poslední „čistě relační“ norma.
+    - **Každý databázový produkt má svůj dialekt** – PostgreSQL, Oracle, MySQL, Microsoft SQL Server i SQLite dodržují
+      normu, ale každý má drobné odlišnosti. Přednášky používají PostgreSQL; rozdíly v Oracle jsou ve fialových boxech.
+
+    ## Části (podjazyky) SQL
+
+    Příkazy SQL se dělí do skupin podle toho, co dělají:
+
+    | Část | Celý název | Co dělá | Příkazy |
+    |---|---|---|---|
+    | DQL / DML | Data Query / Manipulation Language | čte a mění data v tabulkách | SELECT, INSERT, UPDATE, DELETE, MERGE |
+    | DDL | Data Definition Language | vytváří a mění databázové objekty (tabulky, pohledy, indexy, …) a integritní omezení | CREATE, ALTER, DROP |
+    | DCL | Data Control Language | spravuje uživatele, role a oprávnění | GRANT, REVOKE |
+    | TCL | Transaction Control Language | potvrzuje nebo ruší skupiny změn | COMMIT, ROLLBACK, SAVEPOINT |
+
+    Samotnému `SELECT` se někdy říká **DQL** (Data Query Language), protože data jen čte. V tomto kurzu
+    ho jednoduše počítáme jako součást DML.
+
+    Kromě toho mají databáze **datový slovník** (systémový katalog) a procedurální jazyk pro uložené
+    procedury, funkce a triggery (PL/pgSQL v PostgreSQL, PL/SQL v Oracle).
+
+exercises:
+  - id: what-is-sql-ex-1
+    doc_check: false
+    task:
+      en: "Write the example query in lower case: `select name_m from movie where year = 1939;` Does it return the same result?"
+      cs: "Napiš dotaz z příkladu malými písmeny: `select name_m from movie where year = 1939;` Vrátí stejný výsledek?"
+    solution: select name_m from movie where year = 1939;
+    note:
+      en: "Yes – keywords and names are not case-sensitive."
+      cs: "Ano – klíčová slova a názvy velikost písmen nerozlišují."

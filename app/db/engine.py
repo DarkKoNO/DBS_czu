@@ -1,0 +1,219 @@
+"""Database abstraction used by the whole application.
+
+The UI never touches a database directly; it only calls an `Engine`.
+"""
+from __future__ import annotations
+
+import datetime
+import decimal
+import enum
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+DB_DIR = Path(__file__).resolve().parent
+SCHEMA_DIR = DB_DIR / "schema"
+DATA_SQL = DB_DIR / "data.sql"
+
+SAMPLE_TABLES = ["cinema", "movie", "customer", "employee", "actor",
+                 "copy", "rental", "reservation", "performance", "movie_cast"]
+
+
+class ResetKind(enum.Enum):
+    DATA = "data"                 # original rows, structure untouched
+    STRUCTURE = "structure"       # drop + recreate the sample tables (with data)
+    OWN_OBJECTS = "own_objects"   # drop tables / views created by the user
+    ALL = "all"                   # whole sandbox to the initial state
+
+
+@dataclass
+class Sandbox:
+    """A user's own copy of the sample database (or the read-only pristine instance)."""
+    user_id: str
+    location: str                 # SQLite: file path, PostgreSQL: schema name
+    pristine: bool = False
+
+
+@dataclass
+class StatementResult:
+    sql: str
+    columns: list[str] | None = None     # None = statement returns no rows
+    rows: list[tuple] = field(default_factory=list)
+    rowcount: int = -1
+    truncated: bool = False
+
+    @property
+    def returns_rows(self) -> bool:
+        return self.columns is not None
+
+
+class SQLError(Exception):
+    """Error reported by the database (the message is shown to the student)."""
+
+    def __init__(self, message: str, sql: str = "", index: int = 0,
+                 results: list[StatementResult] | None = None, timeout: bool = False):
+        super().__init__(message)
+        self.message = message
+        self.sql = sql
+        self.index = index
+        self.results = results or []
+        self.timeout = timeout
+
+
+@dataclass
+class ColumnInfo:
+    name: str
+    type: str
+    pk: bool = False
+    fk: tuple[str, str] | None = None    # (table, column)
+    not_null: bool = False
+
+
+@dataclass
+class ForeignKey:
+    columns: list[str]
+    ref_table: str
+    ref_columns: list[str]
+
+
+@dataclass
+class TableInfo:
+    name: str
+    columns: list[ColumnInfo]
+    foreign_keys: list[ForeignKey] = field(default_factory=list)
+    is_view: bool = False
+    row_count: int | None = None
+
+
+class Engine(Protocol):
+    name: str                                    # "sqlite" | "postgres"
+
+    def run(self, sql: str, session: Sandbox, *, rollback: bool = False) -> list[StatementResult]: ...
+    def tables(self, session: Sandbox) -> list[TableInfo]: ...
+    def create_sandbox(self, user_id: str) -> Sandbox: ...
+    def pristine(self) -> Sandbox: ...
+    def reset(self, session: Sandbox, what: ResetKind) -> None: ...
+    def supports(self, feature: str) -> bool: ...
+    def describe(self) -> str: ...
+
+
+# ------------------------------------------------------------------ SQL helpers
+MARK = re.compile(r"\{\{(\w+)\|(.*?)\}\}", re.S)
+
+
+def strip_marks(sql: str) -> str:
+    """Remove colour marks {{g|...}} used in example SQL."""
+    return MARK.sub(lambda m: m.group(2), sql)
+
+
+def split_sql(sql: str) -> list[str]:
+    """Split a script into statements on ';' outside of quotes, comments and $$ blocks.
+    Comment-only pieces are dropped."""
+    out: list[str] = []
+    buf: list[str] = []
+    i, n = 0, len(sql)
+    while i < n:
+        ch = sql[i]
+        nxt = sql[i + 1] if i + 1 < n else ""
+        if ch in ("'", '"'):
+            j = i + 1
+            while j < n:
+                if sql[j] == ch:
+                    if j + 1 < n and sql[j + 1] == ch:   # doubled quote = escaped
+                        j += 2
+                        continue
+                    break
+                j += 1
+            buf.append(sql[i:j + 1])
+            i = j + 1
+            continue
+        if ch == "-" and nxt == "-":
+            j = sql.find("\n", i)
+            j = n if j < 0 else j
+            buf.append(sql[i:j])
+            i = j
+            continue
+        if ch == "/" and nxt == "*":
+            j = sql.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            buf.append(sql[i:j])
+            i = j
+            continue
+        if ch == "$":
+            m = re.match(r"\$[A-Za-z_]*\$", sql[i:])
+            if m:
+                tag = m.group(0)
+                j = sql.find(tag, i + len(tag))
+                j = n if j < 0 else j + len(tag)
+                buf.append(sql[i:j])
+                i = j
+                continue
+        if ch == ";":
+            out.append("".join(buf))
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    out.append("".join(buf))
+    return [s.strip() for s in out if strip_comments(s).strip()]
+
+
+def strip_comments(sql: str) -> str:
+    sql = re.sub(r"/\*.*?\*/", " ", sql, flags=re.S)
+    return "\n".join(line.split("--", 1)[0] if "'" not in line else line for line in sql.splitlines())
+
+
+def first_keyword(sql: str) -> str:
+    m = re.match(r"\s*([A-Za-z]+)", strip_comments(sql))
+    return m.group(1).upper() if m else ""
+
+
+TCL_KEYWORDS = {"BEGIN", "COMMIT", "ROLLBACK", "END", "START", "SAVEPOINT", "RELEASE"}
+
+
+def is_tcl(sql: str) -> bool:
+    return first_keyword(sql) in TCL_KEYWORDS
+
+
+def changes_data(sql: str) -> bool:
+    """True if the statement may change data or structure (used to refresh table windows)."""
+    return first_keyword(sql) not in {"SELECT", "WITH", "VALUES", "EXPLAIN", "SHOW", "TABLE"}
+
+
+# ------------------------------------------------------------------ values
+def format_value(v: Any) -> str | None:
+    """Text shown in result tables (None = NULL). Same rules as the document generator."""
+    if v is None:
+        return None
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, decimal.Decimal):
+        s = format(v, "f")
+        if "." in s:
+            s = s.rstrip("0").rstrip(".")
+        return s
+    if isinstance(v, float):
+        if v.is_integer() and abs(v) < 1e15:
+            return str(int(v))
+        s = f"{v:.10f}".rstrip("0").rstrip(".")
+        return s
+    if isinstance(v, (datetime.date, datetime.datetime, datetime.time)):
+        return v.isoformat(sep=" ") if isinstance(v, datetime.datetime) else v.isoformat()
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return "\\x" + bytes(v).hex()
+    return str(v)
+
+
+def normalize_value(v: Any) -> Any:
+    """Value used for comparing results (80 == 80.0, Decimal == float, TRUE == 1)."""
+    if v is None:
+        return None
+    if isinstance(v, bool):
+        return float(int(v))
+    if isinstance(v, (int, float, decimal.Decimal)):
+        return round(float(v), 6)
+    if isinstance(v, (datetime.date, datetime.datetime, datetime.time)):
+        return format_value(v)
+    return str(v)

@@ -1,0 +1,125 @@
+id: processing-order
+group: basics
+title: {en: "In which order does the database process a query?", cs: "V jakém pořadí databáze zpracuje dotaz?"}
+tables: [employee]
+lecture: "L7 (Q17); study material 4.13 and 9.5"
+
+theory:
+  en: |
+    We **write** the clauses in the order SELECT – FROM – WHERE – ORDER BY, but the database **processes** them
+    in a different order:
+
+    | Step | Clause | What happens |
+    |---|---|---|
+    | 1 | FROM | take the table(s) |
+    | 2 | WHERE | keep only rows that satisfy the condition |
+    | 3 | SELECT | compute the columns (and their aliases) |
+    | 4 | DISTINCT | remove duplicate rows |
+    | 5 | ORDER BY | sort the result |
+
+    This explains a common error: an alias created in `SELECT` **cannot** be used in `WHERE` (WHERE runs before SELECT),
+    but it **can** be used in `ORDER BY`.
+  cs: |
+    Klauzule **píšeme** v pořadí SELECT – FROM – WHERE – ORDER BY, ale databáze je **zpracovává**
+    v jiném pořadí:
+
+    | Krok | Klauzule | Co se stane |
+    |---|---|---|
+    | 1 | FROM | vezmou se tabulky |
+    | 2 | WHERE | zůstanou jen řádky splňující podmínku |
+    | 3 | SELECT | spočítají se sloupce (a jejich aliasy) |
+    | 4 | DISTINCT | odstraní se duplicitní řádky |
+    | 5 | ORDER BY | výsledek se seřadí |
+
+    To vysvětluje častou chybu: alias vytvořený v `SELECT` **nelze** použít ve `WHERE` (WHERE běží před SELECT),
+    ale **lze** ho použít v `ORDER BY`.
+
+examples:
+  - id: processing-order-alias-where
+    doc_check: false
+    task:
+      en: "Employees earning more than 1500 EUR – an attempt with the alias in WHERE:"
+      cs: "Zaměstnanci s platem nad 1500 EUR – pokus s aliasem ve WHERE:"
+    sql: |
+      SELECT name, salary / 25 AS salary_eur FROM employee
+      WHERE {{r|salary_eur}} > 1500;
+    expect_error: true
+    engines: [postgres]
+    stored_result:
+      error: 'ERROR: column "salary_eur" does not exist'
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite is not strict here: it accepts an alias in WHERE (a non-standard extension). PostgreSQL and Oracle report the error shown above – do not rely on this in the exam."
+          cs: "SQLite tady není přísné: alias ve WHERE přijme (nestandardní rozšíření). PostgreSQL i Oracle hlásí chybu uvedenou výše – u zkoušky na to nespoléhej."
+  - id: processing-order-alias-ok
+    doc_check: false
+    task:
+      en: "The correct version: repeat the expression in WHERE, the alias may be used in ORDER BY."
+      cs: "Správná verze: ve WHERE zopakuj výraz, alias lze použít v ORDER BY."
+    sql: |
+      SELECT name, salary / 25 AS salary_eur FROM employee
+      WHERE {{g|salary / 25 > 1500}}     -- OK
+      ORDER BY {{y|salary_eur}};         -- OK
+
+after:
+  en: |
+    ## The complete processing order of SELECT
+
+    Later you will meet `GROUP BY` and `HAVING`. The complete order is:
+
+    | Step | Clause | What happens | Can use aggregates? |
+    |---|---|---|---|
+    | 1 | FROM / JOIN | take and join the tables | – |
+    | 2 | {{b|WHERE}} | keep rows that satisfy the condition | no |
+    | 3 | GROUP BY | split rows into groups | – |
+    | 4 | {{g|HAVING}} | keep groups that satisfy the condition | yes |
+    | 5 | SELECT | compute the output columns and aliases | yes |
+    | 6 | DISTINCT | remove duplicate rows | – |
+    | 7 | ORDER BY | sort the result | yes |
+  cs: |
+    ## Úplné pořadí zpracování SELECT
+
+    Později poznáš `GROUP BY` a `HAVING`. Úplné pořadí je:
+
+    | Krok | Klauzule | Co se stane | Lze použít agregace? |
+    |---|---|---|---|
+    | 1 | FROM / JOIN | vezmou a spojí se tabulky | – |
+    | 2 | {{b|WHERE}} | zůstanou řádky splňující podmínku | ne |
+    | 3 | GROUP BY | řádky se rozdělí do skupin | – |
+    | 4 | {{g|HAVING}} | zůstanou skupiny splňující podmínku | ano |
+    | 5 | SELECT | spočítají se výstupní sloupce a aliasy | ano |
+    | 6 | DISTINCT | odstraní se duplicitní řádky | – |
+    | 7 | ORDER BY | výsledek se seřadí | ano |
+
+boxes:
+  - type: remember
+    text:
+      en: |
+        - We **write**: SELECT – FROM – WHERE – GROUP BY – HAVING – ORDER BY.
+        - The database **processes**: FROM – WHERE – GROUP BY – HAVING – SELECT – ORDER BY.
+        - That is why an alias from SELECT can be used in ORDER BY, but not in WHERE (and, in standard SQL and PostgreSQL, not in HAVING).
+      cs: |
+        - **Píšeme**: SELECT – FROM – WHERE – GROUP BY – HAVING – ORDER BY.
+        - Databáze **zpracovává**: FROM – WHERE – GROUP BY – HAVING – SELECT – ORDER BY.
+        - Proto lze alias ze SELECT použít v ORDER BY, ale ne ve WHERE (a ve standardním SQL a v PostgreSQL ani v HAVING).
+  - type: warning
+    title: {en: GROUP BY does not sort, cs: GROUP BY neřadí}
+    text:
+      en: "Some databases happen to return the groups sorted, but it is not guaranteed (PostgreSQL often uses hashing and returns groups in a random-looking order). If you want a sorted result, always add `ORDER BY`."
+      cs: "Některé databáze náhodou vracejí skupiny seřazené, ale není to zaručeno (PostgreSQL často používá hashování a vrací skupiny v zdánlivě náhodném pořadí). Chceš-li seřazený výsledek, vždy přidej `ORDER BY`."
+
+exercises:
+  - id: processing-order-ex-1
+    doc_check: false
+    task:
+      en: "Show `name` and the yearly salary (`salary * 12`) as `yearly` for employees whose yearly salary is over 400000. Sort by `yearly`. Do not use the alias in WHERE."
+      cs: "Vypiš `name` a roční plat (`salary * 12`) jako `yearly` u zaměstnanců s ročním platem nad 400000. Seřaď podle `yearly`. Alias ve WHERE nepoužívej."
+    solution: |
+      SELECT name, salary * 12 AS yearly
+      FROM employee
+      WHERE salary * 12 > 400000
+      ORDER BY yearly;
+    check: ordered
+    hint: {en: "WHERE salary * 12 > 400000 … ORDER BY yearly", cs: "WHERE salary * 12 > 400000 … ORDER BY yearly"}

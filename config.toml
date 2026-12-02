@@ -1,0 +1,34 @@
+# SQL Trainer configuration.
+# Every value can be overridden by an environment variable SQLTRAINER_<SECTION>_<KEY>,
+# e.g. SQLTRAINER_SERVER_PORT=9000 or SQLTRAINER_MODE=web.
+
+mode = "local"            # "local" | "web"
+
+[server]
+host = "127.0.0.1"        # web: "0.0.0.0"
+port = 8080
+open_browser = true       # local only
+storage_secret = ""       # web: required (NiceGUI app.storage.user)
+
+[ui]
+default_language = "cs"
+font_scale = 1.0
+
+[database]
+engine = "sqlite"         # "sqlite" | "postgres"
+sqlite_path = "data/cinema.db"
+pg_host = ""
+pg_port = 5432
+pg_database = ""
+pg_user = ""
+pg_schema = "sql_trainer"
+# password: env SQLTRAINER_PG_PASSWORD or secrets.toml ([database] pg_password = "...")
+
+[limits]
+query_timeout_s = 5
+max_rows = 500
+sandbox_max_age_days = 30 # web: sandboxes not used for this long are deleted at startup
+
+[auth]                    # web only; step 1 = interface only
+provider = "none"         # "none" | later "password" | "oidc" ...
+admins = []

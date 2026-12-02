@@ -1,0 +1,236 @@
+id: "null"
+group: basics
+title: {en: "NULL – the missing value", cs: "NULL – chybějící hodnota"}
+tables: [employee, rental]
+lecture: "L6–L7 (NULL); study material chapter 5"
+
+theory:
+  en: |
+    Sometimes we do not know a value: an employee has no salary entered yet, a rental has no return date,
+    a foreign employee has no Czech birth number. In SQL such an empty cell contains the special marker **NULL**.
+    Look at [[employee]] and [[rental]].
+  cs: |
+    Někdy hodnotu neznáme: zaměstnanec ještě nemá zadaný plat, výpůjčka nemá datum vrácení,
+    zaměstnanec-cizinec nemá české rodné číslo. V SQL je v takové prázdné buňce speciální značka **NULL**.
+    Podívej se do [[employee]] a [[rental]].
+
+boxes:
+  - type: remember
+    title: {en: NULL is not zero and not an empty text, cs: NULL není nula ani prázdný text}
+    text:
+      en: |
+        - NULL means **unknown**, **missing** or **not applicable**.
+        - `NULL` ≠ `0`, `NULL` ≠ `''` (empty text), `NULL` ≠ `' '` (a space).
+        - Every data type can contain NULL (unless the column is declared `NOT NULL`).
+      cs: |
+        - NULL znamená **neznámá**, **chybějící** nebo **nepoužitelná** hodnota.
+        - `NULL` ≠ `0`, `NULL` ≠ `''` (prázdný text), `NULL` ≠ `' '` (mezera).
+        - NULL může obsahovat každý datový typ (pokud sloupec není deklarovaný jako `NOT NULL`).
+
+more:
+  en: |
+    ## Three-valued logic: TRUE, FALSE, UNKNOWN
+
+    What is the result of `salary > 30000` when salary is NULL? We do not know the salary, so we cannot say yes or no.
+    The answer is **UNKNOWN** (in SQL it is also written as NULL). So SQL has three logical values instead of two:
+
+    | A | B | A AND B | A OR B | NOT A |
+    |---|---|---|---|---|
+    | {{g|TRUE}} | {{g|TRUE}} | {{g|TRUE}} | {{g|TRUE}} | {{r|FALSE}} |
+    | {{g|TRUE}} | {{r|FALSE}} | {{r|FALSE}} | {{g|TRUE}} | {{r|FALSE}} |
+    | {{g|TRUE}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} | {{g|TRUE}} | {{r|FALSE}} |
+    | {{r|FALSE}} | {{g|TRUE}} | {{r|FALSE}} | {{g|TRUE}} | {{g|TRUE}} |
+    | {{r|FALSE}} | {{r|FALSE}} | {{r|FALSE}} | {{r|FALSE}} | {{g|TRUE}} |
+    | {{r|FALSE}} | {{gr|UNKNOWN}} | {{r|FALSE}} | {{gr|UNKNOWN}} | {{g|TRUE}} |
+    | {{gr|UNKNOWN}} | {{g|TRUE}} | {{gr|UNKNOWN}} | {{g|TRUE}} | {{gr|UNKNOWN}} |
+    | {{gr|UNKNOWN}} | {{r|FALSE}} | {{r|FALSE}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} |
+    | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} |
+
+    An easy way to remember it: think of UNKNOWN as "maybe".
+
+    - `FALSE AND maybe` = FALSE (one false part is enough for AND to be false).
+    - `TRUE OR maybe` = TRUE (one true part is enough for OR to be true).
+    - In all other cases with "maybe", the result is "maybe".
+  cs: |
+    ## Tříhodnotová logika: TRUE, FALSE, UNKNOWN
+
+    Jaký je výsledek `salary > 30000`, když je plat NULL? Plat neznáme, takže nemůžeme říct ano ani ne.
+    Odpověď je **UNKNOWN** (neznámá; v SQL se zapisuje také jako NULL). SQL má tedy místo dvou logických hodnot tři:
+
+    | A | B | A AND B | A OR B | NOT A |
+    |---|---|---|---|---|
+    | {{g|TRUE}} | {{g|TRUE}} | {{g|TRUE}} | {{g|TRUE}} | {{r|FALSE}} |
+    | {{g|TRUE}} | {{r|FALSE}} | {{r|FALSE}} | {{g|TRUE}} | {{r|FALSE}} |
+    | {{g|TRUE}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} | {{g|TRUE}} | {{r|FALSE}} |
+    | {{r|FALSE}} | {{g|TRUE}} | {{r|FALSE}} | {{g|TRUE}} | {{g|TRUE}} |
+    | {{r|FALSE}} | {{r|FALSE}} | {{r|FALSE}} | {{r|FALSE}} | {{g|TRUE}} |
+    | {{r|FALSE}} | {{gr|UNKNOWN}} | {{r|FALSE}} | {{gr|UNKNOWN}} | {{g|TRUE}} |
+    | {{gr|UNKNOWN}} | {{g|TRUE}} | {{gr|UNKNOWN}} | {{g|TRUE}} | {{gr|UNKNOWN}} |
+    | {{gr|UNKNOWN}} | {{r|FALSE}} | {{r|FALSE}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} |
+    | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} | {{gr|UNKNOWN}} |
+
+    Snadno si to zapamatuješ, když si UNKNOWN představíš jako „možná“.
+
+    - `FALSE AND možná` = FALSE (k nepravdivosti AND stačí jedna nepravdivá část).
+    - `TRUE OR možná` = TRUE (k pravdivosti OR stačí jedna pravdivá část).
+    - Ve všech ostatních případech s „možná“ vyjde „možná“.
+
+examples:
+  - id: null-compare
+    intro:
+      en: |
+        Open **More detail** above for the full truth table of three-valued logic.
+
+        ## Comparisons and calculations with NULL
+
+        - If one side of a comparison (`=`, `<>`, `<`, `>`, `<=`, `>=`) is NULL, the result is UNKNOWN.
+        - If one part of an arithmetic expression is NULL, the result is NULL: `NULL + 5` = NULL, `NULL * 0` = NULL.
+        - Even `NULL = NULL` is UNKNOWN, not TRUE! (Two unknown salaries are not necessarily the same.)
+      cs: |
+        Úplnou pravdivostní tabulku tříhodnotové logiky najdeš výše v části **Podrobněji**.
+
+        ## Porovnávání a výpočty s NULL
+
+        - Když je jedna strana porovnání (`=`, `<>`, `<`, `>`, `<=`, `>=`) NULL, výsledek je UNKNOWN.
+        - Když je NULL některá část aritmetického výrazu, výsledek je NULL: `NULL + 5` = NULL, `NULL * 0` = NULL.
+        - Dokonce i `NULL = NULL` je UNKNOWN, ne TRUE! (Dva neznámé platy nemusí být stejné.)
+    task: {en: Try comparisons and calculations with NULL., cs: Vyzkoušej porovnání a výpočty s NULL.}
+    sql: |
+      SELECT NULL = NULL   AS null_equals_null,
+             NULL + 5      AS null_plus_5,
+             'A' || NULL || 'B' AS text_with_null;
+    result:
+      highlight:
+        - {cells: {column: [null_equals_null, null_plus_5, text_with_null], color: grey}}
+    boxes:
+      - type: remember
+        title: {en: WHERE keeps only TRUE, cs: WHERE nechá jen TRUE}
+        text:
+          en: "A row goes to the result only if the WHERE condition is **TRUE**. Rows where the condition is FALSE **or UNKNOWN** are thrown away."
+          cs: "Řádek se dostane do výsledku, jen když je podmínka ve WHERE **TRUE**. Řádky, kde je podmínka FALSE **nebo UNKNOWN**, vypadnou."
+      - type: oracle
+        title: {en: Joining texts with NULL, cs: Spojování textů s NULL}
+        text:
+          en: |
+            - By the standard, `'A' || NULL || 'B'` is NULL – and PostgreSQL follows it.
+            - Oracle treats NULL in text as an empty text, so in Oracle the result is `'AB'`. (In Oracle, an empty text `''` even **is** NULL.)
+            - In PostgreSQL you can get `'AB'` with `CONCAT('A', NULL, 'B')` – this function skips NULL values.
+          cs: |
+            - Podle normy je `'A' || NULL || 'B'` NULL – a PostgreSQL to dodržuje.
+            - Oracle bere NULL v textu jako prázdný text, takže v Oracle vyjde `'AB'`. (V Oracle prázdný text `''` dokonce **je** NULL.)
+            - V PostgreSQL dostaneš `'AB'` funkcí `CONCAT('A', NULL, 'B')` – ta hodnoty NULL přeskočí.
+
+  - id: null-wrong
+    intro:
+      en: |
+        ## How to test for NULL: IS NULL
+
+        Because `= NULL` never gives TRUE, there is a special operator: `IS NULL` and `IS NOT NULL`.
+      cs: |
+        ## Jak testovat NULL: IS NULL
+
+        Protože `= NULL` nikdy nedá TRUE, existuje speciální operátor: `IS NULL` a `IS NOT NULL`.
+    task:
+      en: "Find foreign employees (they do not have a Czech birth number). A typical mistake:"
+      cs: "Najdi zaměstnance-cizince (nemají české rodné číslo). Typická chyba:"
+    sql: "SELECT name FROM employee WHERE birth_number = NULL;   -- WRONG: always empty"
+    result:
+      caption: {en: Result of the wrong query, cs: Výsledek chybného dotazu}
+
+  - id: null-is-null
+    task: {en: Find foreign employees (correct)., cs: Najdi zaměstnance-cizince (správně).}
+    source:
+      sql: SELECT name, birth_number FROM employee ORDER BY personal_n;
+      caption: {en: "Source: employee", cs: "Zdroj: employee"}
+      highlight:
+        - {rows: "birth_number IS NULL", color: green, else: removed}
+    sql: |
+      SELECT name, birth_number
+      FROM employee
+      WHERE birth_number {{g|IS NULL}};
+    after:
+      en: "Other tests: `IS NOT NULL`, and for logical values `IS TRUE`, `IS NOT TRUE`, `IS FALSE`, `IS NOT FALSE`, `IS UNKNOWN`. These tests never return UNKNOWN – they always return TRUE or FALSE."
+      cs: "Další testy: `IS NOT NULL` a pro logické hodnoty `IS TRUE`, `IS NOT TRUE`, `IS FALSE`, `IS NOT FALSE`, `IS UNKNOWN`. Tyto testy nikdy nevrátí UNKNOWN – vždy vrátí TRUE nebo FALSE."
+
+  - id: null-not-returned
+    task:
+      en: "List copies that have not been returned yet (the return date is missing)."
+      cs: "Vypiš kopie, které ještě nebyly vráceny (chybí datum vrácení)."
+    sql: |
+      SELECT copy_n, customer_n, date_r
+      FROM rental
+      WHERE date_r IS NULL;
+
+  - id: null-coalesce
+    intro:
+      en: |
+        ## Replacing NULL with a value: COALESCE
+
+        `COALESCE(a, b, c, …)` returns the **first value that is not NULL**. The most common use is
+        `COALESCE(column, 0)` – "if the value is missing, use 0".
+      cs: |
+        ## Náhrada NULL hodnotou: COALESCE
+
+        `COALESCE(a, b, c, …)` vrátí **první hodnotu, která není NULL**. Nejčastěji se používá
+        `COALESCE(sloupec, 0)` – „když hodnota chybí, použij 0“.
+    task:
+      en: "Show the salaries of foreign employees in euros. An employee without a salary should have 0."
+      cs: "Vypiš platy zaměstnanců-cizinců v eurech. Zaměstnanec bez platu má mít 0."
+    sql: |
+      SELECT name,
+             salary / 25              AS salary_eur,
+             {{y|COALESCE(salary, 0)}} / 25 AS salary_eur_0
+      FROM employee
+      WHERE birth_number IS NULL;   -- foreigners
+    result:
+      highlight:
+        - {cells: {column: salary_eur_0, color: yellow}}
+    boxes:
+      - type: tip
+        title: {en: Practical advice, cs: Praktická rada}
+        text:
+          en: |
+            - Think about NULL in every query: "What happens if this column is empty?"
+            - Use `IS NULL` / `IS NOT NULL` for testing and `COALESCE` for replacing.
+            - When designing tables, use `NOT NULL` for columns that must always be filled.
+          cs: |
+            - U každého dotazu mysli na NULL: „Co se stane, když je tento sloupec prázdný?“
+            - K testování používej `IS NULL` / `IS NOT NULL`, k nahrazení `COALESCE`.
+            - Při návrhu tabulek dej `NOT NULL` sloupcům, které musí být vždy vyplněné.
+
+exercises:
+  - id: null-ex-1
+    task: {en: Find employees whose salary is not known., cs: Najdi zaměstnance, jejichž plat není znám.}
+    solution: |
+      SELECT personal_n, name
+      FROM employee
+      WHERE salary IS NULL;
+    hint: {en: "`= NULL` does not work.", cs: "`= NULL` nefunguje."}
+  - id: null-ex-2
+    task: {en: Find rentals whose price is known and lower than 100 CZK., cs: Najdi výpůjčky, jejichž cena je známá a nižší než 100 Kč.}
+    solution: |
+      SELECT *
+      FROM rental
+      WHERE price < 100;
+    note:
+      en: "`price IS NOT NULL` is not needed: for a NULL price the condition `price < 100` is UNKNOWN, and the row is not returned anyway."
+      cs: "`price IS NOT NULL` není potřeba: pro cenu NULL je podmínka `price < 100` UNKNOWN a řádek se stejně nevrátí."
+  - id: null-ex-3
+    task:
+      en: "List all rentals (`copy_n`, `customer_n`); instead of a missing price show 0 in a column called `price_0`."
+      cs: "Vypiš všechny výpůjčky (`copy_n`, `customer_n`); místo chybějící ceny ukaž 0 ve sloupci `price_0`."
+    solution: |
+      SELECT copy_n, customer_n, COALESCE(price, 0) AS price_0
+      FROM rental;
+    hint: {en: "COALESCE(price, 0)", cs: "COALESCE(price, 0)"}
+  - id: null-ex-4
+    task:
+      en: "Find employees whose salary is NOT 32000 (`name`, `salary`). Will Müller H. (salary NULL) be in the result? Why?"
+      cs: "Najdi zaměstnance, jejichž plat NENÍ 32000 (`name`, `salary`). Bude ve výsledku Müller H. (plat NULL)? Proč?"
+    solution: |
+      SELECT name, salary
+      FROM employee
+      WHERE salary <> 32000;
+    note:
+      en: "Müller H. is not in the result: `NULL <> 32000` is UNKNOWN, and WHERE keeps only TRUE. If you want him too, add `OR salary IS NULL`."
+      cs: "Müller H. ve výsledku není: `NULL <> 32000` je UNKNOWN a WHERE nechá jen TRUE. Pokud ho chceš také, přidej `OR salary IS NULL`."
