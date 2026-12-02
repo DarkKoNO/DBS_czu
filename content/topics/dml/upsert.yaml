@@ -1,0 +1,146 @@
+id: upsert
+group: dml
+title: {en: "Insert or update? UPSERT (ON CONFLICT) and MERGE", cs: "Vložit, nebo změnit? UPSERT (ON CONFLICT) a MERGE"}
+tables: [customer]
+lecture: "Study material 15.4"
+
+overview:
+  what:
+    en: "An **upsert** (update + insert) is one command that says: \"if the row exists, update it; otherwise insert it\". PostgreSQL and SQLite write it as `INSERT … ON CONFLICT`, the SQL standard (and Oracle) as `MERGE`."
+    cs: "**Upsert** (update + insert) je jeden příkaz, který říká: „když řádek existuje, změň ho; jinak ho vlož“. PostgreSQL a SQLite ho píšou jako `INSERT … ON CONFLICT`, standard SQL (a Oracle) jako `MERGE`."
+  why:
+    en: "Without it we would first have to find out whether the row exists (SELECT) and then run INSERT or UPDATE – two commands, and between them somebody else could insert the same row."
+    cs: "Bez něj bychom museli nejdřív zjistit, zda řádek existuje (SELECT), a pak spustit INSERT nebo UPDATE – dva příkazy, a mezi nimi by stejný řádek mohl vložit někdo jiný."
+  when:
+    en: "When loading data that may already be in the table (imports, synchronisation, \"save\" in an application)."
+    cs: "Při nahrávání dat, která už v tabulce být mohou (importy, synchronizace, „uložit“ v aplikaci)."
+
+theory:
+  en: |
+    ```sql
+    INSERT INTO table (columns) VALUES (...)
+    ON CONFLICT (key columns)
+    DO UPDATE SET column = EXCLUDED.column     -- EXCLUDED = the new row that could not be inserted
+    -- or:  DO NOTHING
+    ```
+
+    The conflict is detected by a **primary key or UNIQUE** constraint on the listed columns.
+  cs: |
+    ```sql
+    INSERT INTO tabulka (sloupce) VALUES (...)
+    ON CONFLICT (klíčové sloupce)
+    DO UPDATE SET sloupec = EXCLUDED.sloupec   -- EXCLUDED = nový řádek, který nešel vložit
+    -- nebo:  DO NOTHING
+    ```
+
+    Konflikt se pozná podle **primárního klíče nebo omezení UNIQUE** na uvedených sloupcích.
+
+examples:
+  - id: upsert-update
+    doc_check: false
+    title: {en: "The row exists → UPDATE", cs: "Řádek existuje → UPDATE"}
+    task:
+      en: "Store the customer 105 with a new address – he may or may not exist yet."
+      cs: "Ulož zákazníka 105 s novou adresou – může, ale nemusí už existovat."
+    sql: |
+      INSERT INTO customer (customer_n, name, address)
+      VALUES (105, 'Procházka T.', 'Kolín, Husova 5')
+      {{y|ON CONFLICT (customer_n)
+      DO UPDATE SET address = EXCLUDED.address}};  -- EXCLUDED = the new row
+
+      SELECT * FROM customer WHERE customer_n = 105;
+    result:
+      caption: {en: "Customer 105 already existed, so his address was updated", cs: "Zákazník 105 už existoval, proto se změnila jeho adresa"}
+      highlight:
+        - {cells: {column: address, color: yellow}}
+      legend:
+        en: "Yellow: the value taken from `EXCLUDED` (the original address was Kolín, Husova 3)."
+        cs: "Žlutě: hodnota převzatá z `EXCLUDED` (původní adresa byla Kolín, Husova 3)."
+
+  - id: upsert-insert
+    doc_check: false
+    title: {en: "The row does not exist → INSERT", cs: "Řádek neexistuje → INSERT"}
+    task: {en: "The same command for a new customer 109.", cs: "Stejný příkaz pro nového zákazníka 109."}
+    sql: |
+      INSERT INTO customer (customer_n, name, address)
+      VALUES (109, 'Malá J.', 'Kolín, Husova 9')
+      ON CONFLICT (customer_n)
+      DO UPDATE SET address = EXCLUDED.address;
+
+      SELECT * FROM customer ORDER BY customer_n;
+    result:
+      highlight:
+        - {rows: "customer_n = 109", color: yellow}
+      legend:
+        en: "Yellow: there was no conflict, so the row was simply inserted."
+        cs: "Žlutě: konflikt nenastal, řádek se prostě vložil."
+
+  - id: upsert-nothing
+    doc_check: false
+    title: {en: "DO NOTHING", cs: "DO NOTHING"}
+    task:
+      en: "Insert the customer 101 only if he does not exist yet – otherwise do nothing (and do not report an error)."
+      cs: "Vlož zákazníka 101, jen pokud ještě neexistuje – jinak nedělej nic (a nehlas chybu)."
+    sql: |
+      INSERT INTO customer (customer_n, name)
+      VALUES (101, 'Duplicate D.')
+      {{y|ON CONFLICT (customer_n) DO NOTHING}};
+
+      SELECT * FROM customer WHERE customer_n = 101;
+    after:
+      en: "The original row stays unchanged. Without `ON CONFLICT` the same INSERT fails with a primary key error (see *INSERT*)."
+      cs: "Původní řádek zůstane beze změny. Bez `ON CONFLICT` stejný INSERT skončí chybou primárního klíče (viz *INSERT*)."
+
+  - id: upsert-merge
+    doc_check: false
+    title: {en: "The standard way: MERGE", cs: "Standardní způsob: MERGE"}
+    intro:
+      en: "`MERGE` compares a target table with a source (a table, a query or `VALUES`) and says what to do with matching and non-matching rows. It is supported by Oracle and PostgreSQL 15+, not by SQLite."
+      cs: "`MERGE` porovná cílovou tabulku se zdrojem (tabulkou, dotazem nebo `VALUES`) a řekne, co udělat se shodnými a neshodnými řádky. Podporuje ho Oracle a PostgreSQL 15+, SQLite ne."
+    task: {en: "The upsert of the customer 105 written with MERGE.", cs: "Upsert zákazníka 105 zapsaný pomocí MERGE."}
+    sql: |
+      MERGE INTO customer c
+      USING (VALUES (105, 'Procházka T.', 'Kolín, Husova 5')) AS n (customer_n, name, address)
+      ON (c.customer_n = n.customer_n)
+      WHEN MATCHED THEN
+          UPDATE SET address = n.address
+      WHEN NOT MATCHED THEN
+          INSERT (customer_n, name, address) VALUES (n.customer_n, n.name, n.address);
+    engines: [postgres]
+    stored_result:
+      message: "MERGE 1"
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite does not know `MERGE` – use `INSERT … ON CONFLICT`. The message above comes from PostgreSQL (1 row merged)."
+          cs: "SQLite `MERGE` nezná – použij `INSERT … ON CONFLICT`. Hlášení výše pochází z PostgreSQL (1 sloučený řádek)."
+      - type: oracle
+        text:
+          en: "Oracle has no `ON CONFLICT`; use `MERGE`. In Oracle the source is usually written as `USING (SELECT 105 AS customer_n, … FROM dual) n`."
+          cs: "Oracle `ON CONFLICT` nemá; použij `MERGE`. V Oracle se zdroj obvykle píše jako `USING (SELECT 105 AS customer_n, … FROM dual) n`."
+
+exercises:
+  - id: upsert-ex-1
+    doc_check: false
+    task:
+      en: "Store the customer 106, Kučera R., with the address 'Brno, Česká 14': if he exists, change only the address; otherwise insert him."
+      cs: "Ulož zákazníka 106, Kučera R., s adresou 'Brno, Česká 14': pokud existuje, změň jen adresu; jinak ho vlož."
+    solution: |
+      INSERT INTO customer (customer_n, name, address)
+      VALUES (106, 'Kučera R.', 'Brno, Česká 14')
+      ON CONFLICT (customer_n)
+      DO UPDATE SET address = EXCLUDED.address;
+    check_query: SELECT * FROM customer ORDER BY customer_n;
+    hint: {en: "`ON CONFLICT (customer_n) DO UPDATE SET address = EXCLUDED.address`", cs: "`ON CONFLICT (customer_n) DO UPDATE SET address = EXCLUDED.address`"}
+  - id: upsert-ex-2
+    doc_check: false
+    task:
+      en: "Insert the customers 101 'Novák J.' and 110 'Veselý O.' (only numbers and names) with one command; an existing customer must stay unchanged and no error may occur."
+      cs: "Vlož zákazníky 101 'Novák J.' a 110 'Veselý O.' (jen čísla a jména) jedním příkazem; existující zákazník musí zůstat beze změny a nesmí nastat chyba."
+    solution: |
+      INSERT INTO customer (customer_n, name)
+      VALUES (101, 'Novák J.'), (110, 'Veselý O.')
+      ON CONFLICT (customer_n) DO NOTHING;
+    check_query: SELECT * FROM customer ORDER BY customer_n;
+    hint: {en: "`DO NOTHING` skips the rows in conflict and inserts the others.", cs: "`DO NOTHING` přeskočí řádky v konfliktu a ostatní vloží."}

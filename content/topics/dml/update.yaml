@@ -1,0 +1,172 @@
+id: update
+group: dml
+title: {en: "Changing values: UPDATE", cs: "Změna hodnot: UPDATE"}
+tables: [customer, rental, employee]
+lecture: "L8; study material 15.2"
+
+overview:
+  what:
+    en: "`UPDATE` changes values in existing rows. `SET` says what the new values are, `WHERE` says which rows are changed."
+    cs: "`UPDATE` mění hodnoty v existujících řádcích. `SET` říká, jaké jsou nové hodnoty, `WHERE` říká, které řádky se změní."
+  why:
+    en: "Data changes over time: a customer moves or gets married, prices go up, a rented copy is returned."
+    cs: "Data se v čase mění: zákazník se přestěhuje nebo vdá, ceny rostou, půjčená kopie se vrátí."
+  when:
+    en: "Whenever existing rows must change. Almost always **with WHERE** – without it, all rows of the table are changed."
+    cs: "Kdykoli se musí změnit existující řádky. Téměř vždy **s WHERE** – bez něj se změní všechny řádky tabulky."
+
+theory:
+  en: |
+    ```sql
+    UPDATE table
+    SET column1 = expression1 [, column2 = expression2 ...]
+    [WHERE condition];
+    ```
+  cs: |
+    ```sql
+    UPDATE tabulka
+    SET sloupec1 = výraz1 [, sloupec2 = výraz2 ...]
+    [WHERE podmínka];
+    ```
+
+examples:
+  - id: update-name
+    doc_check: false
+    title: {en: "Changing one row", cs: "Změna jednoho řádku"}
+    task:
+      en: "The customer Černá M. got married and is now called Gotzová M. Change her name."
+      cs: "Zákaznice Černá M. se vdala a jmenuje se nyní Gotzová M. Změň její jméno."
+    sql: |
+      UPDATE customer
+      SET name = 'Gotzová M.'
+      WHERE {{g|customer_n = 104}};
+
+      SELECT * FROM customer ORDER BY customer_n;
+    result:
+      caption: {en: "Table customer after the command", cs: "Tabulka customer po provedení příkazu"}
+      highlight:
+        - {cells: {column: name, where: "customer_n = 104", color: yellow}}
+      legend:
+        en: "Yellow: the changed value."
+        cs: "Žlutě: změněná hodnota."
+    boxes:
+      - type: tip
+        title: {en: "Identify the row by its key", cs: "Řádek urči podle klíče"}
+        text:
+          en: "We used the **primary key** (`customer_n = 104`) in WHERE, not the name. There could be two customers called Černá M. – a condition on the key always hits exactly the one row we want."
+          cs: "Ve WHERE jsme použili **primární klíč** (`customer_n = 104`), ne jméno. Zákaznice Černá M. mohou být dvě – podmínka na klíč vždy zasáhne právě ten jeden řádek, který chceme."
+
+  - id: update-all-prices
+    doc_check: false
+    title: {en: "A new value computed from the old one", cs: "Nová hodnota spočítaná ze staré"}
+    task: {en: "Raise all rental prices by 10 %.", cs: "Zvyš všechny ceny výpůjček o 10 %."}
+    sql: |
+      UPDATE rental
+      SET price = {{y|price * 1.1}};
+
+      SELECT copy_n, customer_n, price FROM rental ORDER BY copy_n;
+    result:
+      highlight:
+        - {cells: {column: price, color: yellow}}
+      legend:
+        en: "Yellow: every price was changed – the UPDATE has no WHERE."
+        cs: "Žlutě: změnila se každá cena – UPDATE nemá WHERE."
+    after:
+      en: "Without WHERE, **all rows** are changed. NULL stays NULL (NULL × 1.1 = NULL)."
+      cs: "Bez WHERE se změní **všechny řádky**. NULL zůstane NULL (NULL × 1,1 = NULL)."
+    boxes:
+      - type: warning
+        title: {en: "First SELECT, then UPDATE", cs: "Nejdřív SELECT, pak UPDATE"}
+        text:
+          en: "Before running UPDATE or DELETE, run a `SELECT` with **the same WHERE** and check which rows it returns. Only then change the command to UPDATE."
+          cs: "Než spustíš UPDATE nebo DELETE, spusť `SELECT` se **stejným WHERE** a zkontroluj, které řádky vrátí. Teprve pak příkaz změň na UPDATE."
+
+  - id: update-more-columns
+    doc_check: false
+    title: {en: "More columns at once", cs: "Více sloupců najednou"}
+    task:
+      en: "The copy 2 was returned today (2026-12-02) and the price was set to 80. Change both columns of its rental."
+      cs: "Kopie 2 byla dnes (2026-12-02) vrácena a cena byla stanovena na 80. Změň oba sloupce její výpůjčky."
+    sql: |
+      UPDATE rental
+      SET date_r = '2026-12-02', {{y|price = 80}}
+      WHERE copy_n = 2;
+
+      SELECT * FROM rental WHERE copy_n = 2;
+    result:
+      highlight:
+        - {cells: {column: date_r, color: yellow}}
+        - {cells: {column: price, color: yellow}}
+      legend:
+        en: "Yellow: the values set by the command (the price was already 80)."
+        cs: "Žlutě: hodnoty nastavené příkazem (cena už 80 byla)."
+
+  - id: update-subquery
+    doc_check: false
+    title: {en: "UPDATE with a subquery", cs: "UPDATE s poddotazem"}
+    task:
+      en: "Add a column number_of_rentals to the table customer and fill it once with the correct values."
+      cs: "Přidej do tabulky customer sloupec number_of_rentals a jednorázově ho naplň správnými hodnotami."
+    sql: |
+      ALTER TABLE customer ADD number_of_rentals INTEGER;  -- new empty column
+
+      UPDATE customer AS C
+      SET number_of_rentals = {{b|(SELECT COUNT(*)
+                               FROM rental R
+                               WHERE R.customer_n = C.customer_n)}};
+
+      SELECT * FROM customer ORDER BY customer_n;
+    result:
+      highlight:
+        - {cells: {column: number_of_rentals, color: yellow}}
+      legend:
+        en: "Yellow: values computed by the correlated subquery, separately for each customer."
+        cs: "Žlutě: hodnoty spočítané korelovaným poddotazem, pro každého zákazníka zvlášť."
+    boxes:
+      - type: warning
+        title: {en: "Redundant data", cs: "Redundantní data"}
+        text:
+          en: "`number_of_rentals` can always be computed from the table `rental` – it is **redundant**. After the next rental the stored number will be wrong. If you store such values, you must keep them up to date (e.g. with **triggers**). Usually it is better to compute them in a query or a view."
+          cs: "`number_of_rentals` lze vždy spočítat z tabulky `rental` – je **redundantní**. Po další výpůjčce bude uložené číslo špatně. Pokud takové hodnoty ukládáš, musíš je udržovat aktuální (např. **triggery**). Obvykle je lepší je počítat v dotazu nebo v pohledu."
+      - type: engine
+        engine: sqlite
+        text:
+          en: "The study material writes `UPDATE customer C` (alias without AS). PostgreSQL accepts both forms, SQLite only `UPDATE customer AS C`."
+          cs: "Studijní materiál píše `UPDATE customer C` (alias bez AS). PostgreSQL přijme oba zápisy, SQLite jen `UPDATE customer AS C`."
+
+exercises:
+  - id: update-ex-1
+    task:
+      en: "The employee Bílá S. got a raise of 1500 CZK. Change her salary (use her personal number 5). Show her row."
+      cs: "Zaměstnankyně Bílá S. dostala přidáno 1500 Kč. Změň její plat (použij její osobní číslo 5). Zobraz její řádek."
+    solution: |
+      UPDATE employee
+      SET salary = salary + 1500
+      WHERE personal_n = 5;
+
+      SELECT * FROM employee WHERE personal_n = 5;
+    check_query: SELECT * FROM employee WHERE personal_n = 5;
+    hint: {en: "`SET salary = salary + 1500` and WHERE on the primary key.", cs: "`SET salary = salary + 1500` a WHERE na primární klíč."}
+  - id: update-ex-2
+    task:
+      en: "All rentals without a price should have the price 50. Change them and show the table rental."
+      cs: "Všechny výpůjčky bez ceny mají mít cenu 50. Změň je a zobraz tabulku rental."
+    solution: |
+      UPDATE rental
+      SET price = 50
+      WHERE price IS NULL;
+
+      SELECT * FROM rental ORDER BY copy_n;
+    check_query: SELECT * FROM rental ORDER BY copy_n;
+    hint: {en: "`WHERE price = NULL` never finds anything – use `IS NULL`.", cs: "`WHERE price = NULL` nikdy nic nenajde – použij `IS NULL`."}
+  - id: update-ex-3
+    doc_check: false
+    task:
+      en: "The customers living at Praha 4, Na Pankráci 5 moved to Praha 4, Na Pankráci 7. Change their address."
+      cs: "Zákazníci bydlící na adrese Praha 4, Na Pankráci 5 se přestěhovali na Praha 4, Na Pankráci 7. Změň jejich adresu."
+    solution: |
+      UPDATE customer
+      SET address = 'Praha 4, Na Pankráci 7'
+      WHERE address = 'Praha 4, Na Pankráci 5';
+    check_query: SELECT * FROM customer ORDER BY customer_n;
+    hint: {en: "Two customers live there – one UPDATE changes both.", cs: "Bydlí tam dva zákazníci – jeden UPDATE změní oba."}

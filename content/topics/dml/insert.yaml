@@ -1,0 +1,210 @@
+id: insert
+group: dml
+title: {en: "Adding rows: INSERT", cs: "Přidání řádků: INSERT"}
+tables: [customer, copy, movie, actor]
+lecture: "L8; study material 15.1"
+
+overview:
+  what:
+    en: "`INSERT` adds new rows to a table – either rows written directly with `VALUES`, or all rows returned by a `SELECT`."
+    cs: "`INSERT` přidá do tabulky nové řádky – buď řádky zapsané přímo pomocí `VALUES`, nebo všechny řádky, které vrátí `SELECT`."
+  why:
+    en: "Until now we only **read** data. Every new customer, movie or rental gets into the database with an INSERT."
+    cs: "Dosud jsme data jen **četli**. Každý nový zákazník, film nebo výpůjčka se do databáze dostane příkazem INSERT."
+  when:
+    en: "Whenever new data appears. `INSERT … SELECT` when the new rows can be computed from data that is already in the database."
+    cs: "Kdykoli vzniknou nová data. `INSERT … SELECT`, když se nové řádky dají spočítat z dat, která už v databázi jsou."
+
+theory:
+  en: |
+    ```sql
+    INSERT INTO table [(column1, column2, ...)]
+    VALUES (value1, value2, ...) [, (value1, value2, ...) ...];
+
+    INSERT INTO table [(columns)]
+    SELECT ...;
+    ```
+  cs: |
+    ```sql
+    INSERT INTO tabulka [(sloupec1, sloupec2, ...)]
+    VALUES (hodnota1, hodnota2, ...) [, (hodnota1, hodnota2, ...) ...];
+
+    INSERT INTO tabulka [(sloupce)]
+    SELECT ...;
+    ```
+
+boxes:
+  - type: remember
+    title: {en: "Changes, transactions and constraints", cs: "Změny, transakce a integritní omezení"}
+    text:
+      en: |
+        - Changes are not final until they are **confirmed** with `COMMIT` (or cancelled with `ROLLBACK`) – see *Transactions – TCL*.
+        - Many tools (pgAdmin, psql, DBeaver) work in **autocommit** mode: every command is committed right after it runs.
+        - During every INSERT, UPDATE and DELETE the database checks all **integrity constraints** (primary keys, foreign keys, NOT NULL, CHECK …). If a constraint would be broken, the command fails and nothing is changed.
+      cs: |
+        - Změny nejsou trvalé, dokud je **nepotvrdíš** příkazem `COMMIT` (nebo nezrušíš příkazem `ROLLBACK`) – viz *Transakce – TCL*.
+        - Mnoho nástrojů (pgAdmin, psql, DBeaver) pracuje v režimu **autocommit**: každý příkaz se potvrdí hned po provedení.
+        - Při každém INSERT, UPDATE a DELETE databáze kontroluje všechna **integritní omezení** (primární klíče, cizí klíče, NOT NULL, CHECK …). Kdyby se omezení porušilo, příkaz selže a nic se nezmění.
+  - type: tip
+    title: {en: "Your own copy of the database", cs: "Tvoje vlastní kopie databáze"}
+    text:
+      en: "The tables shown on this page are computed on an unchanged database. When you click **Edit and run**, the command runs in your own copy (sandbox) – the changes stay there. You can restore the original data in *Settings*."
+      cs: "Tabulky na této stránce jsou spočítané nad nezměněnou databází. Když klikneš na **Upravit a spustit**, příkaz poběží ve tvé vlastní kopii (sandboxu) – změny tam zůstanou. Původní data obnovíš v *Nastavení*."
+
+examples:
+  - id: insert-customer
+    doc_check: false
+    title: {en: "Adding one row", cs: "Přidání jednoho řádku"}
+    task: {en: "Add a new customer. Then show the table customer.", cs: "Přidej nového zákazníka. Pak zobraz tabulku customer."}
+    sql: |
+      INSERT INTO customer (customer_n, name, address)
+      VALUES (107, 'Nováková E.', 'Praha 10, Ruská 8');
+
+      SELECT * FROM customer ORDER BY customer_n;
+    result:
+      caption: {en: "Table customer after the command", cs: "Tabulka customer po provedení příkazu"}
+      highlight:
+        - {rows: "customer_n = 107", color: yellow}
+      legend:
+        en: "Yellow: the new row."
+        cs: "Žlutě: nový řádek."
+    after:
+      en: |
+        - The list of columns after the table name is optional, but **always write it**. Then the order of the values is clear, and the command still works when a column is added to the table later.
+        - Columns that are not listed get their **DEFAULT** value, or NULL.
+      cs: |
+        - Seznam sloupců za názvem tabulky je nepovinný, ale **vždy ho piš**. Pořadí hodnot je pak jasné a příkaz funguje, i když do tabulky později přibude sloupec.
+        - Sloupce, které neuvedeš, dostanou svou hodnotu **DEFAULT**, nebo NULL.
+
+  - id: insert-required
+    doc_check: false
+    title: {en: "Only some columns", cs: "Jen některé sloupce"}
+    task:
+      en: "Add a customer with only the required columns (the address will be NULL)."
+      cs: "Přidej zákazníka jen s povinnými sloupci (adresa bude NULL)."
+    sql: |
+      INSERT INTO customer (customer_n, name)
+      VALUES (108, 'Horák P.');
+
+      SELECT * FROM customer WHERE customer_n = 108;
+    result:
+      caption: {en: "The new row", cs: "Nový řádek"}
+      highlight:
+        - {cells: {column: address, color: yellow}}
+      legend:
+        en: "Yellow: the column was not listed in the INSERT, so it got NULL."
+        cs: "Žlutě: sloupec nebyl v INSERT uveden, proto dostal NULL."
+
+  - id: insert-more-rows
+    doc_check: false
+    title: {en: "More rows at once", cs: "Více řádků najednou"}
+    task: {en: "Add two new actors with one command.", cs: "Přidej dva nové herce jedním příkazem."}
+    sql: |
+      INSERT INTO actor (actor_n, name, address, specialization)
+      VALUES {{y|(8, 'Haas H.', 'Praha', 'drama'),}}
+             {{y|(9, 'Burian V.', 'Praha', 'comedy')}};
+
+      SELECT * FROM actor ORDER BY actor_n;
+    result:
+      highlight:
+        - {rows: "actor_n >= 8", color: yellow}
+      legend:
+        en: "Yellow: the two new rows."
+        cs: "Žlutě: dva nové řádky."
+
+  - id: insert-duplicate-key
+    doc_check: false
+    title: {en: "When an INSERT fails", cs: "Když INSERT selže"}
+    intro:
+      en: "The database refuses rows that break an integrity constraint – and nothing is inserted."
+      cs: "Databáze odmítne řádky, které porušují integritní omezení – a nevloží se nic."
+    task: {en: "A customer with a number that already exists (primary key):", cs: "Zákazník s číslem, které už existuje (primární klíč):"}
+    sql: |
+      INSERT INTO customer (customer_n, name) VALUES ({{r|101}}, 'Duplicate D.');
+    expect_error: true
+
+  - id: insert-fk-error
+    doc_check: false
+    task:
+      en: "A copy of a movie that does not exist in the table `movie` (foreign key):"
+      cs: "Kopie filmu, který v tabulce `movie` neexistuje (cizí klíč):"
+    sql: |
+      INSERT INTO copy (copy_n, name_m) VALUES (9, {{r|'Kolja'}});
+    expect_error: true
+
+  - id: insert-select
+    doc_check: false
+    title: {en: "INSERT … SELECT", cs: "INSERT … SELECT"}
+    intro:
+      en: "Instead of `VALUES` we can write a `SELECT` – all rows it returns are inserted. First we create a table for the result (see *CREATE TABLE*), then we fill it:"
+      cs: "Místo `VALUES` můžeme napsat `SELECT` – vloží se všechny řádky, které vrátí. Nejdřív vytvoříme tabulku pro výsledek (viz *CREATE TABLE*), pak ji naplníme:"
+    task: {en: "Store the number of copies of each movie in a new table.", cs: "Ulož počet kopií každého filmu do nové tabulky."}
+    sql: |
+      CREATE TABLE copies_count (
+          name_m  VARCHAR(40),
+          cnt     INTEGER
+      );
+
+      INSERT INTO copies_count (name_m, cnt)
+      {{y|SELECT name_m, COUNT(*)
+      FROM copy
+      GROUP BY name_m}};
+
+      SELECT * FROM copies_count ORDER BY name_m;
+    result:
+      caption: {en: "Table copies_count", cs: "Tabulka copies_count"}
+
+  - id: insert-create-as
+    doc_check: false
+    title: {en: "CREATE TABLE … AS SELECT", cs: "CREATE TABLE … AS SELECT"}
+    task:
+      en: "Both steps with one command – the column names and types are taken from the query."
+      cs: "Oba kroky jedním příkazem – názvy a typy sloupců se převezmou z dotazu."
+    sql: |
+      CREATE TABLE copies_count AS
+      SELECT name_m, COUNT(*) AS cnt
+      FROM copy
+      GROUP BY name_m;
+
+      SELECT * FROM copies_count ORDER BY name_m;
+    boxes:
+      - type: warning
+        text:
+          en: "Such a table is a **copy** of the data at this moment. When new copies are added later, `copies_count` does not change. If you want an always up-to-date result, use a **view** (see *CREATE VIEW*)."
+          cs: "Taková tabulka je **kopie** dat v tomto okamžiku. Když později přibudou nové kopie, `copies_count` se nezmění. Pokud chceš vždy aktuální výsledek, použij **pohled** (viz *CREATE VIEW*)."
+
+exercises:
+  - id: insert-ex-1
+    task:
+      en: "Insert a new movie 'Hej rup!' directed by 'Frič M.' in 1934. Then show all movies by Frič M."
+      cs: "Vlož nový film 'Hej rup!' režiséra 'Frič M.' z roku 1934. Pak zobraz všechny filmy Friče M."
+    solution: |
+      INSERT INTO movie (name_m, director, year)
+      VALUES ('Hej rup!', 'Frič M.', 1934);
+
+      SELECT * FROM movie WHERE director = 'Frič M.' ORDER BY year;
+    check_query: SELECT * FROM movie WHERE director = 'Frič M.' ORDER BY year;
+    hint: {en: "`INSERT INTO movie (name_m, director, year) VALUES (…);`", cs: "`INSERT INTO movie (name_m, director, year) VALUES (…);`"}
+    note:
+      en: "The check runs `SELECT * FROM movie WHERE director = 'Frič M.'` after your command. Nothing is stored – the check is rolled back."
+      cs: "Kontrola po tvém příkazu spustí `SELECT * FROM movie WHERE director = 'Frič M.'`. Nic se neuloží – kontrola se vrátí zpět (ROLLBACK)."
+  - id: insert-ex-2
+    doc_check: false
+    task:
+      en: "Insert the actor number 8, Haas H., from Praha, specialization drama ([[actor]])."
+      cs: "Vlož herce číslo 8, Haas H., z Prahy, specializace drama ([[actor]])."
+    solution: |
+      INSERT INTO actor (actor_n, name, address, specialization)
+      VALUES (8, 'Haas H.', 'Praha', 'drama');
+    check_query: SELECT * FROM actor ORDER BY actor_n;
+    hint: {en: "List all four columns and four values in the same order.", cs: "Uveď všechny čtyři sloupce a čtyři hodnoty ve stejném pořadí."}
+  - id: insert-ex-3
+    doc_check: false
+    task:
+      en: "Insert into [[copy]] the copies number 9 and 10 of the movie Rozina sebranec – with one INSERT command."
+      cs: "Vlož do [[copy]] kopie číslo 9 a 10 filmu Rozina sebranec – jedním příkazem INSERT."
+    solution: |
+      INSERT INTO copy (copy_n, name_m)
+      VALUES (9, 'Rozina sebranec'), (10, 'Rozina sebranec');
+    check_query: SELECT * FROM copy ORDER BY copy_n;
+    hint: {en: "More rows: `VALUES (…), (…)`.", cs: "Víc řádků: `VALUES (…), (…)`."}

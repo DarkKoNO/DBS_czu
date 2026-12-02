@@ -1,0 +1,135 @@
+id: delete
+group: dml
+title: {en: "Removing rows: DELETE", cs: "Odstranění řádků: DELETE"}
+tables: [reservation, movie, performance, rental]
+lecture: "L8; study material 15.3"
+
+overview:
+  what:
+    en: "`DELETE` removes the rows that satisfy the condition in `WHERE`. The table itself stays (even when it becomes empty)."
+    cs: "`DELETE` odstraní řádky, které splňují podmínku ve `WHERE`. Samotná tabulka zůstane (i když se vyprázdní)."
+  why:
+    en: "Data that is no longer valid must go: a cancelled reservation, a performance that will not take place."
+    cs: "Data, která už neplatí, musí pryč: zrušená rezervace, představení, které se nekoná."
+  when:
+    en: "Whenever rows must disappear. Almost always **with WHERE** – `DELETE FROM table;` deletes all rows. To delete the whole table (structure too) use `DROP TABLE`."
+    cs: "Kdykoli musí řádky zmizet. Téměř vždy **s WHERE** – `DELETE FROM tabulka;` smaže všechny řádky. Pro smazání celé tabulky (i se strukturou) použij `DROP TABLE`."
+
+theory:
+  en: |
+    ```sql
+    DELETE FROM table
+    [WHERE condition];
+    ```
+  cs: |
+    ```sql
+    DELETE FROM tabulka
+    [WHERE podmínka];
+    ```
+
+examples:
+  - id: delete-reservations
+    doc_check: false
+    title: {en: "Deleting some rows", cs: "Smazání některých řádků"}
+    task: {en: "Delete the reservations of the customer 102.", cs: "Smaž rezervace zákazníka 102."}
+    source:
+      sql: SELECT * FROM reservation ORDER BY customer_n, name_m;
+      caption: {en: "Before", cs: "Před"}
+      highlight:
+        - {rows: "customer_n <> 102", color: green, else: removed}
+      legend:
+        en: "Red, crossed out: the rows that satisfy WHERE are deleted. Green: the rows stay."
+        cs: "Červeně přeškrtnuté: řádky splňující WHERE se smažou. Zeleně: řádky zůstanou."
+    sql: |
+      DELETE FROM reservation
+      WHERE customer_n = 102;
+
+      SELECT * FROM reservation ORDER BY customer_n, name_m;
+    result:
+      caption: {en: "After", cs: "Po"}
+    layout: side-by-side
+    boxes:
+      - type: warning
+        title: {en: "DELETE without WHERE deletes everything", cs: "DELETE bez WHERE smaže všechno"}
+        text:
+          en: |
+            - `DELETE FROM reservation;` deletes **all rows** of the table (the empty table stays).
+            - Before running UPDATE or DELETE, run a `SELECT` with **the same WHERE** and check which rows it returns. Then replace `SELECT *` by `DELETE`.
+          cs: |
+            - `DELETE FROM reservation;` smaže **všechny řádky** tabulky (prázdná tabulka zůstane).
+            - Než spustíš UPDATE nebo DELETE, spusť `SELECT` se **stejným WHERE** a zkontroluj, které řádky vrátí. Pak `SELECT *` nahraď slovem `DELETE`.
+
+  - id: delete-fk-error
+    doc_check: false
+    title: {en: "Rows that others refer to", cs: "Řádky, na které se jiné odkazují"}
+    task: {en: "Delete the movie Kristián.", cs: "Smaž film Kristián."}
+    sql: |
+      DELETE FROM movie WHERE name_m = 'Kristián';
+    expect_error: true
+    after:
+      en: "Kristián has copies, reservations and performances, so the database refuses to delete it – otherwise those rows would point to a movie that does not exist. It would work only if the foreign keys said `ON DELETE CASCADE` (see *Foreign keys and referential actions*)."
+      cs: "Kristián má kopie, rezervace i představení, a proto ho databáze odmítne smazat – jinak by tyto řádky ukazovaly na film, který neexistuje. Šlo by to jen tehdy, kdyby cizí klíče měly `ON DELETE CASCADE` (viz *Cizí klíče a referenční akce*)."
+
+  - id: delete-subquery
+    doc_check: false
+    title: {en: "DELETE with a subquery", cs: "DELETE s poddotazem"}
+    task:
+      en: "Delete the performances of all movies by Čáp F."
+      cs: "Smaž představení všech filmů režiséra Čápa F."
+    sql: |
+      DELETE FROM performance
+      WHERE name_m IN {{b|(SELECT name_m FROM movie WHERE director = 'Čáp F.')}};
+
+      SELECT * FROM performance ORDER BY name_c, name_m;
+    result:
+      caption: {en: "Table performance after the command", cs: "Tabulka performance po provedení příkazu"}
+    after:
+      en: "The condition can use a subquery like in SELECT. The table `performance` itself has no director – we find the movies in `movie`."
+      cs: "Podmínka může použít poddotaz stejně jako v SELECT. Tabulka `performance` režiséra nemá – filmy najdeme v `movie`."
+
+  - id: delete-returning
+    doc_check: false
+    title: {en: "RETURNING – what was deleted?", cs: "RETURNING – co se smazalo?"}
+    task:
+      en: "Delete the reservations of the customer 102 and show the deleted rows."
+      cs: "Smaž rezervace zákazníka 102 a zobraz smazané řádky."
+    sql: |
+      DELETE FROM reservation
+      WHERE customer_n = 102
+      {{y|RETURNING *}};
+    after:
+      en: "INSERT, UPDATE and DELETE can return the changed rows – handy to see what really happened. PostgreSQL and SQLite know `RETURNING`; Oracle has a different syntax (`RETURNING … INTO` variables in PL/SQL)."
+      cs: "INSERT, UPDATE i DELETE umí vrátit změněné řádky – hodí se to pro kontrolu, co se opravdu stalo. PostgreSQL a SQLite `RETURNING` znají; Oracle má jiný zápis (`RETURNING … INTO` proměnné v PL/SQL)."
+
+exercises:
+  - id: delete-ex-1
+    task:
+      en: "Delete all performances in the cinema Aero. Then count the remaining performances."
+      cs: "Smaž všechna představení v kině Aero. Pak spočítej zbývající představení."
+    solution: |
+      DELETE FROM performance
+      WHERE name_c = 'Aero';
+
+      SELECT COUNT(*) AS remaining FROM performance;
+    check_query: SELECT COUNT(*) AS remaining FROM performance;
+    hint: {en: "`DELETE FROM performance WHERE …`", cs: "`DELETE FROM performance WHERE …`"}
+  - id: delete-ex-2
+    doc_check: false
+    task:
+      en: "Delete the rentals that have already been returned (the return date `date_r` is known)."
+      cs: "Smaž výpůjčky, které už byly vráceny (datum vrácení `date_r` je známé)."
+    solution: |
+      DELETE FROM rental
+      WHERE date_r IS NOT NULL;
+    check_query: SELECT * FROM rental ORDER BY copy_n;
+    hint: {en: "`IS NOT NULL`", cs: "`IS NOT NULL`"}
+  - id: delete-ex-3
+    doc_check: false
+    task:
+      en: "Delete the reservations of all customers who live in Brno."
+      cs: "Smaž rezervace všech zákazníků, kteří bydlí v Brně."
+    solution: |
+      DELETE FROM reservation
+      WHERE customer_n IN (SELECT customer_n FROM customer WHERE address LIKE 'Brno%');
+    check_query: SELECT * FROM reservation ORDER BY customer_n, name_m;
+    hint: {en: "The address is in [[customer]] – use a subquery with IN.", cs: "Adresa je v [[customer]] – použij poddotaz s IN."}

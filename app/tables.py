@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from . import highlight
 from .content.model import Example, StoredResult, TableSpec, Topic
-from .db.engine import Engine, Sandbox, SQLError, StatementResult, strip_marks
+from .db.engine import Engine, Sandbox, SQLError, StatementResult, split_sql, strip_marks
 
 
 @dataclass
@@ -56,7 +56,10 @@ def fetch(engine: Engine, sandbox: Sandbox, sql: str, conds: list[str]) -> tuple
     flags: dict[str, list[bool]] = {}
     if conds:
         extra = ", ".join(f"({c}) AS _hl{i}" for i, c in enumerate(conds))
-        wrapped = f"SELECT _q.*, {extra} FROM ({_clean(sql)}) AS _q"
+        # a script (e.g. UPDATE …; SELECT …): run the earlier statements, wrap only the last query
+        parts = split_sql(strip_marks(sql))
+        prefix = "".join(p.strip().rstrip(";") + ";\n" for p in parts[:-1])
+        wrapped = f"{prefix}SELECT _q.*, {extra} FROM ({_clean(parts[-1])}) AS _q"
         res = last_rows(engine.run(wrapped, sandbox, rollback=True))
         n = len(cols)
         rows = [tuple(r[:n]) for r in res.rows]
@@ -77,7 +80,8 @@ def last_rows(results: list[StatementResult]) -> StatementResult | None:
 
 def stored_table(s: StoredResult) -> TableData:
     return TableData(list(s.columns), [tuple(r) for r in s.rows], highlight.Styling.empty(len(s.rows)),
-                     error=s.error, message=s.message, stored=True)
+                     error=s.error, message=s.message, stored=True,
+                     empty_statement=bool(s.message) and not s.columns)
 
 
 def prepare_topic(engine: Engine, sandbox: Sandbox, topic: Topic) -> list[PreparedExample]:
