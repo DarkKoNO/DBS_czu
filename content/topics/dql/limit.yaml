@@ -1,0 +1,128 @@
+id: limit
+group: dql
+title: {en: "Only the first rows: LIMIT / FETCH FIRST", cs: "Jen prvních několik řádků: LIMIT / FETCH FIRST"}
+tables: [movie, employee]
+
+overview:
+  what:
+    en: "`LIMIT n` (or the standard `FETCH FIRST n ROWS ONLY`) returns only the first *n* rows of the result. `OFFSET k` skips the first *k* rows."
+    cs: "`LIMIT n` (nebo standardní `FETCH FIRST n ROWS ONLY`) vrátí jen prvních *n* řádků výsledku. `OFFSET k` přeskočí prvních *k* řádků."
+  why:
+    en: "We often need only \"the top 3\" (the most expensive, the newest …) or one page of a long list on a web page. There is no reason to transfer thousands of rows we will not show."
+    cs: "Často potřebujeme jen „první tři“ (nejdražší, nejnovější …) nebo jednu stránku dlouhého seznamu na webu. Nemá smysl přenášet tisíce řádků, které stejně nezobrazíme."
+  when:
+    en: "Always **together with `ORDER BY`** – otherwise \"the first rows\" are just random rows. For paging use `LIMIT … OFFSET …`."
+    cs: "Vždy **společně s `ORDER BY`** – jinak jsou „první řádky“ jen náhodné řádky. Pro stránkování použij `LIMIT … OFFSET …`."
+
+theory:
+  en: |
+    The SQL standard and the databases write it differently:
+
+    | Database | Syntax |
+    |---|---|
+    | SQL standard, PostgreSQL, Oracle 12c+ | `ORDER BY … OFFSET k ROWS FETCH FIRST n ROWS ONLY` |
+    | PostgreSQL, SQLite, MySQL | `ORDER BY … LIMIT n OFFSET k` |
+    | Oracle (old versions) | `WHERE ROWNUM <= n` |
+    | MS SQL Server | `SELECT TOP n …` |
+
+    `LIMIT` and `OFFSET` are processed at the very end – after `ORDER BY`.
+  cs: |
+    Standard SQL a jednotlivé databáze to zapisují různě:
+
+    | Databáze | Zápis |
+    |---|---|
+    | standard SQL, PostgreSQL, Oracle 12c+ | `ORDER BY … OFFSET k ROWS FETCH FIRST n ROWS ONLY` |
+    | PostgreSQL, SQLite, MySQL | `ORDER BY … LIMIT n OFFSET k` |
+    | Oracle (staré verze) | `WHERE ROWNUM <= n` |
+    | MS SQL Server | `SELECT TOP n …` |
+
+    `LIMIT` a `OFFSET` se zpracují úplně nakonec – až po `ORDER BY`.
+
+examples:
+  - id: limit-top3
+    doc_check: false
+    title: {en: "The top 3", cs: "První tři"}
+    task: {en: "The three newest movies.", cs: "Tři nejnovější filmy."}
+    sql: |
+      SELECT name_m, year
+      FROM movie
+      ORDER BY year DESC, name_m
+      {{y|LIMIT 3}};
+
+  - id: limit-fetch-first
+    doc_check: false
+    title: {en: "The standard form: FETCH FIRST", cs: "Standardní zápis: FETCH FIRST"}
+    task: {en: "The same query written by the SQL standard.", cs: "Stejný dotaz zapsaný podle standardu SQL."}
+    sql: |
+      SELECT name_m, year
+      FROM movie
+      ORDER BY year DESC, name_m
+      {{y|FETCH FIRST 3 ROWS ONLY}};
+    engines: [postgres]
+    stored_result:
+      columns: [name_m, year]
+      rows:
+        - [Rozina sebranec, 1945]
+        - [Městečko na dlani, 1942]
+        - [Noční motýl, 1941]
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite does not know `FETCH FIRST`; use `LIMIT`. PostgreSQL understands both forms, Oracle 12c+ only `FETCH FIRST`."
+          cs: "SQLite `FETCH FIRST` nezná; použij `LIMIT`. PostgreSQL rozumí oběma zápisům, Oracle 12c+ jen `FETCH FIRST`."
+
+  - id: limit-offset
+    doc_check: false
+    title: {en: "Paging: OFFSET", cs: "Stránkování: OFFSET"}
+    task:
+      en: "Movies sorted by name, 4 per page – the 2nd page (skip 4, take 4)."
+      cs: "Filmy seřazené podle názvu, 4 na stránku – 2. stránka (4 přeskoč, 4 vezmi)."
+    sql: |
+      SELECT name_m
+      FROM movie
+      ORDER BY name_m
+      LIMIT 4 {{y|OFFSET 4}};
+
+  - id: limit-ties
+    doc_check: false
+    title: {en: "Watch out for ties", cs: "Pozor na shodné hodnoty"}
+    task:
+      en: "\"The two oldest movies\" – but five movies are from 1939."
+      cs: "„Dva nejstarší filmy“ – jenže pět filmů je z roku 1939."
+    sql: |
+      SELECT name_m, year
+      FROM movie
+      ORDER BY year
+      LIMIT 2;
+    after:
+      en: "Which two of the five movies from 1939 you get depends only on the database. Add another sort column (`ORDER BY year, name_m`) so the result is always the same. To get **all** movies of the oldest year, use a subquery: `WHERE year = (SELECT MIN(year) FROM movie)`."
+      cs: "Které dva z pěti filmů z roku 1939 dostaneš, záleží jen na databázi. Přidej další sloupec řazení (`ORDER BY year, name_m`), aby byl výsledek vždy stejný. Pokud chceš **všechny** filmy nejstaršího roku, použij poddotaz: `WHERE year = (SELECT MIN(year) FROM movie)`."
+
+exercises:
+  - id: limit-ex-1
+    doc_check: false
+    task:
+      en: "Show the name and salary of the two best-paid employees ([[employee]])."
+      cs: "Vypiš jméno a plat dvou nejlépe placených zaměstnanců ([[employee]])."
+    solution: |
+      SELECT name, salary
+      FROM employee
+      ORDER BY salary DESC NULLS LAST
+      LIMIT 2;
+    check: ordered
+    hint:
+      en: "Sort from the highest salary and take 2 rows. Careful – in PostgreSQL NULL would be first with DESC."
+      cs: "Seřaď od nejvyššího platu a vezmi 2 řádky. Pozor – v PostgreSQL by při DESC byl první NULL."
+  - id: limit-ex-2
+    doc_check: false
+    task:
+      en: "Customers ([[customer]]) sorted by name: show the 3rd and 4th customer (number and name)."
+      cs: "Zákazníci ([[customer]]) seřazení podle jména: vypiš 3. a 4. zákazníka (číslo a jméno)."
+    solution: |
+      SELECT customer_n, name
+      FROM customer
+      ORDER BY name
+      LIMIT 2 OFFSET 2;
+    check: ordered
+    hint: {en: "Skip 2 rows, take 2 rows.", cs: "2 řádky přeskoč, 2 řádky vezmi."}

@@ -1,0 +1,174 @@
+id: where
+group: dql
+title: {en: "Choosing rows: WHERE, AND, OR, NOT", cs: "Výběr řádků: WHERE, AND, OR, NOT"}
+tables: [movie]
+lecture: "L6, Q4–Q6; study material 4.6–4.8"
+
+overview:
+  what:
+    en: "`WHERE` contains a **condition**. The database checks it for every row and keeps only the rows for which the condition is TRUE. In relational algebra this is **selection**."
+    cs: "`WHERE` obsahuje **podmínku**. Databáze ji ověří u každého řádku a ponechá jen ty, pro které podmínka platí (je TRUE). V relační algebře je to **selekce**."
+  why:
+    en: "A table usually has many more rows than we need. WHERE answers questions like \"which movies were made before 1940?\" – it makes the result shorter."
+    cs: "Tabulka má obvykle mnohem víc řádků, než potřebujeme. WHERE odpovídá na otázky typu „které filmy vznikly před rokem 1940?“ – výsledek zkrátí."
+  when:
+    en: "Whenever you want only some rows. Several conditions are combined with `AND`, `OR` and `NOT` – use parentheses when you mix AND and OR."
+    cs: "Kdykoli chceš jen některé řádky. Více podmínek spojuješ pomocí `AND`, `OR` a `NOT` – když mícháš AND a OR, používej závorky."
+
+theory:
+  en: |
+    ```sql
+    SELECT columns
+    FROM   table
+    WHERE  condition;      -- only rows where the condition is TRUE
+    ```
+
+    | Operator | Meaning | Example |
+    |---|---|---|
+    | `=` | is equal | `year = 1939` |
+    | `<>` or `!=` | is not equal | `director <> 'Frič M.'` |
+    | `<` | is less than | `year < 1940` |
+    | `>` | is greater than | `salary > 30000` |
+    | `<=` | is less than or equal | `price <= 100` |
+    | `>=` | is greater than or equal | `year >= 1940` |
+    | `BETWEEN a AND b` | between a and b, both ends included | `year BETWEEN 1938 AND 1940` |
+    | `IN (list)` | equal to one of the values | `director IN ('Frič M.', 'Čáp F.')` |
+    | `LIKE` | matches a text pattern | `name_m LIKE 'K%'` |
+    | `IS NULL` | the value is missing | `salary IS NULL` |
+    | `EXISTS` | a subquery returns at least one row | see *EXISTS, ANY / ALL* |
+
+    `BETWEEN`, `IN`, `LIKE` and `IS NULL` have their own page. Here we use simple comparisons.
+  cs: |
+    ```sql
+    SELECT sloupce
+    FROM   tabulka
+    WHERE  podmínka;       -- jen řádky, pro které podmínka platí
+    ```
+
+    | Operátor | Význam | Příklad |
+    |---|---|---|
+    | `=` | rovná se | `year = 1939` |
+    | `<>` nebo `!=` | nerovná se | `director <> 'Frič M.'` |
+    | `<` | je menší než | `year < 1940` |
+    | `>` | je větší než | `salary > 30000` |
+    | `<=` | je menší nebo rovno | `price <= 100` |
+    | `>=` | je větší nebo rovno | `year >= 1940` |
+    | `BETWEEN a AND b` | mezi a a b, včetně obou krajů | `year BETWEEN 1938 AND 1940` |
+    | `IN (seznam)` | rovná se jedné z hodnot | `director IN ('Frič M.', 'Čáp F.')` |
+    | `LIKE` | odpovídá textovému vzoru | `name_m LIKE 'K%'` |
+    | `IS NULL` | hodnota chybí | `salary IS NULL` |
+    | `EXISTS` | poddotaz vrátí aspoň jeden řádek | viz *EXISTS, ANY / ALL* |
+
+    `BETWEEN`, `IN`, `LIKE` a `IS NULL` mají vlastní stránku. Tady používáme jednoduchá porovnání.
+
+boxes:
+  - type: warning
+    title: {en: Do not mix up projection and selection, cs: Nepleť si projekci a selekci}
+    text:
+      en: |
+        - **Projection** (`SELECT column, column`) chooses **columns** – it makes the table narrower.
+        - **Selection** (`WHERE condition`) chooses **rows** – it makes the table shorter.
+      cs: |
+        - **Projekce** (`SELECT sloupec, sloupec`) vybírá **sloupce** – tabulka bude užší.
+        - **Selekce** (`WHERE podmínka`) vybírá **řádky** – tabulka bude kratší.
+
+examples:
+  - id: where-before-1940
+    title: {en: "A simple condition", cs: "Jednoduchá podmínka"}
+    task: {en: Select all movies made before 1940., cs: Vyberte všechny filmy natočené před rokem 1940.}
+    source:
+      sql: SELECT name_m, director, year FROM movie ORDER BY year, name_m;
+      caption: {en: "Source: movie", cs: "Zdroj: movie"}
+      highlight:
+        - {rows: "year < 1940", color: green, else: removed}
+      legend:
+        en: "Green: `year < 1940` is TRUE, the row goes into the result. Red, crossed out: the condition is FALSE, the row is thrown away."
+        cs: "Zeleně: `year < 1940` platí, řádek jde do výsledku. Červeně přeškrtnuté: podmínka neplatí, řádek se zahodí."
+    sql: |
+      SELECT *
+      FROM movie
+      WHERE {{g|year < 1940}};
+
+  - id: where-priority-wrong
+    title: {en: "AND, OR, NOT and their priority", cs: "AND, OR, NOT a jejich priorita"}
+    intro:
+      en: |
+        - `A AND B` – both conditions must be true.
+        - `A OR B` – at least one condition must be true.
+        - `NOT A` – reverses the condition.
+
+        The priority is: **NOT**, then **AND**, then **OR** – just like in mathematics, where multiplication goes before addition.
+        A first attempt without parentheses:
+      cs: |
+        - `A AND B` – musí platit obě podmínky.
+        - `A OR B` – musí platit aspoň jedna podmínka.
+        - `NOT A` – podmínku obrátí.
+
+        Priorita je: **NOT**, potom **AND**, nakonec **OR** – stejně jako v matematice, kde násobení má přednost před sčítáním.
+        První pokus bez závorek:
+    task:
+      en: Find movies from 1939 or 1940 that were NOT directed by Frič M.
+      cs: Najdi filmy z let 1939 nebo 1940, které NErežíroval Frič M.
+    sql: |
+      SELECT name_m, director, year
+      FROM movie
+      WHERE year = 1939 OR year = 1940 AND director <> 'Frič M.';
+    result:
+      caption: {en: Wrong result, cs: Chybný výsledek}
+      highlight:
+        - {rows: "director = 'Frič M.'", color: red}
+      legend:
+        en: "Red: movies by Frič M. – they should not be in the result, but they are."
+        cs: "Červeně: filmy Friče M. – ve výsledku být neměly, ale jsou tam."
+    after:
+      en: "Frič's movies are still there! Because `AND` is evaluated first, the database understood the condition as `year = 1939 OR (year = 1940 AND director <> 'Frič M.')` – so **all** movies from 1939 passed."
+      cs: "Filmy Friče M. tam pořád jsou! Protože se `AND` vyhodnotí dřív, databáze podmínku pochopila jako `year = 1939 OR (year = 1940 AND director <> 'Frič M.')` – a tak prošly **všechny** filmy z roku 1939."
+
+  - id: where-priority-correct
+    title: {en: "The correct version with parentheses", cs: "Správná verze se závorkami"}
+    task:
+      en: Find movies from 1939 or 1940 that were NOT directed by Frič M. (correct).
+      cs: Najdi filmy z let 1939 nebo 1940, které NErežíroval Frič M. (správně).
+    sql: |
+      SELECT name_m, director, year
+      FROM movie
+      WHERE {{b|(year = 1939 OR year = 1940)}}
+        AND {{o|NOT (director = 'Frič M.')}};
+    after:
+      en: "`NOT (director = 'Frič M.')` is the same as `director <> 'Frič M.'`. Both are correct."
+      cs: "`NOT (director = 'Frič M.')` znamená totéž co `director <> 'Frič M.'`. Obojí je správně."
+    boxes:
+      - type: tip
+        text:
+          en: "If you are not sure about the priority, **use parentheses**. They never hurt and the query is easier to read."
+          cs: "Když si nejsi jistý prioritou, **použij závorky**. Nikdy neuškodí a dotaz se lépe čte."
+
+exercises:
+  - id: where-ex-1
+    task:
+      en: "Find all movies directed by Bínovec V. made after 1939 (name and year)."
+      cs: "Najdi všechny filmy režiséra Bínovec V. natočené po roce 1939 (název a rok)."
+    solution: |
+      SELECT name_m, year
+      FROM movie
+      WHERE director = 'Bínovec V.' AND year > 1939;
+    hint: {en: "Two conditions joined with AND.", cs: "Dvě podmínky spojené pomocí AND."}
+  - id: where-ex-2
+    doc_check: false
+    task:
+      en: "Which employees ([[employee]]) earn more than 30000? Show name and salary."
+      cs: "Kteří zaměstnanci ([[employee]]) mají plat vyšší než 30000? Vypiš jméno a plat."
+    solution: SELECT name, salary FROM employee WHERE salary > 30000;
+  - id: where-ex-3
+    doc_check: false
+    task:
+      en: "Find rentals ([[rental]]) of the customers 101 or 102 that cost more than 80. Show all columns."
+      cs: "Najdi výpůjčky ([[rental]]) zákazníků 101 nebo 102, které stály víc než 80. Vypiš všechny sloupce."
+    solution: |
+      SELECT *
+      FROM rental
+      WHERE (customer_n = 101 OR customer_n = 102) AND price > 80;
+    note:
+      en: "Only one row: the rentals of customer 102 cost exactly 80, and `80 > 80` is not true. The rental with no price (NULL) is not there either – `NULL > 80` is UNKNOWN."
+      cs: "Jen jeden řádek: výpůjčky zákazníka 102 stály přesně 80 a `80 > 80` neplatí. Chybí i výpůjčka bez ceny (NULL) – `NULL > 80` je UNKNOWN."
+    hint: {en: "Do not forget the parentheses around OR.", cs: "Nezapomeň na závorky kolem OR."}

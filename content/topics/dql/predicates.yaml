@@ -1,0 +1,207 @@
+id: predicates
+group: dql
+title: {en: "Ranges, lists and patterns: BETWEEN, IN, LIKE, IS NULL", cs: "Rozsahy, seznamy a vzory: BETWEEN, IN, LIKE, IS NULL"}
+tables: [movie, employee, rental]
+lecture: "L6, Q7–Q9; study material 4.9–4.11"
+
+overview:
+  what:
+    en: "Four special conditions for WHERE: `BETWEEN` (a range of values), `IN` (a list of values), `LIKE` (a text pattern) and `IS NULL` (a missing value)."
+    cs: "Čtyři zvláštní podmínky pro WHERE: `BETWEEN` (rozsah hodnot), `IN` (seznam hodnot), `LIKE` (textový vzor) a `IS NULL` (chybějící hodnota)."
+  why:
+    en: "They are shorter and clearer than long chains of `>=`, `<=`, `=` and `OR`. `LIKE` can do what `=` cannot – find a part of a text. `IS NULL` is the only correct way to find missing values."
+    cs: "Jsou kratší a přehlednější než dlouhé řetězy `>=`, `<=`, `=` a `OR`. `LIKE` umí, co `=` neumí – najít část textu. `IS NULL` je jediný správný způsob, jak najít chybějící hodnoty."
+  when:
+    en: "`BETWEEN` for ranges (years, prices), `IN` for several allowed values, `LIKE` when you know only a part of a text, `IS NULL` / `IS NOT NULL` for empty cells."
+    cs: "`BETWEEN` pro rozsahy (roky, ceny), `IN` pro několik povolených hodnot, `LIKE`, když znáš jen část textu, `IS NULL` / `IS NOT NULL` pro prázdné buňky."
+
+theory:
+  en: |
+    | Condition | Means the same as | Note |
+    |---|---|---|
+    | `year BETWEEN 1938 AND 1940` | `year >= 1938 AND year <= 1940` | both ends are included |
+    | `director IN ('Frič M.', 'Čáp F.')` | `director = 'Frič M.' OR director = 'Čáp F.'` | later a whole subquery can be inside `IN (…)` |
+    | `name_m LIKE 'K%'` | – | `%` = any characters, `_` = exactly one character |
+    | `salary IS NULL` | – | never `salary = NULL` (see the NULL page) |
+
+    Each of them has a negation: `NOT BETWEEN`, `NOT IN`, `NOT LIKE`, `IS NOT NULL`.
+  cs: |
+    | Podmínka | Znamená totéž co | Poznámka |
+    |---|---|---|
+    | `year BETWEEN 1938 AND 1940` | `year >= 1938 AND year <= 1940` | oba kraje jsou zahrnuté |
+    | `director IN ('Frič M.', 'Čáp F.')` | `director = 'Frič M.' OR director = 'Čáp F.'` | později může být uvnitř `IN (…)` celý poddotaz |
+    | `name_m LIKE 'K%'` | – | `%` = libovolné znaky, `_` = právě jeden znak |
+    | `salary IS NULL` | – | nikdy `salary = NULL` (viz stránka o NULL) |
+
+    Každá z nich má i negaci: `NOT BETWEEN`, `NOT IN`, `NOT LIKE`, `IS NOT NULL`.
+
+examples:
+  - id: predicates-range
+    title: {en: "Ranges: BETWEEN", cs: "Rozsahy: BETWEEN"}
+    intro:
+      en: "First the long way, with two comparisons:"
+      cs: "Nejdřív dlouhá cesta, se dvěma porovnáními:"
+    task: {en: "Select movies made in the years 1938 – 1940.", cs: "Vyberte filmy natočené v letech 1938 – 1940."}
+    source:
+      sql: SELECT name_m, director, year FROM movie ORDER BY year, name_m;
+      caption: {en: "Source: movie", cs: "Zdroj: movie"}
+      highlight:
+        - {rows: "year >= 1938 AND year <= 1940", color: green, else: removed}
+      legend:
+        en: "Green: the year is between 1938 and 1940, the row stays. Red, crossed out: the row is removed."
+        cs: "Zeleně: rok je mezi 1938 a 1940, řádek zůstane. Červeně přeškrtnuté: řádek vypadne."
+    sql: |
+      SELECT *
+      FROM movie
+      WHERE {{g|year >= 1938 AND year <= 1940}};
+
+  - id: predicates-between
+    doc_check: false
+    task:
+      en: "The same query is shorter with `BETWEEN`. Both boundary values are included."
+      cs: "Stejný dotaz je s `BETWEEN` kratší. Obě krajní hodnoty jsou zahrnuté."
+    sql: SELECT * FROM movie WHERE {{g|year BETWEEN 1938 AND 1940}};
+    boxes:
+      - type: warning
+        text:
+          en: "`BETWEEN 1940 AND 1938` (bigger number first) returns nothing. The smaller value must be first."
+          cs: "`BETWEEN 1940 AND 1938` (větší číslo první) nevrátí nic. Menší hodnota musí být první."
+
+  - id: predicates-not-between
+    task:
+      en: "The opposite (the complement) – movies made outside these years. Both commands are the same; the result of the second one is shown."
+      cs: "Opak (doplněk) – filmy natočené mimo tyto roky. Oba příkazy znamenají totéž; zobrazený je výsledek druhého."
+    sql: |
+      SELECT * FROM movie WHERE year NOT BETWEEN 1938 AND 1940;
+      SELECT * FROM movie WHERE NOT (year BETWEEN 1938 AND 1940);
+
+  - id: predicates-in
+    title: {en: "A list of values: IN", cs: "Seznam hodnot: IN"}
+    task: {en: Find movies directed by Frič M. or Čáp F., cs: Najdi filmy, které režírovali Frič M. nebo Čáp F.}
+    sql: |
+      SELECT name_m, director
+      FROM movie
+      WHERE director IN ('Frič M.', 'Čáp F.');
+    after:
+      en: "`director IN ('Frič M.', 'Čáp F.')` is a short way to write `director = 'Frič M.' OR director = 'Čáp F.'`. The opposite is `NOT IN`. On the page *Subqueries* we will put a whole query inside `IN (…)`."
+      cs: "`director IN ('Frič M.', 'Čáp F.')` je kratší zápis pro `director = 'Frič M.' OR director = 'Čáp F.'`. Opakem je `NOT IN`. Na stránce *Poddotazy* dáme do `IN (…)` celý dotaz."
+
+  - id: predicates-like
+    title: {en: "Text patterns: LIKE", cs: "Textové vzory: LIKE"}
+    intro:
+      en: |
+        `LIKE` compares a text with a **pattern**. Two special characters (*wildcards*) can be used in it:
+
+        | Wildcard | Meaning | Example | Matches |
+        |---|---|---|---|
+        | `%` | any number of any characters (also zero) | `'K%'` | Kristián, Kolja, K |
+        | `_` | exactly one character | `'_va%'` | Eva…, Ivan… |
+      cs: |
+        `LIKE` porovná text se **vzorem**. Ve vzoru lze použít dva zvláštní znaky (*zástupné znaky*):
+
+        | Znak | Význam | Příklad | Odpovídá |
+        |---|---|---|---|
+        | `%` | libovolný počet libovolných znaků (i žádný) | `'K%'` | Kristián, Kolja, K |
+        | `_` | právě jeden znak | `'_va%'` | Eva…, Ivan… |
+    task:
+      en: Find employees who live in Prague (the address contains 'Praha').
+      cs: Najdi zaměstnance, kteří bydlí v Praze (adresa obsahuje 'Praha').
+    source:
+      sql: SELECT name, address FROM employee ORDER BY personal_n;
+      caption: {en: "Source: employee", cs: "Zdroj: employee"}
+      highlight:
+        - {rows: "address LIKE '%Praha%'", color: green, else: removed}
+      legend:
+        en: "Green: the address contains `Praha`, the row stays. Red, crossed out: it does not, the row is removed."
+        cs: "Zeleně: adresa obsahuje `Praha`, řádek zůstane. Červeně přeškrtnuté: neobsahuje, řádek vypadne."
+    sql: |
+      SELECT name, address
+      FROM employee
+      WHERE address LIKE {{y|'%Praha%'}};
+    after:
+      en: |
+        To search for the character `%` or `_` itself, we must "escape" it. We choose an escape character (for example `\`) with the keyword `ESCAPE`:
+
+        ```sql
+        -- texts containing  AAA%BBB
+        WHERE note LIKE '%AAA\%BBB%' ESCAPE '\'
+        ```
+      cs: |
+        Pokud hledáme samotný znak `%` nebo `_`, musíme ho „escapovat“. Escapovací znak (například `\`) zvolíme klíčovým slovem `ESCAPE`:
+
+        ```sql
+        -- texty obsahující  AAA%BBB
+        WHERE note LIKE '%AAA\%BBB%' ESCAPE '\'
+        ```
+    boxes:
+      - type: warning
+        title: {en: LIKE is not a replacement for =, cs: LIKE nenahrazuje =}
+        text:
+          en: |
+            - Use `=` when you know the exact value: `WHERE name_m = 'Kristián'`.
+            - Use `LIKE` only when you really need a pattern. A pattern starting with `%` cannot use an index, so on big tables it is slow.
+            - `LIKE` is case-sensitive in PostgreSQL. For case-insensitive search use `ILIKE` (PostgreSQL only) or `UPPER(address) LIKE '%PRAHA%'`.
+          cs: |
+            - Když znáš přesnou hodnotu, použij `=`: `WHERE name_m = 'Kristián'`.
+            - `LIKE` používej, jen když vzor opravdu potřebuješ. Vzor začínající `%` nemůže využít index, takže je na velkých tabulkách pomalý.
+            - V PostgreSQL `LIKE` rozlišuje velká a malá písmena. Pro hledání bez ohledu na velikost použij `ILIKE` (jen PostgreSQL) nebo `UPPER(address) LIKE '%PRAHA%'`.
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite normally ignores upper/lower case in `LIKE`. This site switches it on (`PRAGMA case_sensitive_like = ON`), so it behaves like PostgreSQL. `ILIKE` does not exist in SQLite."
+          cs: "SQLite běžně u `LIKE` velikost písmen nerozlišuje. Tento web to zapíná (`PRAGMA case_sensitive_like = ON`), aby se chovalo jako PostgreSQL. `ILIKE` v SQLite neexistuje."
+
+  - id: predicates-is-null
+    doc_check: false
+    title: {en: "Missing values: IS NULL", cs: "Chybějící hodnoty: IS NULL"}
+    task:
+      en: "Which rentals have not been returned yet (no return date)?"
+      cs: "Které výpůjčky ještě nebyly vráceny (nemají datum vrácení)?"
+    source:
+      sql: SELECT copy_n, customer_n, price, date_r FROM rental;
+      caption: {en: "Source: rental", cs: "Zdroj: rental"}
+      highlight:
+        - {rows: "date_r IS NULL", color: green, else: removed}
+      legend:
+        en: "Green: `date_r IS NULL` is TRUE (not returned), the row stays. Red, crossed out: the movie was returned."
+        cs: "Zeleně: `date_r IS NULL` platí (nevráceno), řádek zůstane. Červeně přeškrtnuté: film byl vrácen."
+    sql: |
+      SELECT copy_n, customer_n, price, date_r
+      FROM rental
+      WHERE {{g|date_r IS NULL}};
+    after:
+      en: "Never write `date_r = NULL` – a comparison with NULL is never TRUE, so you would get an empty result. More on the page *NULL and three-valued logic*."
+      cs: "Nikdy nepiš `date_r = NULL` – porovnání s NULL nikdy není TRUE, takže bys dostal prázdný výsledek. Víc na stránce *NULL a tříhodnotová logika*."
+
+exercises:
+  - id: predicates-ex-1
+    task:
+      en: "Find all rentals ([[rental]]) with a price from 70 to 130 CZK (including both values)."
+      cs: "Najdi všechny výpůjčky ([[rental]]) s cenou od 70 do 130 Kč (včetně obou hodnot)."
+    solution: |
+      SELECT *
+      FROM rental
+      WHERE price BETWEEN 70 AND 130;
+    hint: {en: "BETWEEN includes both ends.", cs: "BETWEEN zahrnuje oba kraje."}
+  - id: predicates-ex-2
+    task:
+      en: "Find customers ([[customer]]) whose name starts with the letter S or N (number and name)."
+      cs: "Najdi zákazníky ([[customer]]), jejichž jméno začíná písmenem S nebo N (číslo a jméno)."
+    solution: |
+      SELECT customer_n, name
+      FROM customer
+      WHERE name LIKE 'S%' OR name LIKE 'N%';
+    hint: {en: "Two LIKE conditions joined with OR; `%` = anything after the first letter.", cs: "Dvě podmínky LIKE spojené pomocí OR; `%` = cokoli za prvním písmenem."}
+  - id: predicates-ex-3
+    doc_check: false
+    task:
+      en: "Which movies were directed by somebody else than Frič M. and Čáp F.? Use `NOT IN`. (Name and director.)"
+      cs: "Které filmy režíroval někdo jiný než Frič M. a Čáp F.? Použij `NOT IN`. (Název a režisér.)"
+    solution: SELECT name_m, director FROM movie WHERE director NOT IN ('Frič M.', 'Čáp F.');
+  - id: predicates-ex-4
+    doc_check: false
+    task:
+      en: "Show the names of employees ([[employee]]) who do have a Czech birth number."
+      cs: "Vypiš jména zaměstnanců ([[employee]]), kteří mají české rodné číslo."
+    solution: SELECT name FROM employee WHERE birth_number IS NOT NULL;
+    hint: {en: "IS NOT NULL", cs: "IS NOT NULL"}

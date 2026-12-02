@@ -1,0 +1,127 @@
+id: order-by
+group: dql
+title: {en: "Sorting: ORDER BY", cs: "Řazení: ORDER BY"}
+tables: [movie]
+lecture: "L6, Q3; study material 4.5"
+
+overview:
+  what:
+    en: "`ORDER BY` sorts the rows of the result. `ASC` = ascending (A → Z, 1 → 9, the default), `DESC` = descending. You can sort by several columns."
+    cs: "`ORDER BY` seřadí řádky výsledku. `ASC` = vzestupně (A → Z, 1 → 9, výchozí), `DESC` = sestupně. Řadit lze i podle více sloupců."
+  why:
+    en: "A table has no order of rows. Without `ORDER BY` the database may return the rows in any order – and the order can change next time."
+    cs: "Tabulka nemá žádné pořadí řádků. Bez `ORDER BY` může databáze vrátit řádky v libovolném pořadí – a příště v jiném."
+  when:
+    en: "Whenever the order matters: lists for people, \"the newest first\", \"the top 3\" (with `LIMIT`). It is always the last clause of a query."
+    cs: "Kdykoli na pořadí záleží: seznamy pro lidi, „nejnovější první“, „první tři“ (s `LIMIT`). Je to vždy poslední klauzule dotazu."
+
+theory:
+  en: |
+    ```sql
+    SELECT columns
+    FROM   table
+    [WHERE condition]
+    ORDER BY column1 [ASC | DESC], column2 [ASC | DESC], …;
+    ```
+
+    With more columns the rows are sorted by the first column; rows with the **same** value of the first column
+    are then sorted by the second column, and so on.
+  cs: |
+    ```sql
+    SELECT sloupce
+    FROM   tabulka
+    [WHERE podmínka]
+    ORDER BY sloupec1 [ASC | DESC], sloupec2 [ASC | DESC], …;
+    ```
+
+    U více sloupců se řádky seřadí podle prvního sloupce; řádky se **stejnou** hodnotou prvního sloupce
+    se pak seřadí podle druhého sloupce atd.
+
+examples:
+  - id: order-by-two-columns
+    title: {en: "Sorting by two columns", cs: "Řazení podle dvou sloupců"}
+    task:
+      en: Select directors and years, sorted by director and then by year.
+      cs: Vyberte režiséry a roky, seřazené podle režiséra a potom podle roku.
+    sql: |
+      SELECT director, year
+      FROM movie
+      {{b|ORDER BY director, year}};
+    result:
+      highlight:
+        - {groups: [director]}
+      legend:
+        en: "Each colour = one director. Inside one colour the rows are sorted by `year`."
+        cs: "Každá barva = jeden režisér. Uvnitř jedné barvy jsou řádky seřazené podle `year`."
+    after:
+      en: "The rows are first sorted by `director`. Rows with the same director (same colour) are then sorted by `year`. Notice that **Čáp F.** comes after **Bínovec V.** – the Czech alphabet puts *Č* right after *C*."
+      cs: "Řádky se nejdřív seřadí podle `director`. Řádky se stejným režisérem (stejná barva) se pak seřadí podle `year`. Všimni si, že **Čáp F.** je za **Bínovec V.** – v české abecedě je *Č* hned za *C*."
+
+  - id: order-by-desc
+    title: {en: "Descending order: DESC", cs: "Sestupně: DESC"}
+    task:
+      en: "Show the newest movies first; movies from the same year alphabetically."
+      cs: "Zobraz nejdřív nejnovější filmy; filmy ze stejného roku abecedně."
+    sql: |
+      SELECT name_m, year
+      FROM movie
+      ORDER BY year DESC, name_m ASC;
+    boxes:
+      - type: warning
+        title: {en: No ORDER BY = no order, cs: Bez ORDER BY není žádné pořadí}
+        text:
+          en: "Without `ORDER BY` the database may return the rows in **any** order, and the order may change next time (after an update, with more data, in another database). Never rely on the \"natural\" order of rows."
+          cs: "Bez `ORDER BY` může databáze vrátit řádky v **libovolném** pořadí a příště třeba v jiném (po změně dat, s více daty, v jiné databázi). Na „přirozené“ pořadí řádků nikdy nespoléhej."
+      - type: tip
+        text:
+          en: |
+            - `ORDER BY 2` sorts by the 2nd column of the result. It works, but column names are clearer.
+            - In PostgreSQL, NULL values are placed **last** when sorting ASC and **first** when sorting DESC. You can change it: `ORDER BY salary NULLS FIRST`.
+          cs: |
+            - `ORDER BY 2` řadí podle 2. sloupce výsledku. Funguje to, ale názvy sloupců jsou srozumitelnější.
+            - V PostgreSQL jsou hodnoty NULL při řazení ASC **na konci** a při DESC **na začátku**. Dá se to změnit: `ORDER BY salary NULLS FIRST`.
+      - type: engine
+        engine: sqlite
+        text:
+          en: "SQLite treats NULL as the smallest value: NULLs are **first** with ASC and **last** with DESC – the opposite of PostgreSQL. `NULLS FIRST` / `NULLS LAST` work in SQLite too."
+          cs: "SQLite bere NULL jako nejmenší hodnotu: při ASC jsou NULL **na začátku** a při DESC **na konci** – opačně než PostgreSQL. `NULLS FIRST` / `NULLS LAST` fungují i v SQLite."
+
+  - id: order-by-nulls
+    doc_check: false
+    title: {en: "Where do NULL values go?", cs: "Kam se zařadí NULL?"}
+    task:
+      en: "Employees sorted by salary from the highest; the employee without a salary at the end."
+      cs: "Zaměstnanci seřazení podle platu od nejvyššího; zaměstnanec bez platu na konci."
+    sql: |
+      SELECT name, salary
+      FROM employee
+      ORDER BY salary DESC {{y|NULLS LAST}};
+    result:
+      highlight:
+        - {rows: "salary IS NULL", color: yellow}
+      legend:
+        en: "Yellow: the row with NULL salary – thanks to `NULLS LAST` it is at the end in every database."
+        cs: "Žlutě: řádek s platem NULL – díky `NULLS LAST` je na konci v každé databázi."
+
+exercises:
+  - id: order-by-ex-1
+    task:
+      en: "List the names and addresses of all cinemas ([[cinema]]), sorted alphabetically by name."
+      cs: "Vypiš názvy a adresy všech kin ([[cinema]]), seřazené abecedně podle názvu."
+    solution: |
+      SELECT name_c, address
+      FROM cinema
+      ORDER BY name_c;
+    check: ordered
+    hint: {en: "ORDER BY name_c (ASC is the default).", cs: "ORDER BY name_c (ASC je výchozí)."}
+  - id: order-by-ex-2
+    doc_check: false
+    task:
+      en: "List rentals ([[rental]]) from the most expensive; rentals with the same price by copy number. Show copy_n and price; rentals without a price at the end."
+      cs: "Vypiš výpůjčky ([[rental]]) od nejdražší; výpůjčky se stejnou cenou podle čísla kopie. Vypiš copy_n a price; výpůjčky bez ceny na konci."
+    solution: |
+      SELECT copy_n, price
+      FROM rental
+      ORDER BY price DESC NULLS LAST, copy_n;
+    check: ordered
+    hint: {en: "Two sort columns; NULLS LAST after DESC.", cs: "Dva sloupce řazení; NULLS LAST za DESC."}
