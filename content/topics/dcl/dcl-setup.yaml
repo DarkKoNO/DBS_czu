@@ -1,0 +1,266 @@
+id: dcl-setup
+group: dcl
+title: {en: "Setup scenario: a database for a team", cs: "Modelový scénář: databáze pro tým"}
+tables: [movie, rental, reservation]
+lecture: "L8; study material 19.3–19.4"
+
+overview:
+  what:
+    en: "A complete, step-by-step setup of the database `cinema` for **two kinds of users**: **readers** may only read everything, **staff** may read everything and also work with rentals and reservations. Nobody except the administrator may change the structure of tables."
+    cs: "Kompletní nastavení databáze `cinema` krok za krokem pro **dva druhy uživatelů**: **čtenáři** smí vše jen číst, **personál** smí vše číst a navíc pracovat s výpůjčkami a rezervacemi. Strukturu tabulek nesmí měnit nikdo kromě správce."
+  why:
+    en: "Single GRANT commands are easy; the tricky part is the order and the privileges people forget – CONNECT on the database, USAGE on the schema and privileges for tables created later."
+    cs: "Jednotlivé příkazy GRANT jsou snadné; záludné je pořadí a oprávnění, na která se zapomíná – CONNECT na databázi, USAGE na schéma a oprávnění pro později vytvořené tabulky."
+  when:
+    en: "Whenever you prepare a database for a team, a class or an application. All commands below are run by the administrator (the superuser `postgres`, or the owner of the database)."
+    cs: "Kdykoli připravuješ databázi pro tým, třídu nebo aplikaci. Všechny příkazy níže spouští správce (superuživatel `postgres` nebo vlastník databáze)."
+
+more:
+  en: |
+    The whole setup as one script:
+
+    ```sql
+    -- run as the administrator (e.g. postgres)
+    CREATE DATABASE cinema;
+    \c cinema                                   -- psql: connect to the new database
+    -- (create the tables here)
+
+    CREATE ROLE cinema_readers NOLOGIN;
+    CREATE ROLE cinema_staff   NOLOGIN;
+
+    CREATE USER novak   WITH PASSWORD 'Change.Me.123';
+    CREATE USER svoboda WITH PASSWORD 'Change.Me.456';
+    GRANT cinema_readers TO novak;
+    GRANT cinema_staff   TO svoboda;
+
+    GRANT CONNECT ON DATABASE cinema TO cinema_readers, cinema_staff;
+    GRANT USAGE   ON SCHEMA public   TO cinema_readers, cinema_staff;
+
+    GRANT SELECT ON ALL TABLES IN SCHEMA public TO cinema_readers, cinema_staff;
+    GRANT INSERT, UPDATE, DELETE ON rental, reservation TO cinema_staff;
+
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public
+        GRANT SELECT ON TABLES TO cinema_readers, cinema_staff;
+    ```
+  cs: |
+    Celé nastavení jako jeden skript:
+
+    ```sql
+    -- spouští správce (např. postgres)
+    CREATE DATABASE cinema;
+    \c cinema                                   -- psql: připojení k nové databázi
+    -- (zde vytvoř tabulky)
+
+    CREATE ROLE cinema_readers NOLOGIN;
+    CREATE ROLE cinema_staff   NOLOGIN;
+
+    CREATE USER novak   WITH PASSWORD 'Change.Me.123';
+    CREATE USER svoboda WITH PASSWORD 'Change.Me.456';
+    GRANT cinema_readers TO novak;
+    GRANT cinema_staff   TO svoboda;
+
+    GRANT CONNECT ON DATABASE cinema TO cinema_readers, cinema_staff;
+    GRANT USAGE   ON SCHEMA public   TO cinema_readers, cinema_staff;
+
+    GRANT SELECT ON ALL TABLES IN SCHEMA public TO cinema_readers, cinema_staff;
+    GRANT INSERT, UPDATE, DELETE ON rental, reservation TO cinema_staff;
+
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public
+        GRANT SELECT ON TABLES TO cinema_readers, cinema_staff;
+    ```
+
+boxes:
+  - type: engine
+    engine: sqlite
+    text:
+      en: "SQLite has no users or privileges, so this scenario cannot be run on this site. All results come from PostgreSQL – exactly as in the study material."
+      cs: "SQLite nemá uživatele ani oprávnění, proto tento scénář na tomto webu spustit nejde. Všechny výsledky pocházejí z PostgreSQL – přesně jako ve studijním materiálu."
+
+examples:
+  - id: setup-database
+    doc_check: false
+    title: {en: "Step 1 – the database", cs: "Krok 1 – databáze"}
+    task:
+      en: "Create the database (if it does not exist yet). The owner gets full rights to it."
+      cs: "Vytvoř databázi (pokud ještě neexistuje). Vlastník k ní dostane plná práva."
+    sql: |
+      CREATE DATABASE cinema;
+      -- optionally with an owner:  CREATE DATABASE cinema OWNER cinema_admin;
+    engines: []
+    stored_result:
+      message: "CREATE DATABASE"
+
+  - id: setup-roles-users
+    doc_check: false
+    title: {en: "Steps 2 and 3 – groups and users", cs: "Kroky 2 a 3 – skupiny a uživatelé"}
+    task:
+      en: "Create the group roles (nobody logs in as a group), then the users, and put them into the groups."
+      cs: "Vytvoř skupinové role (za skupinu se nikdo nepřihlašuje), pak uživatele, a zařaď je do skupin."
+    sql: |
+      CREATE ROLE cinema_readers NOLOGIN;
+      CREATE ROLE cinema_staff   NOLOGIN;
+
+      -- CREATE USER = CREATE ROLE ... LOGIN
+      CREATE USER novak   WITH PASSWORD 'Change.Me.123';
+      CREATE USER svoboda WITH PASSWORD 'Change.Me.456';
+
+      GRANT cinema_readers TO novak;      -- novak is a reader
+      GRANT cinema_staff   TO svoboda;    -- svoboda is staff
+    engines: []
+    stored_result:
+      message: "GRANT ROLE"
+
+  - id: setup-connect
+    doc_check: false
+    title: {en: "Step 4 – connecting and the schema", cs: "Krok 4 – připojení a schéma"}
+    task:
+      en: "Allow the groups to connect to the database and to use the schema."
+      cs: "Dovol skupinám připojit se k databázi a používat schéma."
+    sql: |
+      GRANT CONNECT ON DATABASE cinema    TO cinema_readers, cinema_staff;
+      GRANT USAGE   ON SCHEMA public       TO cinema_readers, cinema_staff;
+    engines: []
+    stored_result:
+      message: "GRANT"
+    after:
+      en: "Without these two privileges the user cannot reach any table, even with SELECT on it."
+      cs: "Bez těchto dvou oprávnění se uživatel nedostane k žádné tabulce, i kdyby na ni měl SELECT."
+
+  - id: setup-tables
+    doc_check: false
+    title: {en: "Step 5 – privileges on tables", cs: "Krok 5 – oprávnění na tabulky"}
+    task:
+      en: "Everybody may read all tables; the staff may also change rentals and reservations."
+      cs: "Všichni smí číst všechny tabulky; personál smí navíc měnit výpůjčky a rezervace."
+    sql: |
+      GRANT SELECT ON ALL TABLES IN SCHEMA public TO cinema_readers, cinema_staff;
+      GRANT INSERT, UPDATE, DELETE ON rental, reservation TO cinema_staff;
+    engines: []
+    stored_result:
+      message: "GRANT"
+
+  - id: setup-default
+    doc_check: false
+    title: {en: "Step 6 – tables created in the future", cs: "Krok 6 – tabulky vytvořené později"}
+    task:
+      en: "`ON ALL TABLES` affects only tables that exist **now**. Set default privileges for new tables."
+      cs: "`ON ALL TABLES` se týká jen tabulek, které existují **teď**. Nastav výchozí oprávnění pro nové tabulky."
+    sql: |
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public
+          GRANT SELECT ON TABLES TO cinema_readers, cinema_staff;
+    engines: []
+    stored_result:
+      message: "ALTER DEFAULT PRIVILEGES"
+
+  - id: setup-test-reader
+    title: {en: "Step 7 – test it: the reader", cs: "Krok 7 – vyzkoušení: čtenář"}
+    task:
+      en: "The administrator can temporarily act as another user with `SET ROLE`. Can novak read movies?"
+      cs: "Správce může dočasně vystupovat jako jiný uživatel pomocí `SET ROLE`. Smí novak číst filmy?"
+    sql: |
+      SET ROLE novak;
+      SELECT COUNT(*) FROM movie;                                -- works
+    engines: []
+    stored_result:
+      columns: [count]
+      rows: [[10]]
+
+  - id: setup-test-reader-insert
+    doc_check: false
+    title: {en: "Step 7 – the reader may not write", cs: "Krok 7 – čtenář nesmí zapisovat"}
+    task:
+      en: "novak (still acting as novak) tries to add a reservation."
+      cs: "novak (pořád vystupujeme jako novak) zkusí přidat rezervaci."
+    sql: |
+      INSERT INTO reservation VALUES ('Nevinná', 101);  -- novak is only a reader
+    engines: []
+    stored_result:
+      error: "ERROR:  permission denied for table reservation"
+
+  - id: setup-test-staff
+    doc_check: false
+    title: {en: "Step 7 – the staff", cs: "Krok 7 – personál"}
+    task:
+      en: "svoboda adds a reservation (allowed) and then tries to delete a movie (not allowed)."
+      cs: "svoboda přidá rezervaci (smí) a pak zkusí smazat film (nesmí)."
+    sql: |
+      SET ROLE svoboda;
+      INSERT INTO reservation VALUES ('Nevinná', 101);  -- works, svoboda is staff
+      DELETE FROM movie WHERE name_m = 'Nevinná';  -- staff may not delete movies
+    engines: []
+    stored_result:
+      error: "ERROR:  permission denied for table movie"
+    after:
+      en: "`RESET ROLE;` returns to the administrator."
+      cs: "`RESET ROLE;` vrátí zpět správce."
+
+  - id: setup-check
+    title: {en: "Step 8 – check who has which privileges", cs: "Krok 8 – kontrola, kdo má jaká oprávnění"}
+    task:
+      en: "List the privileges of the staff on the tables rental and movie."
+      cs: "Vypiš oprávnění personálu na tabulkách rental a movie."
+    sql: |
+      SELECT grantee, table_name, privilege_type
+      FROM information_schema.role_table_grants
+      WHERE grantee = 'cinema_staff' AND table_name IN ('rental', 'movie')
+      ORDER BY table_name, privilege_type;
+    engines: []
+    stored_result:
+      columns: [grantee, table_name, privilege_type]
+      rows:
+        - [cinema_staff, movie, SELECT]
+        - [cinema_staff, rental, DELETE]
+        - [cinema_staff, rental, INSERT]
+        - [cinema_staff, rental, SELECT]
+        - [cinema_staff, rental, UPDATE]
+    after:
+      en: "In the `psql` console you can also use `\\dp table_name` (privileges) and `\\du` (users and roles)."
+      cs: "V konzoli `psql` lze použít také `\\dp název_tabulky` (oprávnění) a `\\du` (uživatelé a role)."
+
+  - id: setup-revoke
+    doc_check: false
+    title: {en: "Step 9 – taking privileges away", cs: "Krok 9 – odebrání oprávnění"}
+    task:
+      en: "The staff may no longer delete rentals; svoboda leaves the team and his account is removed."
+      cs: "Personál už nesmí mazat výpůjčky; svoboda z týmu odchází a jeho účet se odstraní."
+    sql: |
+      REVOKE DELETE ON rental FROM cinema_staff;      -- staff may no longer delete rentals
+      REVOKE cinema_staff FROM svoboda;               -- svoboda is no longer staff
+      DROP USER svoboda;                              -- remove the user
+    engines: []
+    stored_result:
+      message: "DROP ROLE"
+    boxes:
+      - type: warning
+        title: {en: "PostgreSQL 15 and newer", cs: "PostgreSQL 15 a novější"}
+        text:
+          en: "Since PostgreSQL 15, ordinary users may **not create tables** in the schema `public` by default. If students should create their own tables, give them their own schema: `CREATE SCHEMA novak AUTHORIZATION novak;`."
+          cs: "Od PostgreSQL 15 nesmí běžní uživatelé ve výchozím stavu **vytvářet tabulky** ve schématu `public`. Pokud si studenti mají vytvářet vlastní tabulky, dej jim vlastní schéma: `CREATE SCHEMA novak AUTHORIZATION novak;`."
+
+exercises:
+  - id: dcl-setup-ex-1
+    doc_check: false
+    engines: []
+    task:
+      en: "A new role cinema_cashiers (a group) may read everything and add – but not change or delete – rentals. Write the commands (the database and schema already exist)."
+      cs: "Nová role cinema_cashiers (skupina) smí vše číst a přidávat – ale ne měnit ani mazat – výpůjčky. Napiš příkazy (databáze i schéma už existují)."
+    solution: |
+      CREATE ROLE cinema_cashiers NOLOGIN;
+      GRANT CONNECT ON DATABASE cinema TO cinema_cashiers;
+      GRANT USAGE ON SCHEMA public TO cinema_cashiers;
+      GRANT SELECT ON ALL TABLES IN SCHEMA public TO cinema_cashiers;
+      GRANT INSERT ON rental TO cinema_cashiers;
+    hint: {en: "Do not forget CONNECT and USAGE (step 4).", cs: "Nezapomeň na CONNECT a USAGE (krok 4)."}
+  - id: dcl-setup-ex-2
+    doc_check: false
+    engines: []
+    task:
+      en: "A new colleague, user kral, should have the same rights as svoboda had. Write the shortest possible solution."
+      cs: "Nový kolega, uživatel kral, má mít stejná práva, jaká měl svoboda. Napiš co nejkratší řešení."
+    solution: |
+      CREATE USER kral WITH PASSWORD 'Change.Me.000';
+      GRANT cinema_staff TO kral;
+    hint: {en: "The privileges belong to the role – the user only needs the role.", cs: "Oprávnění patří roli – uživatel potřebuje jen tu roli."}
+    note:
+      en: "This is why privileges are given to roles, not to individual users."
+      cs: "Právě proto se oprávnění dávají rolím, ne jednotlivým uživatelům."

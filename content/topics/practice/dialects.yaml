@@ -1,0 +1,61 @@
+id: dialects
+group: practice
+title: {en: "PostgreSQL vs Oracle vs SQLite", cs: "PostgreSQL vs Oracle vs SQLite"}
+show_erd: false
+lecture: "Study material, Appendix B; boxes Oracle on the topic pages"
+
+theory:
+  en: |
+    The lectures use **PostgreSQL** and mention **Oracle**; this site runs by default on **SQLite**. The core of SQL (SELECT, JOIN, GROUP BY, INSERT, UPDATE, DELETE, CREATE TABLE) is the same everywhere. The table lists the differences you are most likely to meet.
+
+    | Topic | PostgreSQL | Oracle | SQLite |
+    |---|---|---|---|
+    | difference of queries | EXCEPT | MINUS (EXCEPT since 21c) | EXCEPT |
+    | text and number types | VARCHAR(n), NUMERIC(p,s) | VARCHAR2(n), NUMBER(p,s) | any type name is accepted; values are stored as TEXT, INTEGER, REAL … (type affinity) |
+    | `'A' \|\| NULL` | NULL | 'A' | NULL |
+    | empty text `''` | is not NULL | is NULL | is not NULL |
+    | DDL in a transaction | transactional (ROLLBACK undoes it) | implicit COMMIT | transactional |
+    | drop with dependent objects | DROP TABLE t CASCADE | DROP TABLE t CASCADE CONSTRAINTS | no CASCADE (with foreign keys switched on the drop fails, or does a DELETE) |
+    | first n rows | LIMIT n / FETCH FIRST n ROWS ONLY | FETCH FIRST n ROWS ONLY (12c+), ROWNUM | LIMIT n |
+    | ANY / ALL with a subquery | yes | yes | no – use MIN / MAX or EXISTS |
+    | parentheses around a SELECT in UNION / EXCEPT | allowed | allowed | not allowed |
+    | type conversion | CAST(x AS type), x::type | CAST(x AS type), `TO_DATE`, `TO_CHAR` | CAST(x AS type) (no ::) |
+    | MERGE | yes (15+) | yes | no – INSERT … ON CONFLICT |
+    | INSERT … ON CONFLICT (upsert) | yes | no – MERGE | yes |
+    | TRUNCATE | yes | yes | no – DELETE FROM t |
+    | ALTER TABLE | ADD/DROP COLUMN, ALTER COLUMN TYPE, ADD CONSTRAINT … | similar (MODIFY) | only ADD/DROP/RENAME COLUMN, RENAME TO |
+    | updatable views, WITH CHECK OPTION | yes | yes | views are read-only |
+    | users, roles, GRANT / REVOKE | yes | yes (user = schema) | none – access is controlled by the file system |
+    | system catalog | `information_schema`, `pg_catalog` | `USER_` / `ALL_` / `DBA_` views | `sqlite_master`, `pragma_…` |
+    | autocommit in the usual client | on (psql, pgAdmin, DBeaver) | off (SQL Developer, SQL*Plus) | on (sqlite3) |
+    | locking when writing | the changed rows | the changed rows | the whole database |
+    | sorting NULL with ASC | NULL last | NULL last | NULL first |
+
+    The topic pages point out each difference where it matters – in the boxes **Oracle** and **SQLite**.
+  cs: |
+    Přednášky používají **PostgreSQL** a zmiňují **Oracle**; tento web ve výchozím stavu běží na **SQLite**. Jádro SQL (SELECT, JOIN, GROUP BY, INSERT, UPDATE, DELETE, CREATE TABLE) je všude stejné. Tabulka shrnuje rozdíly, na které nejspíš narazíš.
+
+    | Téma | PostgreSQL | Oracle | SQLite |
+    |---|---|---|---|
+    | rozdíl dotazů | EXCEPT | MINUS (EXCEPT od 21c) | EXCEPT |
+    | textové a číselné typy | VARCHAR(n), NUMERIC(p,s) | VARCHAR2(n), NUMBER(p,s) | přijme jakýkoli název typu; hodnoty ukládá jako TEXT, INTEGER, REAL … (afinita typů) |
+    | `'A' \|\| NULL` | NULL | 'A' | NULL |
+    | prázdný text `''` | není NULL | je NULL | není NULL |
+    | DDL v transakci | transakční (ROLLBACK ho vrátí) | implicitní COMMIT | transakční |
+    | odstranění se závislými objekty | DROP TABLE t CASCADE | DROP TABLE t CASCADE CONSTRAINTS | CASCADE nezná (se zapnutými cizími klíči DROP selže, nebo provede DELETE) |
+    | prvních n řádků | LIMIT n / FETCH FIRST n ROWS ONLY | FETCH FIRST n ROWS ONLY (12c+), ROWNUM | LIMIT n |
+    | ANY / ALL s poddotazem | ano | ano | ne – použij MIN / MAX nebo EXISTS |
+    | závorky kolem SELECT v UNION / EXCEPT | povoleny | povoleny | nepovoleny |
+    | převod typu | CAST(x AS typ), x::typ | CAST(x AS typ), `TO_DATE`, `TO_CHAR` | CAST(x AS typ) (bez ::) |
+    | MERGE | ano (15+) | ano | ne – INSERT … ON CONFLICT |
+    | INSERT … ON CONFLICT (upsert) | ano | ne – MERGE | ano |
+    | TRUNCATE | ano | ano | ne – DELETE FROM t |
+    | ALTER TABLE | ADD/DROP COLUMN, ALTER COLUMN TYPE, ADD CONSTRAINT … | podobně (MODIFY) | jen ADD/DROP/RENAME COLUMN, RENAME TO |
+    | aktualizovatelné pohledy, WITH CHECK OPTION | ano | ano | pohledy jsou jen pro čtení |
+    | uživatelé, role, GRANT / REVOKE | ano | ano (uživatel = schéma) | nejsou – přístup řídí souborový systém |
+    | systémový katalog | `information_schema`, `pg_catalog` | pohledy `USER_` / `ALL_` / `DBA_` | `sqlite_master`, `pragma_…` |
+    | autocommit v běžném klientovi | zapnutý (psql, pgAdmin, DBeaver) | vypnutý (SQL Developer, SQL*Plus) | zapnutý (sqlite3) |
+    | zamykání při zápisu | měněné řádky | měněné řádky | celá databáze |
+    | řazení NULL při ASC | NULL na konci | NULL na konci | NULL na začátku |
+
+    Stránky jednotlivých témat upozorňují na každý rozdíl tam, kde na něm záleží – v rámečcích **Oracle** a **SQLite**.

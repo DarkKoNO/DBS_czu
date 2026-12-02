@@ -157,3 +157,10 @@ def test_every_highlighted_table_has_legend(content):
             for spec in (ex.source, ex.result):
                 if spec is not None and spec.highlight:
                     assert spec.legend, (topic.id, ex.id)
+
+
+def test_every_menu_item_is_finished(content):
+    """No page shows "coming soon" any more: each item is a topic or a special page."""
+    for g in content.groups:
+        for it in g.items:
+            assert it.status in ("ready", "page"), (g.id, it.id, it.status)

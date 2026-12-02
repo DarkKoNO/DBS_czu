@@ -98,7 +98,7 @@ def test_example_runs(engine, topic, example):
     prep = tables.prepare_topic(engine, engine.pristine(), type(topic)(id=topic.id, group=topic.group,
                                                                        title=topic.title, examples=[example]))[0]
     if not prep.runnable:
-        assert example.stored_result is not None or example.steps
+        assert example.stored_result is not None or example.steps or not example.show_result
         return
     if example.steps:
         # a transaction scenario: only the steps marked expect_error may fail
@@ -137,6 +137,8 @@ def test_example_matches_document(engine, topic, example):
 # ------------------------------------------------------------------ exercises
 @pytest.mark.parametrize("topic,exercise", EXERCISES, ids=[ex.id for _, ex in EXERCISES])
 def test_solution_runs_and_checks(engine, sandbox, topic, exercise):
+    if exercise.engines is not None and engine.name not in exercise.engines:
+        pytest.skip(f"exercise limited to {exercise.engines}")
     res = checker.check(engine, sandbox, exercise, exercise.solution)
     assert res.ok, (res.code, res.error)
 
@@ -156,6 +158,8 @@ def test_solution_matches_document(engine, sandbox, topic, exercise):
 @pytest.mark.parametrize("topic,exercise", EXERCISES, ids=[ex.id for _, ex in EXERCISES])
 def test_wrong_answer_is_rejected(engine, sandbox, topic, exercise):
     """A query that returns a different table must not pass."""
+    if exercise.engines is not None and engine.name not in exercise.engines:
+        pytest.skip(f"exercise limited to {exercise.engines}")
     wrong = "SELECT 'surely wrong' AS x"
     assert not checker.check(engine, sandbox, exercise, wrong).ok
 
@@ -174,13 +178,15 @@ def test_postgres_examples(pg_engine):
     """All examples and solutions also run on PostgreSQL (only when configured)."""
     sb = pg_engine.create_sandbox("pytest")
     for topic, ex in EXAMPLES:
-        if ex.engines and "postgres" not in ex.engines:
+        if ex.engines is not None and "postgres" not in ex.engines:
             continue
         prep = tables.prepare_topic(pg_engine, pg_engine.pristine(), type(topic)(
             id=topic.id, group=topic.group, title=topic.title, examples=[ex]))[0]
         if not ex.expect_error and ex.show_result:
             assert prep.result.error is None, (ex.id, prep.result.error)
     for topic, ex in EXERCISES:
+        if ex.engines is not None and "postgres" not in ex.engines:
+            continue
         assert checker.check(pg_engine, sb, ex, ex.solution).ok, ex.id
 
 

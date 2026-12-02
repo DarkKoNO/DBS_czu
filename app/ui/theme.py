@@ -26,6 +26,19 @@ body.body--dark .st-md code { color: #f0a070; }
   line-height: 1.3; letter-spacing: normal; }
 .section-count { font-size: .55em; font-weight: 700; background: #e4edf7; color: var(--head); border-radius: 10px;
   padding: .1em .65em; line-height: 1.5; }
+.practice-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .35em 1.6em; margin-top: .6em; }
+.ps-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 3.6em; align-items: center; gap: .6em; font-size: .9em; }
+.ps-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-bar { height: 8px; background: #e4edf7; border-radius: 4px; overflow: hidden; }
+.ps-bar > span { display: block; height: 100%; background: #548235; }
+.ps-num { text-align: right; color: #6b7785; font-variant-numeric: tabular-nums; }
+.practice-topic { color: inherit; text-decoration: none; }
+.practice-topic:hover { text-decoration: underline; }
+.test-score { font-size: 1.1em; font-weight: 600; margin: .8em 0 .2em; color: var(--head); }
+.test-done { color: #548235; margin-left: .6em; }
+body.body--dark .ps-bar { background: #23384f; }
+body.body--dark .test-score { color: #9cc3ea; }
+body.body--dark .text-purple-8 { color: #c9a6f0 !important; }
 .section-info { font-size: .9em; color: #6b7785; margin: -.2em 0 .4em; }
 body.body--dark .section-title { color: #9cc3ea; border-color: #34465c; }
 body.body--dark .section-count { background: #23384f; color: #cfe3f7; }

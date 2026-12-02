@@ -1,0 +1,159 @@
+id: cheat-sheet
+group: practice
+title: {en: "SQL cheat sheet", cs: "Tahák SQL"}
+show_erd: false
+lecture: "Study material, Appendix B"
+
+theory:
+  en: |
+    ## SELECT – full form (in the order you write it)
+
+    ```sql
+    SELECT [DISTINCT] columns, expressions, aggregates [AS alias]
+    FROM table1 [alias]
+         [INNER | LEFT | RIGHT | FULL] JOIN table2 [alias] ON (condition)
+    [WHERE condition on rows]
+    [GROUP BY columns]
+    [HAVING condition on groups]
+    [ORDER BY columns [ASC | DESC]];
+    ```
+
+    ## Processing order
+
+    | Order | Clause | Remember |
+    |---|---|---|
+    | 1 | FROM / JOIN | which tables and how they are connected |
+    | 2 | WHERE | filters rows; no aggregate functions here |
+    | 3 | GROUP BY | one result row per group |
+    | 4 | HAVING | filters groups; aggregate functions allowed |
+    | 5 | SELECT | only GROUP BY columns + aggregates when grouping |
+    | 6 | DISTINCT | removes duplicate rows |
+    | 7 | ORDER BY | the only way to get a guaranteed order |
+
+    ## Which tool for which question
+
+    | I want … | Use |
+    |---|---|
+    | rows that satisfy a condition | WHERE |
+    | remove duplicates | DISTINCT |
+    | test for a missing value | IS NULL / IS NOT NULL (never = NULL) |
+    | replace a missing value | COALESCE(column, value) |
+    | data from more tables | JOIN … ON |
+    | also rows without a partner | LEFT / RIGHT / FULL JOIN |
+    | one number for the whole table | COUNT, SUM, AVG, MIN, MAX |
+    | one number per group | GROUP BY |
+    | a condition with COUNT/SUM/… | HAVING |
+    | compare with a value computed by a query | subquery: WHERE x = (SELECT …) |
+    | "is in the list" | IN (…) – beware NOT IN with NULL |
+    | "there is some …" | EXISTS (…) |
+    | "there is no …" | NOT EXISTS (…) |
+    | "for all …" | NOT EXISTS (… NOT EXISTS (…)) |
+    | combine results of two queries | UNION / INTERSECT / EXCEPT |
+    | if-then-else | CASE WHEN … THEN … ELSE … END |
+    | split a long query into steps | WITH name AS (…) |
+    | add / change / remove rows | INSERT / UPDATE / DELETE |
+    | confirm / cancel changes | COMMIT / ROLLBACK |
+    | create / change / remove a table | CREATE / ALTER / DROP TABLE |
+    | give / take a permission | GRANT / REVOKE |
+
+    ## Changing data and structure
+
+    ```sql
+    INSERT INTO table (col1, col2) VALUES (v1, v2);
+    INSERT INTO table (col1, col2) SELECT …;
+    UPDATE table SET col = expression [WHERE condition];      -- without WHERE: all rows!
+    DELETE FROM table [WHERE condition];                      -- without WHERE: all rows!
+
+    CREATE TABLE name (
+        col   type  [NOT NULL] [DEFAULT value] [UNIQUE] [CHECK (…)],
+        …,
+        PRIMARY KEY (col, …),
+        FOREIGN KEY (col) REFERENCES other_table (col) [ON DELETE CASCADE | SET NULL]
+    );
+    ALTER TABLE name ADD COLUMN col type;
+    ALTER TABLE name DROP COLUMN col;
+    DROP TABLE name;
+    CREATE VIEW name AS SELECT …;
+    CREATE INDEX name ON table (col);
+
+    BEGIN;  …  SAVEPOINT s;  …  ROLLBACK TO SAVEPOINT s;  …  COMMIT;   -- or ROLLBACK
+
+    GRANT SELECT, INSERT ON table TO role;
+    REVOKE INSERT ON table FROM role;
+    ```
+  cs: |
+    ## SELECT – úplný tvar (v pořadí, v jakém se píše)
+
+    ```sql
+    SELECT [DISTINCT] sloupce, výrazy, agregace [AS alias]
+    FROM tabulka1 [alias]
+         [INNER | LEFT | RIGHT | FULL] JOIN tabulka2 [alias] ON (podmínka)
+    [WHERE podmínka na řádky]
+    [GROUP BY sloupce]
+    [HAVING podmínka na skupiny]
+    [ORDER BY sloupce [ASC | DESC]];
+    ```
+
+    ## Pořadí zpracování
+
+    | Pořadí | Klauzule | Zapamatuj si |
+    |---|---|---|
+    | 1 | FROM / JOIN | které tabulky a jak jsou propojené |
+    | 2 | WHERE | filtruje řádky; agregační funkce sem nepatří |
+    | 3 | GROUP BY | jeden řádek výsledku na skupinu |
+    | 4 | HAVING | filtruje skupiny; agregační funkce povoleny |
+    | 5 | SELECT | při seskupení jen sloupce z GROUP BY + agregace |
+    | 6 | DISTINCT | odstraní duplicitní řádky |
+    | 7 | ORDER BY | jediný způsob, jak zaručit pořadí |
+
+    ## Který nástroj na kterou otázku
+
+    | Chci … | Použij |
+    |---|---|
+    | řádky splňující podmínku | WHERE |
+    | odstranit duplicity | DISTINCT |
+    | otestovat chybějící hodnotu | IS NULL / IS NOT NULL (nikdy = NULL) |
+    | nahradit chybějící hodnotu | COALESCE(sloupec, hodnota) |
+    | data z více tabulek | JOIN … ON |
+    | i řádky bez partnera | LEFT / RIGHT / FULL JOIN |
+    | jedno číslo za celou tabulku | COUNT, SUM, AVG, MIN, MAX |
+    | jedno číslo za každou skupinu | GROUP BY |
+    | podmínku s COUNT/SUM/… | HAVING |
+    | porovnání s hodnotou spočítanou dotazem | poddotaz: WHERE x = (SELECT …) |
+    | „je v seznamu“ | IN (…) – pozor na NOT IN s NULL |
+    | „existuje nějaký …“ | EXISTS (…) |
+    | „neexistuje žádný …“ | NOT EXISTS (…) |
+    | „pro všechny …“ | NOT EXISTS (… NOT EXISTS (…)) |
+    | spojit výsledky dvou dotazů | UNION / INTERSECT / EXCEPT |
+    | když-pak-jinak | CASE WHEN … THEN … ELSE … END |
+    | rozdělit dlouhý dotaz na kroky | WITH název AS (…) |
+    | přidat / změnit / odebrat řádky | INSERT / UPDATE / DELETE |
+    | potvrdit / zrušit změny | COMMIT / ROLLBACK |
+    | vytvořit / změnit / odstranit tabulku | CREATE / ALTER / DROP TABLE |
+    | dát / vzít oprávnění | GRANT / REVOKE |
+
+    ## Změna dat a struktury
+
+    ```sql
+    INSERT INTO tabulka (sl1, sl2) VALUES (h1, h2);
+    INSERT INTO tabulka (sl1, sl2) SELECT …;
+    UPDATE tabulka SET sl = výraz [WHERE podmínka];          -- bez WHERE: všechny řádky!
+    DELETE FROM tabulka [WHERE podmínka];                    -- bez WHERE: všechny řádky!
+
+    CREATE TABLE název (
+        sl   typ  [NOT NULL] [DEFAULT hodnota] [UNIQUE] [CHECK (…)],
+        …,
+        PRIMARY KEY (sl, …),
+        FOREIGN KEY (sl) REFERENCES jiná_tabulka (sl) [ON DELETE CASCADE | SET NULL]
+    );
+    ALTER TABLE název ADD COLUMN sl typ;
+    ALTER TABLE název DROP COLUMN sl;
+    DROP TABLE název;
+    CREATE VIEW název AS SELECT …;
+    CREATE INDEX název ON tabulka (sl);
+
+    BEGIN;  …  SAVEPOINT s;  …  ROLLBACK TO SAVEPOINT s;  …  COMMIT;   -- nebo ROLLBACK
+
+    GRANT SELECT, INSERT ON tabulka TO role;
+    REVOKE INSERT ON tabulka FROM role;
+    ```

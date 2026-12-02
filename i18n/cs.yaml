@@ -52,6 +52,7 @@ example.edit: Upravit a spustit
 example.edit_info: Tvoje vlastní kopie dotazu – uprav ji a stiskni Spustit. Běží na datech tvého sandboxu.
 example.stored: "výsledek z {engine}"
 example.not_runnable: "Tento příklad nejde v {engine} spustit. Výsledek níže byl spočítán v PostgreSQL."
+example.display_only: "Tento příklad se na tomto webu nespouští (důvod uvádí rámeček na stránce). Výsledek níže byl spočítán v PostgreSQL."
 
 exercise.title: "Cvičení {n}"
 exercise.task: Zadání
@@ -63,6 +64,7 @@ exercise.copy_solution: Zkopírovat do editoru
 exercise.solved: vyřešeno
 exercise.unsolved: zatím nevyřešeno
 exercise.not_runnable: "Toto cvičení nejde v {engine} zkontrolovat."
+exercise.display_only: "Oprávnění zde nelze skutečně nastavit, proto se cvičení nekontroluje automaticky. Napiš řešení a porovnej ho se vzorovým."
 
 editor.run: Spustit
 editor.run_hint: Spustit SQL (Ctrl+Enter)
@@ -185,3 +187,19 @@ tx.in_tx: v transakci
 tx.autocommit: autocommit
 tx.close: Ukončit obě relace (ROLLBACK)
 tx.closed: Relace ukončeny, neuložené změny vráceny.
+
+practice.all_title: Všechna cvičení
+practice.all_info: Cvičení ze všech stránek na jednom místě. Vyřešená cvičení se ukládají; postup podle kapitol vidíš níže.
+practice.all_chapters: Všechny kapitoly
+practice.chapter: Kapitola
+practice.chapters: Kapitoly
+practice.only_unsolved: Jen nevyřešená
+practice.nothing: Žádná cvičení – vše hotovo, nebo změň filtr.
+practice.test_title: Smíšený test
+practice.test_info: Náhodný výběr cvičení z vybraných kapitol. Téma se neprozrazuje – musíš sám poznat, který nástroj SQL použít.
+practice.test_size: Počet otázek
+practice.new_test: Nový test
+practice.test_score: "Správně v tomto testu: {ok} / {n}"
+practice.test_done: hotovo!
+practice.question: "Otázka {n} / {total}"
+practice.which_topic: Ke kterému tématu patří?

@@ -12,15 +12,18 @@ from ..db.engine import strip_marks
 from ..tables import TableData
 from .boxes import render_markdown
 from .context import PageContext
-from .example_card import card_head, task_bar
+from .example_card import card_head, not_runnable_text, task_bar
 from .result_table import error_html, table_html
 from .sql_editor import SqlEditor
 
 
-def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Callable[[], None] | None = None) -> None:
+def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Callable[[], None] | None = None,
+                    on_checked: Callable[[bool], None] | None = None, title: str | None = None,
+                    prefill: bool = True) -> None:
+    """on_solved: first time solved ever; on_checked(ok): after every check (e.g. the score of a test)."""
     runnable = ex.engines is None or ctx.engine.name in ex.engines
     with ui.card().props("flat bordered").classes("st-card st-card-exercise w-full gap-1"):
-        with card_head(ctx.t("exercise.title", n=number)):
+        with card_head(title or ctx.t("exercise.title", n=number)):
             ui.space()
             status = ui.label().classes("text-sm")
 
@@ -35,9 +38,8 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
         show_status()
         task_bar(ctx, ctx.tr(ex.task))
         if not runnable:
-            ui.label(ctx.t("exercise.not_runnable", engine=ctx.t(f"engine.{ctx.engine.name}"))) \
-                .classes("text-sm text-purple-8")
-        editor = SqlEditor(ctx, ctx.progress.last_sql(ex.id), height=110)
+            ui.label(not_runnable_text(ctx, ex.engines, "exercise")).classes("text-sm text-purple-8")
+        editor = SqlEditor(ctx, ctx.progress.last_sql(ex.id) if prefill else "", height=110)
         feedback = ui.column().classes("w-full gap-1")
         extra = ui.column().classes("w-full gap-1")
 
@@ -72,6 +74,8 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
             show_status()
             if result.ok and not solved_before and on_solved:
                 on_solved()
+            if on_checked:
+                on_checked(result.ok)
 
         async def remember_sql(results, error) -> None:
             ctx.progress.record(ex.id, editor.value, False)

@@ -21,8 +21,9 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 CONTENT_DIR = ROOT / "content"
 BOX_TYPES = {"remember", "warning", "oracle", "tip", "idea", "why", "engine"}
 ENGINES = {"sqlite", "postgres"}
-SPECIAL_PAGES = {"playground": "/playground", "settings": "/settings"}
-OVERVIEW_OPTIONAL_GROUPS = {"start"}     # pages about the site itself, not about an SQL feature
+SPECIAL_PAGES = {"playground": "/playground", "settings": "/settings",
+                 "all-exercises": "/practice/exercises", "mixed-test": "/practice/test"}
+OVERVIEW_OPTIONAL_GROUPS = {"start", "practice"}   # pages about the site itself or reference pages
 _TAG = re.compile(r"<[^>]+>")
 
 
@@ -151,7 +152,8 @@ def _example(d: Any, where: str, errors: list[str]) -> Example | None:
         doc_check=bool(d.get("doc_check", True)),
         steps=steps,
     )
-    if ex.engines and "sqlite" not in ex.engines and ex.stored_result is None:
+    if (ex.engines is not None and "sqlite" not in ex.engines and ex.stored_result is None
+            and not ex.steps and ex.show_result):
         errors.append(f"{w}: examples limited to {ex.engines} need 'stored_result' for SQLite")
     return ex
 

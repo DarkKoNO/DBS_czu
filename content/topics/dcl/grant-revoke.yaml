@@ -1,0 +1,202 @@
+id: grant-revoke
+group: dcl
+title: {en: "GRANT and REVOKE", cs: "GRANT a REVOKE"}
+tables: [movie, rental, reservation]
+lecture: "L8; study material 19.1–19.2"
+
+overview:
+  what:
+    en: "`GRANT` gives a privilege (e.g. SELECT on the table movie) to a user or a role, `REVOKE` takes it away. Together they form **DCL** – Data Control Language."
+    cs: "`GRANT` přidělí oprávnění (např. SELECT na tabulce movie) uživateli nebo roli, `REVOKE` ho odebere. Společně tvoří **DCL** – Data Control Language."
+  why:
+    en: "A student may read the movies, a cashier may add rentals, only the administrator may create tables. Without privileges everybody could change or delete anything."
+    cs: "Student smí číst filmy, pokladní smí přidávat výpůjčky, jen správce smí vytvářet tabulky. Bez oprávnění by každý mohl cokoli změnit nebo smazat."
+  when:
+    en: "After creating a table that others should use, after creating a new role, and whenever someone needs more – or less – access. The owner of an object (or the administrator) grants the privileges."
+    cs: "Po vytvoření tabulky, kterou mají používat i ostatní, po vytvoření nové role a kdykoli někdo potřebuje víc – nebo méně – přístupu. Oprávnění přiděluje vlastník objektu (nebo správce)."
+
+theory:
+  en: |
+    ```sql
+    GRANT privilege [, ...] ON object TO user_or_role [, ...] [WITH GRANT OPTION];
+    REVOKE privilege [, ...] ON object FROM user_or_role [, ...];
+    ```
+
+    | Privilege | Allows |
+    |---|---|
+    | SELECT | reading rows |
+    | INSERT | adding rows |
+    | UPDATE | changing rows (can be limited to some columns) |
+    | DELETE | deleting rows |
+    | REFERENCES | creating a foreign key that points to the table |
+    | TRIGGER | creating triggers on the table |
+    | EXECUTE | running a function or procedure |
+    | USAGE | using a schema, a sequence, … |
+    | CONNECT | connecting to a database |
+    | CREATE | creating objects in a database or schema |
+    | ALL PRIVILEGES | everything above that applies to the object |
+  cs: |
+    ```sql
+    GRANT oprávnění [, ...] ON objekt TO uživatel_nebo_role [, ...] [WITH GRANT OPTION];
+    REVOKE oprávnění [, ...] ON objekt FROM uživatel_nebo_role [, ...];
+    ```
+
+    | Oprávnění | Dovoluje |
+    |---|---|
+    | SELECT | číst řádky |
+    | INSERT | přidávat řádky |
+    | UPDATE | měnit řádky (lze omezit jen na některé sloupce) |
+    | DELETE | mazat řádky |
+    | REFERENCES | vytvořit cizí klíč odkazující na tabulku |
+    | TRIGGER | vytvářet triggery nad tabulkou |
+    | EXECUTE | spouštět funkci nebo proceduru |
+    | USAGE | používat schéma, sekvenci, … |
+    | CONNECT | připojit se k databázi |
+    | CREATE | vytvářet objekty v databázi nebo schématu |
+    | ALL PRIVILEGES | vše výše uvedené, co se na objekt vztahuje |
+
+boxes:
+  - type: engine
+    engine: sqlite
+    text:
+      en: "SQLite has no GRANT or REVOKE. The examples on this page show the commands and the results computed in PostgreSQL."
+      cs: "SQLite GRANT ani REVOKE nezná. Příklady na této stránce ukazují příkazy a výsledky spočítané v PostgreSQL."
+
+examples:
+  - id: grant-basic
+    doc_check: false
+    title: {en: "Typical GRANT and REVOKE commands", cs: "Typické příkazy GRANT a REVOKE"}
+    task:
+      en: "Give and take privileges on single tables."
+      cs: "Přidělení a odebrání oprávnění na jednotlivých tabulkách."
+    sql: |
+      GRANT SELECT ON movie TO novak;               -- novak may read movies
+      GRANT SELECT, INSERT ON rental TO svoboda;     -- svoboda may read and add rentals
+      GRANT UPDATE (price) ON rental TO svoboda;     -- may change only the column price
+      GRANT SELECT ON movie TO PUBLIC;               -- everybody may read movies
+      GRANT ALL PRIVILEGES ON movie TO admin_user;   -- everything
+      REVOKE INSERT ON rental FROM svoboda;          -- take back the right to insert
+    engines: []
+    show_result: false
+    after:
+      en: "Each command answers only `GRANT` or `REVOKE` – nothing visible happens until the user tries to use the table."
+      cs: "Každý příkaz odpoví jen `GRANT` nebo `REVOKE` – nic viditelného se nestane, dokud uživatel nezkusí tabulku použít."
+
+  - id: grant-option
+    doc_check: false
+    title: {en: "WITH GRANT OPTION", cs: "WITH GRANT OPTION"}
+    task:
+      en: "svoboda may read customers and may also pass this privilege on to others."
+      cs: "svoboda smí číst zákazníky a smí toto oprávnění předat i dalším."
+    sql: |
+      GRANT SELECT ON customer TO svoboda WITH GRANT OPTION;
+    engines: []
+    stored_result:
+      message: "GRANT"
+    after:
+      en: "Now svoboda himself can run `GRANT SELECT ON customer TO …`. When the privilege is later revoked from svoboda, it must also be revoked from those who got it from him: `REVOKE SELECT ON customer FROM svoboda CASCADE;`."
+      cs: "Teď může svoboda sám spustit `GRANT SELECT ON customer TO …`. Když se mu oprávnění později odebere, musí se odebrat i těm, kdo ho dostali od něj: `REVOKE SELECT ON customer FROM svoboda CASCADE;`."
+
+  - id: grant-denied
+    doc_check: false
+    title: {en: "What happens without a privilege", cs: "Co se stane bez oprávnění"}
+    task:
+      en: "novak (a reader) tries to add a reservation."
+      cs: "novak (čtenář) zkusí přidat rezervaci."
+    sql: |
+      SET ROLE novak;
+      INSERT INTO reservation VALUES ('Nevinná', 101);  -- novak is only a reader
+    engines: []
+    stored_result:
+      error: "ERROR:  permission denied for table reservation"
+    after:
+      en: "`SET ROLE` lets the administrator act as another user for a while – a simple way to test privileges. `RESET ROLE` returns to the administrator."
+      cs: "`SET ROLE` umožní správci chvíli vystupovat jako jiný uživatel – jednoduchý způsob, jak oprávnění vyzkoušet. `RESET ROLE` vrátí zpět správce."
+
+  - id: grant-view
+    doc_check: false
+    title: {en: "Hiding columns with a view", cs: "Skrytí sloupců pohledem"}
+    task:
+      en: "Others may see the names of employees, but not their salaries."
+      cs: "Ostatní smí vidět jména zaměstnanců, ale ne jejich platy."
+    sql: |
+      CREATE VIEW employee_public AS
+        SELECT personal_n, name FROM employee;
+
+      GRANT SELECT ON employee_public TO cinema_readers;   -- the view, not the table
+    engines: []
+    stored_result:
+      message: "GRANT"
+    after:
+      en: "The readers can query `employee_public`, but `SELECT salary FROM employee` ends with *permission denied*. (Views: page *CREATE VIEW*.)"
+      cs: "Čtenáři se mohou dotazovat na `employee_public`, ale `SELECT salary FROM employee` skončí chybou *permission denied*. (Pohledy: stránka *CREATE VIEW*.)"
+
+  - id: grant-check
+    title: {en: "Who has which privileges?", cs: "Kdo má jaká oprávnění?"}
+    task:
+      en: "List the privileges of the role cinema_staff on the tables rental and movie (after the setup on the page *Setup scenario*)."
+      cs: "Vypiš oprávnění role cinema_staff na tabulkách rental a movie (po nastavení ze stránky *Modelový scénář*)."
+    sql: |
+      SELECT grantee, table_name, privilege_type
+      FROM information_schema.role_table_grants
+      WHERE grantee = 'cinema_staff' AND table_name IN ('rental', 'movie')
+      ORDER BY table_name, privilege_type;
+    engines: []
+    stored_result:
+      columns: [grantee, table_name, privilege_type]
+      rows:
+        - [cinema_staff, movie, SELECT]
+        - [cinema_staff, rental, DELETE]
+        - [cinema_staff, rental, INSERT]
+        - [cinema_staff, rental, SELECT]
+        - [cinema_staff, rental, UPDATE]
+    after:
+      en: "Privileges are stored in the system catalog (page *System catalog*). In `psql` you can also use `\\dp rental`."
+      cs: "Oprávnění jsou uložena v systémovém katalogu (stránka *Systémový katalog*). V `psql` lze použít také `\\dp rental`."
+    boxes:
+      - type: remember
+        title: {en: "Good practice", cs: "Dobrá praxe"}
+        text:
+          en: |
+            - **Least privilege** – give each user only what is really needed.
+            - Give privileges to **roles**, not to individual users. A new colleague then needs only one command: `GRANT cinema_staff TO new_user;`.
+            - Applications should log in with their own user that has only DML privileges – never as the superuser or the owner of the tables.
+            - Hide sensitive columns (salaries, birth numbers) with a **view** and grant SELECT on the view instead of the table.
+          cs: |
+            - **Minimální oprávnění** – každému dej jen to, co opravdu potřebuje.
+            - Oprávnění dávej **rolím**, ne jednotlivým uživatelům. Nový kolega pak potřebuje jediný příkaz: `GRANT cinema_staff TO novy_uzivatel;`.
+            - Aplikace se mají přihlašovat vlastním uživatelem, který má jen oprávnění DML – nikdy jako superuživatel nebo vlastník tabulek.
+            - Citlivé sloupce (platy, rodná čísla) skryj **pohledem** a SELECT přiděl na pohled místo na tabulku.
+      - type: oracle
+        text:
+          en: "Oracle distinguishes **system privileges** (CREATE TABLE, CREATE SESSION, …) and **object privileges** (SELECT ON …). Examples: `GRANT SELECT ON l_movie TO xnovakj3;`, `GRANT ALL PRIVILEGES ON l_movie TO PUBLIC;`, `REVOKE INSERT ON movie FROM xnovakj3;`."
+          cs: "Oracle rozlišuje **systémová oprávnění** (CREATE TABLE, CREATE SESSION, …) a **objektová oprávnění** (SELECT ON …). Příklady: `GRANT SELECT ON l_movie TO xnovakj3;`, `GRANT ALL PRIVILEGES ON l_movie TO PUBLIC;`, `REVOKE INSERT ON movie FROM xnovakj3;`."
+
+exercises:
+  - id: grant-revoke-ex-1
+    doc_check: false
+    engines: []
+    task:
+      en: "Allow the role cinema_readers to read the tables movie and copy."
+      cs: "Dovol roli cinema_readers číst tabulky movie a copy."
+    solution: |
+      GRANT SELECT ON movie, copy TO cinema_readers;
+    hint: {en: "One GRANT can name several tables separated by commas.", cs: "Jeden GRANT může vyjmenovat více tabulek oddělených čárkou."}
+  - id: grant-revoke-ex-2
+    doc_check: false
+    engines: []
+    task:
+      en: "The staff may change only the price and the date of a rental, nothing else in the table rental."
+      cs: "Personál smí u výpůjčky měnit jen cenu a datum, nic jiného v tabulce rental."
+    solution: |
+      GRANT UPDATE (price, date_r) ON rental TO cinema_staff;
+    hint: {en: "The column list goes in parentheses after UPDATE.", cs: "Seznam sloupců patří do závorky za UPDATE."}
+  - id: grant-revoke-ex-3
+    doc_check: false
+    engines: []
+    task:
+      en: "Take back from the staff the right to delete reservations."
+      cs: "Odeber personálu právo mazat rezervace."
+    solution: |
+      REVOKE DELETE ON reservation FROM cinema_staff;
+    hint: {en: "REVOKE … ON … FROM …", cs: "REVOKE … ON … FROM …"}

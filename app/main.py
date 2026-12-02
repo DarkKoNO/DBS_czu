@@ -1,6 +1,6 @@
 """SQL Trainer – NiceGUI application and routing.
 
-Routes: /  /topic/<id>  /playground  /settings  /search
+Routes: /  /topic/<id>  /playground  /settings  /search  /practice/exercises  /practice/test
 Start with:  python start.py   (or .venv python -m app.main)
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from .config import ROOT, load_config
 from .state import AppState, create_state
 from .ui import theme
 from .ui.playground_page import playground_page
+from .ui.practice_page import all_exercises_page, mixed_test_page
 from .ui.search_page import search_page
 from .ui.settings_page import settings_page
 from .ui.topic_page import topic_page
@@ -44,6 +45,16 @@ async def topic(topic_id: str):
 @ui.page("/playground")
 async def playground():
     await playground_page(get_state())
+
+
+@ui.page("/practice/exercises")
+async def practice_exercises():
+    await all_exercises_page(get_state())
+
+
+@ui.page("/practice/test")
+async def practice_test():
+    await mixed_test_page(get_state())
 
 
 @ui.page("/settings")

@@ -1,0 +1,156 @@
+id: users-roles
+group: dcl
+title: {en: "Users and roles", cs: "Uživatelé a role"}
+tables: [movie, rental, reservation]
+show_erd: false
+lecture: "L8; study material 19, 19.1"
+
+overview:
+  what:
+    en: "A **user** is an account that can log in to the database server. A **role** is a named group of permissions. In PostgreSQL both are roles – a user is simply a role with the `LOGIN` attribute."
+    cs: "**Uživatel** je účet, který se může přihlásit k databázovému serveru. **Role** je pojmenovaná skupina oprávnění. V PostgreSQL jsou obojí role – uživatel je prostě role s atributem `LOGIN`."
+  why:
+    en: "A database is used by many people and applications, and not everybody may do everything. Instead of giving 20 permissions to 50 users, you give them to one role and the role to the users."
+    cs: "Databázi používá mnoho lidí a aplikací a ne každý smí všechno. Místo toho, abys dával 20 oprávnění 50 uživatelům, dáš je jedné roli a roli uživatelům."
+  when:
+    en: "When a new person or application needs access to the database – and whenever someone leaves. These commands are run by the administrator (the superuser `postgres` or a role with the `CREATEROLE` attribute)."
+    cs: "Když nový člověk nebo aplikace potřebuje přístup k databázi – a kdykoli někdo odchází. Tyto příkazy spouští správce (superuživatel `postgres` nebo role s atributem `CREATEROLE`)."
+
+theory:
+  en: |
+    | Term | Meaning |
+    |---|---|
+    | user | an account that can log in to the database server (in PostgreSQL: a role with the LOGIN attribute) |
+    | role | a named group of permissions; roles are given to users |
+    | owner | the user who created an object (table, view, …); the owner can do anything with it and can give permissions to others |
+    | privilege (permission) | the right to do one action with one object, e.g. SELECT on the table movie |
+    | schema | a "folder" for objects inside a database; in PostgreSQL every database has the schema `public` |
+    | PUBLIC | a special group that means "all users" |
+
+    ```sql
+    CREATE ROLE name [NOLOGIN | LOGIN] [PASSWORD '…'];   -- NOLOGIN = only a group
+    CREATE USER name WITH PASSWORD '…';                  -- = CREATE ROLE … LOGIN
+    GRANT role TO user;                                  -- put a user into a group
+    REVOKE role FROM user;                               -- take him out again
+    DROP USER name;                                      -- = DROP ROLE
+    ```
+  cs: |
+    | Pojem | Význam |
+    |---|---|
+    | uživatel (user) | účet, který se může přihlásit k databázovému serveru (v PostgreSQL: role s atributem LOGIN) |
+    | role | pojmenovaná skupina oprávnění; role se přidělují uživatelům |
+    | vlastník (owner) | uživatel, který objekt (tabulku, pohled, …) vytvořil; smí s ním cokoli a může dávat oprávnění ostatním |
+    | oprávnění (privilege) | právo provést jednu akci s jedním objektem, např. SELECT na tabulce movie |
+    | schéma | „složka“ pro objekty uvnitř databáze; v PostgreSQL má každá databáze schéma `public` |
+    | PUBLIC | zvláštní skupina, která znamená „všichni uživatelé“ |
+
+    ```sql
+    CREATE ROLE název [NOLOGIN | LOGIN] [PASSWORD '…'];  -- NOLOGIN = jen skupina
+    CREATE USER název WITH PASSWORD '…';                 -- = CREATE ROLE … LOGIN
+    GRANT role TO uživatel;                              -- zařazení uživatele do skupiny
+    REVOKE role FROM uživatel;                           -- vyřazení ze skupiny
+    DROP USER název;                                     -- = DROP ROLE
+    ```
+
+boxes:
+  - type: engine
+    engine: sqlite
+    text:
+      en: "SQLite has **no users, roles or permissions** – whoever can open the database file can do everything. Access is controlled by the file system. That is why the examples on the DCL pages are not run on this site: the results come from PostgreSQL."
+      cs: "SQLite **nemá uživatele, role ani oprávnění** – kdo může otevřít soubor databáze, smí všechno. Přístup řídí souborový systém. Proto se příklady na stránkách DCL na tomto webu nespouštějí: výsledky pocházejí z PostgreSQL."
+
+examples:
+  - id: roles-create
+    doc_check: false
+    title: {en: "Roles for groups of users", cs: "Role pro skupiny uživatelů"}
+    task:
+      en: "Create two groups: readers (may only read) and staff (may also work with rentals). Nobody should log in as a group."
+      cs: "Vytvoř dvě skupiny: čtenáře (smí jen číst) a personál (smí pracovat i s výpůjčkami). Za skupinu se nesmí nikdo přihlásit."
+    sql: |
+      CREATE ROLE cinema_readers NOLOGIN;
+      CREATE ROLE cinema_staff   NOLOGIN;
+    engines: []
+    stored_result:
+      message: "CREATE ROLE"
+    after:
+      en: "`NOLOGIN` means the role is only a group – nobody can log in as *cinema_readers*. The roles have no permissions yet; they get them with GRANT (next page)."
+      cs: "`NOLOGIN` znamená, že role je jen skupina – jako *cinema_readers* se nikdo nepřihlásí. Role zatím nemají žádná oprávnění; dostanou je příkazem GRANT (další stránka)."
+
+  - id: users-create
+    doc_check: false
+    title: {en: "Users and their groups", cs: "Uživatelé a jejich skupiny"}
+    task:
+      en: "Create the users novak and svoboda; novak is a reader, svoboda is staff."
+      cs: "Vytvoř uživatele novak a svoboda; novak je čtenář, svoboda patří k personálu."
+    sql: |
+      -- CREATE USER = CREATE ROLE ... LOGIN
+      CREATE USER novak   WITH PASSWORD 'Change.Me.123';
+      CREATE USER svoboda WITH PASSWORD 'Change.Me.456';
+
+      GRANT cinema_readers TO novak;      -- novak is a reader
+      GRANT cinema_staff   TO svoboda;    -- svoboda is staff
+    engines: []
+    stored_result:
+      message: "GRANT ROLE"
+    after:
+      en: "From now on novak has all the permissions of *cinema_readers* – including those the role gets later."
+      cs: "Od této chvíle má novak všechna oprávnění role *cinema_readers* – i ta, která role dostane později."
+    boxes:
+      - type: warning
+        text:
+          en: "Never put real passwords into scripts that you share (e.g. in git). The passwords here are only examples."
+          cs: "Skutečná hesla nikdy nedávej do skriptů, které sdílíš (např. v gitu). Hesla zde jsou jen ukázková."
+
+  - id: users-drop
+    doc_check: false
+    title: {en: "Removing a user", cs: "Odebrání uživatele"}
+    task:
+      en: "svoboda leaves: take him out of the staff group and remove the user."
+      cs: "svoboda odchází: vyřaď ho ze skupiny personálu a uživatele odstraň."
+    sql: |
+      REVOKE cinema_staff FROM svoboda;   -- svoboda is no longer staff
+      DROP USER svoboda;                  -- remove the user
+    engines: []
+    stored_result:
+      message: "DROP ROLE"
+    after:
+      en: "A user who still **owns** objects (tables, views) cannot be dropped – first give the objects to someone else (`REASSIGN OWNED BY svoboda TO …`) or drop them (`DROP OWNED BY svoboda`)."
+      cs: "Uživatele, který ještě **vlastní** objekty (tabulky, pohledy), nejde odstranit – nejdřív objekty předej jinému (`REASSIGN OWNED BY svoboda TO …`) nebo je smaž (`DROP OWNED BY svoboda`)."
+    boxes:
+      - type: tip
+        title: {en: "psql shortcuts", cs: "Zkratky v psql"}
+        text:
+          en: "In the `psql` console, `\\du` lists users and roles together with their groups."
+          cs: "V konzoli `psql` vypíše `\\du` uživatele a role i s jejich skupinami."
+      - type: oracle
+        title: {en: "Users and schemas in Oracle", cs: "Uživatelé a schémata v Oracle"}
+        text:
+          en: |
+            - In Oracle a **user is also a schema**: the user `NOVAK` owns the schema `NOVAK`, and his tables are `NOVAK.MOVIE`, … Other users must write the schema name: `SELECT * FROM novak.movie`.
+            - Creating a user: `CREATE USER novak IDENTIFIED BY "Change.Me.123";` – and to be able to log in he needs a system privilege: `GRANT CREATE SESSION TO novak;`.
+          cs: |
+            - V Oracle je **uživatel zároveň schéma**: uživatel `NOVAK` vlastní schéma `NOVAK` a jeho tabulky jsou `NOVAK.MOVIE`, … Ostatní uživatelé musí jméno schématu psát: `SELECT * FROM novak.movie`.
+            - Vytvoření uživatele: `CREATE USER novak IDENTIFIED BY "Change.Me.123";` – a aby se mohl přihlásit, potřebuje systémové oprávnění: `GRANT CREATE SESSION TO novak;`.
+
+exercises:
+  - id: users-roles-ex-1
+    doc_check: false
+    engines: []
+    task:
+      en: "Create a group role cinema_managers (nobody logs in as it) and a user dvorak with the password 'Change.Me.789' who belongs to this group."
+      cs: "Vytvoř skupinovou roli cinema_managers (nikdo se za ni nepřihlašuje) a uživatele dvorak s heslem 'Change.Me.789', který do této skupiny patří."
+    solution: |
+      CREATE ROLE cinema_managers NOLOGIN;
+      CREATE USER dvorak WITH PASSWORD 'Change.Me.789';
+      GRANT cinema_managers TO dvorak;
+    hint: {en: "CREATE ROLE … NOLOGIN; CREATE USER … WITH PASSWORD …; GRANT role TO user;", cs: "CREATE ROLE … NOLOGIN; CREATE USER … WITH PASSWORD …; GRANT role TO uživatel;"}
+  - id: users-roles-ex-2
+    doc_check: false
+    engines: []
+    task:
+      en: "novak moves from the readers to the staff. Write both commands."
+      cs: "novak přechází od čtenářů k personálu. Napiš oba příkazy."
+    solution: |
+      REVOKE cinema_readers FROM novak;
+      GRANT cinema_staff TO novak;
+    hint: {en: "REVOKE role FROM user; GRANT role TO user;", cs: "REVOKE role FROM uživatel; GRANT role TO uživatel;"}

@@ -17,6 +17,13 @@ from .sql_editor import SqlEditor
 from .transactions import TwoSessionConsole, render_timeline, steps_sql
 
 
+def not_runnable_text(ctx: PageContext, engines: list[str] | None, kind: str = "example") -> str:
+    """engines: [] = shown only, never run (e.g. DCL needs administrator rights)."""
+    if engines == []:
+        return ctx.t(f"{kind}.display_only")
+    return ctx.t(f"{kind}.not_runnable", engine=ctx.t(f"engine.{ctx.engine.name}"))
+
+
 def _inline(text: str) -> str:
     return markdown.render(text).strip().removeprefix("<p>").removesuffix("</p>")
 
@@ -78,8 +85,7 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
             _table(ctx, prep.source, src_caption, src_legend)
         ui.html(markdown.sql_block(ex.sql), sanitize=False).classes("w-full")
         if not prep.runnable:
-            ui.label(ctx.t("example.not_runnable", engine=ctx.t(f"engine.{ctx.engine.name}"))) \
-                .classes("text-sm text-purple-8")
+            ui.label(not_runnable_text(ctx, ex.engines)).classes("text-sm text-purple-8")
         result_box = ui.row().classes("w-full items-start gap-6") if side else ui.column().classes("w-full gap-1")
         with result_box:
             if side:
@@ -115,7 +121,8 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
         with ui.row().classes("gap-2"):
             if prep.runnable and ex.show_result:
                 ui.button(ctx.t("example.run"), icon="replay", on_click=rerun).props("dense outline size=sm")
-            ui.button(ctx.t("example.edit"), icon="edit", on_click=edit).props("dense outline size=sm")
+            if ex.engines != []:            # display-only examples (DCL …) cannot run anywhere on this site
+                ui.button(ctx.t("example.edit"), icon="edit", on_click=edit).props("dense outline size=sm")
         if ex.after:
             render_markdown(ctx.tr(ex.after))
         render_boxes(ctx, ex.boxes)

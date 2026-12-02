@@ -52,6 +52,7 @@ example.edit: Edit and run
 example.edit_info: Your own copy of the query – change it and press Run. It runs on your sandbox data.
 example.stored: "result from {engine}"
 example.not_runnable: "This example cannot run in {engine}. The result below was computed in PostgreSQL."
+example.display_only: "This example does not run on this site (the box on this page explains why). The result below was computed in PostgreSQL."
 
 exercise.title: "Exercise {n}"
 exercise.task: Task
@@ -63,6 +64,7 @@ exercise.copy_solution: Copy into the editor
 exercise.solved: solved
 exercise.unsolved: not solved yet
 exercise.not_runnable: "This exercise cannot be checked in {engine}."
+exercise.display_only: "Permissions cannot really be set here, so this exercise is not checked automatically. Write your solution and compare it with the model solution."
 
 editor.run: Run
 editor.run_hint: Run the SQL (Ctrl+Enter)
@@ -185,3 +187,19 @@ tx.in_tx: in a transaction
 tx.autocommit: autocommit
 tx.close: End both sessions (ROLLBACK)
 tx.closed: Sessions ended, unsaved changes rolled back.
+
+practice.all_title: All exercises
+practice.all_info: The exercises of all pages in one place. Solved exercises are remembered; your progress per chapter is shown below.
+practice.all_chapters: All chapters
+practice.chapter: Chapter
+practice.chapters: Chapters
+practice.only_unsolved: Only unsolved
+practice.nothing: No exercises – all done, or change the filter.
+practice.test_title: Mixed test
+practice.test_info: A random selection of exercises from the chosen chapters. The topic is not revealed – you have to decide yourself which SQL tool to use.
+practice.test_size: Questions
+practice.new_test: New test
+practice.test_score: "Correct in this test: {ok} / {n}"
+practice.test_done: done!
+practice.question: "Question {n} / {total}"
+practice.which_topic: Which topic does it belong to?
