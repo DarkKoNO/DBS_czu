@@ -91,7 +91,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                 if panel == "hint":
                     text = ctx.tr(ex.hint) if ex.hint else ctx.t("exercise.no_hint")
                     ui.html(f'<div class="box box-tip"><div class="box-title">{ctx.t("exercise.hint").upper()}</div>'
-                            f'<div class="md">{markdown.render(text)}</div></div>', sanitize=False).classes("w-full")
+                            f'<div class="st-md">{markdown.render(text)}</div></div>', sanitize=False).classes("w-full")
                     return
                 ui.label(ctx.t("exercise.solution_info")).classes("text-xs text-grey-7")
                 ui.html(markdown.sql_block(ex.solution), sanitize=False).classes("w-full")

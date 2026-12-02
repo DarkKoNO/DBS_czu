@@ -6,17 +6,17 @@ CSS = r"""
 body { font-size: calc(15px * var(--font-scale)); }
 .content-col { max-width: 1100px; width: 100%; margin: 0 auto; }
 .content-col h1 { font-size: 1.9em; font-weight: 600; margin: .2em 0 .3em; line-height: 1.2; }
-.md h2 { font-size: 1.35em; font-weight: 600; margin: 1.1em 0 .4em; }
-.md h3 { font-size: 1.15em; font-weight: 600; margin: 1em 0 .3em; }
-.md p { margin: .45em 0; line-height: 1.55; }
-.md ul, .md ol { margin: .4em 0 .6em 1.4em; line-height: 1.5; }
-.md ul { list-style: disc; } .md ol { list-style: decimal; }
-.md code, .tw-window code { background: rgba(127,127,127,.13); color: #7B2C00; padding: 0 .25em; border-radius: 3px;
+.st-md h2 { font-size: 1.35em; font-weight: 600; margin: 1.1em 0 .4em; }
+.st-md h3 { font-size: 1.15em; font-weight: 600; margin: 1em 0 .3em; }
+.st-md p { margin: .45em 0; line-height: 1.55; }
+.st-md ul, .st-md ol { margin: .4em 0 .6em 1.4em; line-height: 1.5; }
+.st-md ul { list-style: disc; } .st-md ol { list-style: decimal; }
+.st-md code, .tw-window code { background: rgba(127,127,127,.13); color: #7B2C00; padding: 0 .25em; border-radius: 3px;
   font-family: Consolas, 'Courier New', monospace; font-size: .93em; }
-body.body--dark .md code { color: #f0a070; }
-.md table { border-collapse: collapse; margin: .6em 0; font-size: .93em; }
-.md th { background: var(--head); color: #fff; text-align: left; padding: 4px 10px; font-weight: 600; }
-.md td { border: 1px solid #A6A6A6; padding: 3px 10px; vertical-align: top; }
+body.body--dark .st-md code { color: #f0a070; }
+.st-md table { border-collapse: collapse; margin: .6em 0; font-size: .93em; }
+.st-md th { background: var(--head); color: #fff; text-align: left; padding: 4px 10px; font-weight: 600; }
+.st-md td { border: 1px solid #A6A6A6; padding: 3px 10px; vertical-align: top; }
 .section-title { font-size: 1.3em; font-weight: 600; margin: 1.2em 0 .3em; color: var(--head); }
 body.body--dark .section-title { color: #9cc3ea; }
 
@@ -57,7 +57,7 @@ body.body--dark .rt-caption { color: #bbb; }
 /* boxes */
 .box { border-left: 5px solid; padding: .5em .9em; margin: .7em 0; border-radius: 3px; }
 .box-title { font-weight: 700; font-size: .8em; letter-spacing: .06em; margin-bottom: .15em; }
-.box .md p:first-child { margin-top: 0; } .box .md p:last-child { margin-bottom: 0; }
+.box .st-md p:first-child { margin-top: 0; } .box .st-md p:last-child { margin-bottom: 0; }
 .box-remember { border-color: #2E75B6; background: #EAF2FB; } .box-remember .box-title { color: #2E75B6; }
 .box-warning { border-color: #C00000; background: #FDECEC; } .box-warning .box-title { color: #C00000; }
 .box-oracle { border-color: #7030A0; background: #F4EEFA; } .box-oracle .box-title { color: #7030A0; }

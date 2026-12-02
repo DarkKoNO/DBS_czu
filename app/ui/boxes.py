@@ -11,7 +11,7 @@ from .context import PageContext
 
 
 def render_markdown(text: str) -> None:
-    ui.html(f'<div class="md">{markdown.render(text)}</div>', sanitize=False).classes("w-full")
+    ui.html(f'<div class="st-md">{markdown.render(text)}</div>', sanitize=False).classes("w-full")
 
 
 def render_box(ctx: PageContext, box: Box) -> None:
@@ -25,7 +25,7 @@ def render_box(ctx: PageContext, box: Box) -> None:
     if title:
         head += f" – {html.escape(title)}"
     body = markdown.render(ctx.tr(box.text))
-    ui.html(f'<div class="box box-{box.type}"><div class="box-title">{head}</div><div class="md">{body}</div></div>',
+    ui.html(f'<div class="box box-{box.type}"><div class="box-title">{head}</div><div class="st-md">{body}</div></div>',
             sanitize=False).classes("w-full")
 
 
