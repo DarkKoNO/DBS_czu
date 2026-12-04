@@ -115,8 +115,7 @@ def ensure_packages() -> None:
         subprocess.run([py, "-m", "pip", "install", "--disable-pip-version-check", "--progress-bar", "on",
                         "-r", str(REQUIREMENTS)], check=True)
     except (subprocess.CalledProcessError, OSError):
-        fail("Installing packages failed. Check your internet connection and run start again.
-"
+        fail("Installing packages failed. Check your internet connection and run start again.\n"
              "Instalace balíčků selhala. Zkontrolujte připojení k internetu a spusťte start znovu.")
     stamp.write_text(wanted, encoding="ascii")
 
