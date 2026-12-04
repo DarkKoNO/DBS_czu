@@ -87,6 +87,7 @@ check.missing_rows: "Ve výsledku chybí {n} řádek/řádky."
 check.different_rows: "Některé řádky se liší: {extra} by tam být nemělo, {missing} chybí."
 check.empty: Nejdřív napiš dotaz.
 check.error: "Tvůj dotaz skončil chybou:"
+check.ra_error: "Tvůj výraz nejde přeložit:"
 check.no_table: Tvoje SQL nevrací žádnou tabulku (mělo by končit příkazem SELECT).
 check.reference_error: "Referenční řešení selhalo – dej prosím vědět vyučujícímu:"
 check.show_diff: Zobrazit rozdílné řádky
@@ -203,3 +204,74 @@ practice.test_score: "Správně v tomto testu: {ok} / {n}"
 practice.test_done: hotovo!
 practice.question: "Otázka {n} / {total}"
 practice.which_topic: Ke kterému tématu patří?
+
+app.title: Databázové systémy PEF ČZU
+menu.filter: Filtrovat menu…
+menu.no_match: Žádná stránka neodpovídá.
+nav.playground_sql: SQL playground
+nav.playground_ra: RA playground (relační algebra)
+
+playground.ra_title: RA playground
+playground.ra_info: "Volná konzole pro relační algebru v notaci RA Query editoru (DBS portál). Výraz se přeloží do SQL a spustí na tvé kopii databáze. Ctrl+Enter spustí, mezikroky piš jako X := výraz (každý na vlastní řádek)."
+playground.mode_sql: SQL
+playground.mode_ra: Relační algebra
+
+ra.run: Spustit
+ra.translate: Přeložit do SQL
+ra.sql_title: Překlad do SQL
+ra.steps_title: Mezikroky
+ra.step_result: "{name}"
+ra.result: Výsledek
+ra.copy_sql: Otevřít v SQL playgroundu
+ra.variant: Jiný zápis téhož
+ra.placeholder: "Napiš výraz relační algebry, např. PAT(PNA='JAMES')[PNA,PID]"
+ra.toolbar_hint: Kliknutím vložíš symbol na pozici kurzoru.
+ra.subset_note: "⊆ a ⊂ nejsou operace dotazu, ale test inkluze dvou relací: výsledek je TRUE / FALSE."
+ra.sym.natural: přirozené spojení R*S
+ra.sym.lsemi: levé polospojení R<*S
+ra.sym.rsemi: pravé polospojení R*>S
+ra.sym.lanti: levé antispojení R!<*S
+ra.sym.ranti: pravé antispojení R!*>S
+ra.sym.projection: "projekce R[A,B] nebo Θ-spojení R[podmínka]S"
+ra.sym.ltheta: "levé Θ-polospojení R<podmínka]S"
+ra.sym.rtheta: "pravé Θ-polospojení R[podmínka>S"
+ra.sym.ltheta_anti: "levé Θ-antispojení R!<podmínka]S"
+ra.sym.rtheta_anti: "pravé Θ-antispojení R![podmínka>S"
+ra.sym.union: sjednocení
+ra.sym.intersect: průnik
+ra.sym.except: rozdíl
+ra.sym.divide: dělení
+ra.sym.product: kartézský součin
+ra.sym.or: nebo
+ra.sym.and: a zároveň
+ra.sym.not: negace
+ra.sym.arith: aritmetika v podmínce
+ra.sym.subset: podmnožina (test inkluze)
+ra.sym.proper_subset: vlastní podmnožina (test inkluze)
+ra.sym.rename: přejmenování A→B
+ra.sym.quote: řetězec / datum v apostrofech
+ra.sym.date: datum ve formátu D.M.RRRR
+ra.sym.braces: "seskupení { }"
+ra.sym.assign: "mezikrok X := výraz"
+
+ra.err.at: "Řádek {line}, sloupec {col}: {message}"
+ra.err.empty: Výraz je prázdný.
+ra.err.unterminated_string: Řetězec není ukončený apostrofem '.
+ra.err.unterminated_name: Název v uvozovkách není ukončený znakem ".
+ra.err.typographic_quote: "Znak {char} není apostrof. Řetězce piš v obyčejných apostrofech '…' (tlačítko ' na liště)."
+ra.err.bad_char: "Neznámý znak {char}. Použij symboly z lišty nad editorem."
+ra.err.expected: "Očekávám {what}, ale je tu {got}."
+ra.err.assignment_name: "Přiřazení := musí mít vlevo jen název proměnné a začínat na novém řádku, např. X := DOC(SPE='orthoped')."
+ra.err.round_brackets: "Kulaté závorky ( ) znamenají selekci. Pro seskupení podvýrazů použij složené závorky { }."
+ra.err.unexpected: "Nečekaný symbol {token} – chybí tu operace mezi dvěma relacemi, nebo je někde závorka navíc."
+ra.err.expected_relation: "Očekávám relaci (název tabulky, proměnné nebo { výraz }), ale je tu {got}."
+ra.err.empty_projection: "Projekce [ ] musí obsahovat aspoň jeden atribut."
+ra.err.double_quotes: "Hodnoty piš do apostrofů '…'. Dvojité uvozovky slouží jen pro název sloupce při přejmenování (A->\"DVĚ SLOVA\")."
+ra.err.expected_comparison: "V podmínce očekávám porovnání (=, !=, <, >, <=, >=), ale je tu {got}."
+ra.err.unknown_attr: "Atribut {name} v této relaci není. Dostupné atributy: {available}."
+ra.err.ambiguous_attr: "Atribut {name} je v obou relacích – upřesni ho názvem relace: {options}."
+ra.err.unknown_relation: "Relace {name} neexistuje. Dostupné relace: {available}."
+ra.err.duplicate_attr: "Atribut {name} je ve výsledku projekce dvakrát – jeden z nich přejmenuj."
+ra.err.incompatible: "Operace {op} potřebuje relace se stejnými atributy (jsou kompatibilní). Vlevo: ({left}), vpravo: ({right}). Obě strany nejdřív promítni, případně přejmenuj."
+ra.err.division_schema: "Dělení R÷S: všechny atributy dělitele S musí být i v dělenci R. Vlevo: ({left}), vpravo: ({right}), chybí: {missing}."
+ra.err.division_empty: "Dělení R÷S: dělenec R musí mít kromě atributů dělitele ještě nějaký další atribut – ten tvoří výsledek. R má jen ({left})."

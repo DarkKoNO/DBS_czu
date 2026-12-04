@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import unicodedata
 from contextlib import contextmanager
 from typing import Iterator
 from urllib.parse import quote
@@ -13,7 +14,7 @@ from ..state import AppState
 from .context import PageContext
 from .table_window import TableWindows
 
-APP_TITLE = "SQL Trainer"
+APP_TITLE = "Database systems PEF CZU"     # the localized name is the i18n key app.title
 
 
 def _topic_done(ctx: PageContext, topic) -> bool:
@@ -23,49 +24,80 @@ def _topic_done(ctx: PageContext, topic) -> bool:
     return all(ex.id in solved for ex in topic.exercises)
 
 
+def _norm(text: str) -> str:
+    """Text for the menu filter: lower case without diacritics (the same as stNorm in JavaScript)."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+
+
+def _all_langs(text) -> str:
+    if isinstance(text, dict):
+        return " ".join(str(v) for v in text.values() if v)
+    return str(text or "")
+
+
+def _menu_item_html(ctx: PageContext, it, active: str | None, show_checks: bool, extra: str = "") -> str:
+    classes = "menu-item"
+    if it.id == active:
+        classes += " active"
+    if it.status == "coming":
+        classes += " coming"
+    label = html.escape(ctx.tr(it.title))
+    tail = ""
+    if it.status == "coming":
+        tail = f'<span class="coming-badge">{html.escape(ctx.t("menu.coming"))}</span>'
+    elif it.status == "error":
+        tail = '<span class="menu-error">!</span>'
+    elif show_checks and _topic_done(ctx, it.topic):
+        tail = '<span class="menu-check">✓</span>'
+    search = html.escape(_norm(_all_langs(it.title) + " " + it.id + " " + extra), quote=True)
+    return (f'<a class="{classes}" href="{html.escape(it.url, quote=True)}" data-s="{search}">'
+            f'<span class="mi-label">{label}</span>{tail}</a>')
+
+
 def _menu(ctx: PageContext, active: str | None) -> None:
+    """Menu: sections > groups > pages, with a filter box. Plain HTML (<details>), so that filtering and
+    opening / closing run in the browser without a round trip; the open state is kept in localStorage."""
     show_checks = not ctx.state.config.is_web
-    for group in ctx.content.groups:
-        is_open = any(it.id == active for it in group.items)
-        key = f"menu_open_{group.id}"
-        opened = ctx.storage.get(key, True) or is_open
-        if len(group.items) == 1 and group.items[0].path:
-            it = group.items[0]
-            ui.link(ctx.tr(it.title), it.url).classes(
-                "menu-item font-medium" + (" active" if it.id == active else "")).style("padding-left:.9em")
+    parts = [f'<input class="mnav-filter" type="search" placeholder="{html.escape(ctx.t("menu.filter"), quote=True)}" '
+             f'oninput="stMenuFilter(this)" onkeydown="stMenuKey(event, this)" aria-label="{html.escape(ctx.t("menu.filter"))}">',
+             f'<div class="mnav-none" hidden>{html.escape(ctx.t("menu.no_match"))}</div>']
+    for section in ctx.content.sections:
+        sec_active = any(it.id == active for g in section.groups for it in g.items)
+        sec_text = _norm(_all_langs(section.title))
+        inner = []
+        for group in section.groups:
+            grp_active = any(it.id == active for it in group.items)
+            grp_text = sec_text + " " + _norm(_all_langs(group.title))
+            if len(group.items) == 1:
+                inner.append(_menu_item_html(ctx, group.items[0], active, show_checks, grp_text))
+                continue
+            items = "".join(_menu_item_html(ctx, it, active, show_checks, grp_text) for it in group.items)
+            done = sum(1 for it in group.items if it.status in ("ready", "page"))   # finished pages
+            count = f'<span class="mnav-count">{done}/{len(group.items)}</span>' if done < len(group.items) else ""
+            inner.append(f'<details class="mnav-grp" data-key="g:{html.escape(group.id)}"{" open" if grp_active else ""}>'
+                         f'<summary>{html.escape(ctx.tr(group.title))}{count}</summary>{items}</details>')
+        if not section.title or not section.id:
+            parts.append("".join(inner))
             continue
-        with ui.expansion(ctx.tr(group.title), value=opened).classes("w-full").props(
-                "dense header-class=text-weight-bold expand-separator") as exp:
-            exp.on_value_change(lambda e, k=key: ctx.storage.__setitem__(k, e.value))
-            for it in group.items:
-                classes = "menu-item"
-                if it.id == active:
-                    classes += " active"
-                if it.status == "coming":
-                    classes += " coming"
-                with ui.link(target=it.url).classes(classes):
-                    ui.label(ctx.tr(it.title))
-                    if it.status == "coming":
-                        ui.html(f'<span class="coming-badge">{html.escape(ctx.t("menu.coming"))}</span>',
-                                sanitize=False)
-                    elif it.status == "error":
-                        ui.icon("error", color="negative").classes("text-sm")
-                    if show_checks and _topic_done(ctx, it.topic):
-                        ui.html('<span class="menu-check">✓</span>', sanitize=False)
+        parts.append(f'<details class="mnav-sec" data-key="s:{html.escape(section.id)}"{" open" if sec_active else ""}>'
+                     f'<summary>{html.escape(ctx.tr(section.title))}</summary>{"".join(inner)}</details>')
+    ui.html(f'<nav class="mnav">{"".join(parts)}</nav>', sanitize=False).classes("w-full")
+    ui.timer(0.05, lambda: ui.run_javascript("stMenuRestore()"), once=True)
 
 
 @contextmanager
 def frame(state: AppState, active: str | None = None, crumbs: list[str] | None = None,
           title: str | None = None) -> Iterator[PageContext]:
     ctx = PageContext(state)
-    ui.page_title(f"{title} – {APP_TITLE}" if title else APP_TITLE)
+    app_title = ctx.t("app.title")
+    ui.page_title(f"{title} – {app_title}" if title else app_title)
     ui.dark_mode(ctx.dark)
     ui.add_head_html(f"<style>:root {{ --font-scale: {ctx.font_scale}; }}</style>")
     ui.colors(primary="#1F4E79", secondary="#2E75B6", accent="#C55A11")
 
     with ui.header(elevated=True).classes("items-center gap-3 px-3 py-1 bg-primary"):
         ui.button(icon="menu", on_click=lambda: drawer.toggle()).props("flat round dense color=white")
-        ui.link(APP_TITLE, "/").classes("text-white text-lg font-bold no-underline")
+        ui.link(app_title, "/").classes("text-white text-lg font-bold no-underline whitespace-nowrap")
         if crumbs:
             ui.label(" › ".join(crumbs)).classes("text-white opacity-80 text-sm gt-xs ellipsis")
         ctx.header_slot = ui.row().classes("items-center gap-2")   # page-specific buttons (e.g. data model)
@@ -82,8 +114,10 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
 
         ui.toggle(langs, value=ctx.lang, on_change=set_lang).props(
             "dense flat toggle-color=white text-color=grey-4 color=transparent size=sm")
-        ui.button(ctx.t("nav.playground"), icon="terminal", on_click=lambda: ui.navigate.to("/playground")) \
-            .props("flat dense color=white no-caps")
+        with ui.button(ctx.t("nav.playground"), icon="terminal").props("flat dense color=white no-caps"):
+            with ui.menu():
+                ui.menu_item(ctx.t("nav.playground_sql"), on_click=lambda: ui.navigate.to("/playground"))
+                ui.menu_item(ctx.t("nav.playground_ra"), on_click=lambda: ui.navigate.to("/playground?lang=ra"))
         ui.button(icon="settings", on_click=lambda: ui.navigate.to("/settings")).props("flat round dense color=white") \
             .tooltip(ctx.t("nav.settings"))
 

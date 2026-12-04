@@ -1,94 +1,184 @@
-# Menu of the application. Order of groups and topics = order in the left menu.
+# Menu of the application: sections > groups > topics. Order here = order in the left menu.
 # A topic is ready when content/topics/<group>/<id>.yaml exists, otherwise it shows "coming soon".
-groups:
-  - id: start
-    title: {en: Start, cs: Začínáme}
-    topics:
-      - {id: how-to-use, title: {en: How to use this site, cs: Jak používat tento web}}
-      - {id: what-is-sql, title: {en: What is SQL, cs: Co je SQL}}
-      - {id: sample-db, title: {en: Sample database, cs: Ukázková databáze}}
+sections:
+  - id: dbs
+    title: {en: Database basics, cs: Základy DBS}
+    groups:
+      - id: intro
+        title: {en: Introduction, cs: Úvod}
+        topics:
+          - {id: how-to-use, title: {en: How to use this site, cs: Jak používat tento web}}
+          - {id: what-is-dbs, title: {en: What is a database system, cs: Co je databázový systém}}
+          - {id: dbs-architecture, title: {en: DBS architecture (ANSI/SPARC), cs: Architektura DBS (ANSI/SPARC)}}
+      - id: modeling
+        title: {en: Conceptual modelling, cs: Konceptuální modelování}
+        topics:
+          - {id: er-model, title: {en: E-R model, cs: E-R model}}
+          - {id: er-cardinality, title: {en: Cardinality and optionality, cs: Kardinalita a parcialita}}
+          - {id: er-weak-isa, title: {en: "Weak entities, ISA hierarchy", cs: "Slabé entity, ISA hierarchie"}}
+          - {id: er-to-relational, title: {en: From E-R model to relations, cs: Převod E-R modelu na relace}}
 
-  - id: basics
-    title: {en: Basics, cs: Základy}
-    topics:
-      - {id: syntax, title: {en: Syntax rules, cs: Pravidla zápisu}}
-      - {id: data-types, title: {en: Data types, cs: Datové typy}}
-      - {id: "null", title: {en: NULL and three-valued logic, cs: NULL a tříhodnotová logika}}
-      - {id: processing-order, title: {en: Query processing order, cs: Pořadí zpracování dotazu}}
-      - {id: ra-to-sql, title: {en: Relational algebra → SQL, cs: Relační algebra → SQL}}
+  - id: ra
+    title: {en: Relational algebra, cs: Relační algebra}
+    groups:
+      - id: ra-intro
+        title: {en: Introduction to RA, cs: Úvod do relační algebry}
+        topics:
+          - {id: ra-relational-model, title: {en: Relational model – basic concepts, cs: Relační model – základní pojmy}}
+          - {id: ra-hospital, title: {en: Database hospital, cs: Databáze hospital}}
+          - {id: ra-notation, title: {en: "Notation, brackets and priorities", cs: "Notace, závorky a priority"}}
+      - id: ra-unary
+        title: {en: Unary operations, cs: Unární operace}
+        topics:
+          - {id: ra-projection, title: {en: "Projection R[A]", cs: "Projekce R[A]"}}
+          - {id: ra-selection, title: {en: "Selection R(condition)", cs: "Selekce R(podmínka)"}}
+          - {id: ra-renaming, title: {en: "Renaming R[A->B]", cs: "Přejmenování R[A->B]"}}
+      - id: ra-joins
+        title: {en: Joins, cs: Spojení}
+        topics:
+          - {id: ra-product, title: {en: "Cartesian product R×S", cs: "Kartézský součin R×S"}}
+          - {id: ra-natural-join, title: {en: "Natural join R*S", cs: "Přirozené spojení R*S"}}
+          - {id: ra-theta-join, title: {en: "Θ-join R[p]S", cs: "Θ-spojení R[p]S"}}
+      - id: ra-sets
+        title: {en: Set operations, cs: Množinové operace}
+        topics:
+          - {id: ra-union, title: {en: "Union R∪S", cs: "Sjednocení R∪S"}}
+          - {id: ra-intersection, title: {en: "Intersection R∩S", cs: "Průnik R∩S"}}
+          - {id: ra-difference, title: {en: 'Difference R\S', cs: 'Rozdíl R\S'}}
+      - id: ra-semijoins
+        title: {en: Semijoin and antijoin, cs: Polospojení a antispojení}
+        topics:
+          - {id: ra-semijoin, title: {en: "Natural semijoin R<*S, R*>S", cs: "Přirozené polospojení R<*S, R*>S"}}
+          - {id: ra-antijoin, title: {en: "Antijoin R!<*S, R!*>S", cs: "Antispojení R!<*S, R!*>S"}}
+          - {id: ra-theta-semijoin, title: {en: Θ-semijoin and Θ-antijoin, cs: Θ-polospojení a Θ-antispojení}}
+      - id: ra-quantifiers
+        title: {en: Negation and quantifiers, cs: Negace a kvantifikátory}
+        topics:
+          - {id: ra-exists, title: {en: "“At least one” and “none”", cs: "„Aspoň jeden“ a „žádný“"}}
+          - {id: ra-only, title: {en: "“Some … not” and “only”", cs: "„Některý ne“ a „pouze“"}}
+          - {id: ra-for-all, title: {en: "“All” (∀)", cs: "„Všechny“ (∀)"}}
+      - id: ra-division
+        title: {en: Division, cs: Dělení}
+        topics:
+          - {id: ra-divide, title: {en: "Relational division R÷S", cs: "Relační dělení R÷S"}}
+      - id: ra-summary
+        title: {en: Summary and practice, cs: Shrnutí a procvičování}
+        topics:
+          - {id: ra-cheat-sheet, title: {en: Summary and cheat sheet, cs: Shrnutí a tahák}}
+          - {id: ra-practice, title: {en: Practice queries, cs: Procvičování}}
 
-  - id: dql
-    title: {en: "Queries – DQL (SELECT)", cs: "Dotazy – DQL (SELECT)"}
-    topics:
-      - {id: select-from, title: {en: SELECT and FROM, cs: SELECT a FROM}}
-      - {id: distinct, title: {en: DISTINCT, cs: DISTINCT}}
-      - {id: where, title: {en: WHERE, cs: WHERE}}
-      - {id: predicates, title: {en: "BETWEEN, IN, LIKE, IS NULL", cs: "BETWEEN, IN, LIKE, IS NULL"}}
-      - {id: order-by, title: {en: ORDER BY, cs: ORDER BY}}
-      - {id: limit, title: {en: LIMIT / FETCH FIRST, cs: LIMIT / FETCH FIRST}}
-      - {id: join-inner, title: {en: "JOIN – inner", cs: "JOIN – vnitřní"}}
-      - {id: join-outer, title: {en: "JOIN – outer, cross, self-join", cs: "JOIN – vnější, křížové, self-join"}}
-      - {id: aggregates, title: {en: Aggregate functions, cs: Agregační funkce}}
-      - {id: group-by, title: {en: GROUP BY and HAVING, cs: GROUP BY a HAVING}}
-      - {id: subqueries, title: {en: Subqueries, cs: Poddotazy}}
-      - {id: quantifiers, title: {en: "EXISTS, ANY / ALL", cs: "EXISTS, ANY / ALL"}}
-      - {id: division, title: {en: "\"For all\" queries (division)", cs: "Dotazy „pro všechny“ (dělení)"}}
-      - {id: set-operations, title: {en: "UNION, INTERSECT, EXCEPT", cs: "UNION, INTERSECT, EXCEPT"}}
-      - {id: expressions, title: {en: "CASE, COALESCE, CAST", cs: "CASE, COALESCE, CAST"}}
-      - {id: cte, title: {en: WITH (CTE), cs: WITH (CTE)}}
+  - id: sql
+    title: {en: SQL, cs: SQL}
+    groups:
+      - id: start
+        title: {en: Start, cs: Začínáme}
+        topics:
+          - {id: what-is-sql, title: {en: What is SQL, cs: Co je SQL}}
+          - {id: sample-db, title: {en: Sample database, cs: Ukázková databáze}}
 
-  - id: dml
-    title: {en: "Changing data – DML", cs: "Změna dat – DML"}
-    topics:
-      - {id: insert, title: {en: INSERT, cs: INSERT}}
-      - {id: update, title: {en: UPDATE, cs: UPDATE}}
-      - {id: delete, title: {en: DELETE, cs: DELETE}}
-      - {id: upsert, title: {en: UPSERT (ON CONFLICT), cs: UPSERT (ON CONFLICT)}}
+      - id: basics
+        title: {en: Basics, cs: Základy}
+        topics:
+          - {id: syntax, title: {en: Syntax rules, cs: Pravidla zápisu}}
+          - {id: data-types, title: {en: Data types, cs: Datové typy}}
+          - {id: "null", title: {en: NULL and three-valued logic, cs: NULL a tříhodnotová logika}}
+          - {id: processing-order, title: {en: Query processing order, cs: Pořadí zpracování dotazu}}
+          - {id: ra-to-sql, title: {en: Relational algebra → SQL, cs: Relační algebra → SQL}}
 
-  - id: ddl
-    title: {en: "Structure – DDL", cs: "Struktura – DDL"}
-    topics:
-      - {id: create-table, title: {en: CREATE TABLE, cs: CREATE TABLE}}
-      - {id: constraints, title: {en: Integrity constraints, cs: Integritní omezení}}
-      - {id: foreign-keys, title: {en: Foreign keys and referential actions, cs: Cizí klíče a referenční akce}}
-      - {id: alter-table, title: {en: ALTER TABLE, cs: ALTER TABLE}}
-      - {id: drop, title: {en: DROP and TRUNCATE, cs: DROP a TRUNCATE}}
-      - {id: views, title: {en: CREATE VIEW, cs: CREATE VIEW}}
-      - {id: indexes, title: {en: CREATE INDEX, cs: CREATE INDEX}}
+      - id: dql
+        title: {en: "Queries – DQL (SELECT)", cs: "Dotazy – DQL (SELECT)"}
+        topics:
+          - {id: select-from, title: {en: SELECT and FROM, cs: SELECT a FROM}}
+          - {id: distinct, title: {en: DISTINCT, cs: DISTINCT}}
+          - {id: where, title: {en: WHERE, cs: WHERE}}
+          - {id: predicates, title: {en: "BETWEEN, IN, LIKE, IS NULL", cs: "BETWEEN, IN, LIKE, IS NULL"}}
+          - {id: order-by, title: {en: ORDER BY, cs: ORDER BY}}
+          - {id: limit, title: {en: LIMIT / FETCH FIRST, cs: LIMIT / FETCH FIRST}}
+          - {id: join-inner, title: {en: "JOIN – inner", cs: "JOIN – vnitřní"}}
+          - {id: join-outer, title: {en: "JOIN – outer, cross, self-join", cs: "JOIN – vnější, křížové, self-join"}}
+          - {id: aggregates, title: {en: Aggregate functions, cs: Agregační funkce}}
+          - {id: group-by, title: {en: GROUP BY and HAVING, cs: GROUP BY a HAVING}}
+          - {id: subqueries, title: {en: Subqueries, cs: Poddotazy}}
+          - {id: quantifiers, title: {en: "EXISTS, ANY / ALL", cs: "EXISTS, ANY / ALL"}}
+          - {id: division, title: {en: "\"For all\" queries (division)", cs: "Dotazy „pro všechny“ (dělení)"}}
+          - {id: set-operations, title: {en: "UNION, INTERSECT, EXCEPT", cs: "UNION, INTERSECT, EXCEPT"}}
+          - {id: expressions, title: {en: "CASE, COALESCE, CAST", cs: "CASE, COALESCE, CAST"}}
+          - {id: cte, title: {en: WITH (CTE), cs: WITH (CTE)}}
 
-  - id: tcl
-    title: {en: "Transactions – TCL", cs: "Transakce – TCL"}
-    topics:
-      - {id: commit-rollback, title: {en: COMMIT and ROLLBACK, cs: COMMIT a ROLLBACK}}
-      - {id: savepoint, title: {en: SAVEPOINT, cs: SAVEPOINT}}
-      - {id: autocommit, title: {en: Autocommit and DDL, cs: Autocommit a DDL}}
+      - id: dml
+        title: {en: "Changing data – DML", cs: "Změna dat – DML"}
+        topics:
+          - {id: insert, title: {en: INSERT, cs: INSERT}}
+          - {id: update, title: {en: UPDATE, cs: UPDATE}}
+          - {id: delete, title: {en: DELETE, cs: DELETE}}
+          - {id: upsert, title: {en: UPSERT (ON CONFLICT), cs: UPSERT (ON CONFLICT)}}
 
-  - id: dcl
-    title: {en: "Permissions – DCL", cs: "Oprávnění – DCL"}
-    topics:
-      - {id: users-roles, title: {en: Users and roles, cs: Uživatelé a role}}
-      - {id: grant-revoke, title: {en: GRANT and REVOKE, cs: GRANT a REVOKE}}
-      - {id: dcl-setup, title: {en: Setup scenario, cs: Modelový scénář}}
+      - id: ddl
+        title: {en: "Structure – DDL", cs: "Struktura – DDL"}
+        topics:
+          - {id: create-table, title: {en: CREATE TABLE, cs: CREATE TABLE}}
+          - {id: constraints, title: {en: Integrity constraints, cs: Integritní omezení}}
+          - {id: foreign-keys, title: {en: Foreign keys and referential actions, cs: Cizí klíče a referenční akce}}
+          - {id: alter-table, title: {en: ALTER TABLE, cs: ALTER TABLE}}
+          - {id: drop, title: {en: DROP and TRUNCATE, cs: DROP a TRUNCATE}}
+          - {id: views, title: {en: CREATE VIEW, cs: CREATE VIEW}}
+          - {id: indexes, title: {en: CREATE INDEX, cs: CREATE INDEX}}
 
-  - id: catalog
-    title: {en: System catalog, cs: Systémový katalog}
-    topics:
-      - {id: catalog, title: {en: System catalog, cs: Systémový katalog}}
+      - id: tcl
+        title: {en: "Transactions – TCL", cs: "Transakce – TCL"}
+        topics:
+          - {id: commit-rollback, title: {en: COMMIT and ROLLBACK, cs: COMMIT a ROLLBACK}}
+          - {id: savepoint, title: {en: SAVEPOINT, cs: SAVEPOINT}}
+          - {id: autocommit, title: {en: Autocommit and DDL, cs: Autocommit a DDL}}
 
-  - id: practice
-    title: {en: Practice, cs: Procvičování}
-    topics:
-      - {id: all-exercises, title: {en: All exercises, cs: Všechna cvičení}}
-      - {id: mixed-test, title: {en: Mixed test, cs: Smíšený test}}
-      - {id: cheat-sheet, title: {en: Cheat sheet, cs: Tahák}}
-      - {id: dialects, title: {en: PostgreSQL vs Oracle vs SQLite, cs: PostgreSQL vs Oracle vs SQLite}}
+      - id: dcl
+        title: {en: "Permissions – DCL", cs: "Oprávnění – DCL"}
+        topics:
+          - {id: users-roles, title: {en: Users and roles, cs: Uživatelé a role}}
+          - {id: grant-revoke, title: {en: GRANT and REVOKE, cs: GRANT a REVOKE}}
+          - {id: dcl-setup, title: {en: Setup scenario, cs: Modelový scénář}}
 
-  - id: playground
-    title: {en: Playground, cs: Playground}
-    topics:
-      - {id: playground, title: {en: Playground, cs: Playground}}
+      - id: catalog
+        title: {en: System catalog, cs: Systémový katalog}
+        topics:
+          - {id: catalog, title: {en: System catalog, cs: Systémový katalog}}
 
-  - id: settings
-    title: {en: Settings, cs: Nastavení}
-    topics:
-      - {id: settings, title: {en: Settings, cs: Nastavení}}
+      - id: practice
+        title: {en: Practice, cs: Procvičování}
+        topics:
+          - {id: all-exercises, title: {en: All exercises, cs: Všechna cvičení}}
+          - {id: mixed-test, title: {en: Mixed test, cs: Smíšený test}}
+          - {id: cheat-sheet, title: {en: Cheat sheet, cs: Tahák}}
+          - {id: dialects, title: {en: PostgreSQL vs Oracle vs SQLite, cs: PostgreSQL vs Oracle vs SQLite}}
+
+
+  - id: advanced
+    title: {en: Advanced topics, cs: Pokročilé DBS}
+    groups:
+      - id: normalization
+        title: {en: Normalization and functional dependencies, cs: Normalizace a funkční závislosti}
+        topics:
+          - {id: functional-dependencies, title: {en: Functional dependencies, cs: Funkční závislosti}}
+          - {id: closure-keys, title: {en: "Closure, keys, Armstrong's axioms", cs: "Uzávěr, klíče, Armstrongova pravidla"}}
+          - {id: normal-forms, title: {en: Normal forms (1NF – BCNF), cs: Normální formy (1NF – BCNF)}}
+          - {id: decomposition, title: {en: Decomposition and synthesis, cs: Dekompozice a syntéza}}
+      - id: tx-theory
+        title: {en: Transaction theory, cs: Teorie transakcí}
+        topics:
+          - {id: acid, title: {en: ACID properties, cs: Vlastnosti ACID}}
+          - {id: schedules, title: {en: Schedules and serializability, cs: Rozvrhy a serializovatelnost}}
+          - {id: locking, title: {en: Locking and 2PL, cs: Zamykání a 2PL}}
+          - {id: recovery, title: {en: Recovery, cs: Zotavení z chyb}}
+
+  - id: tools
+    title: {en: Tools, cs: Nástroje}
+    groups:
+      - id: playground
+        title: {en: Playground, cs: Playground}
+        topics:
+          - {id: playground, title: {en: SQL playground, cs: SQL playground}}
+          - {id: ra-playground, title: {en: RA playground, cs: RA playground}}
+      - id: settings
+        title: {en: Settings, cs: Nastavení}
+        topics:
+          - {id: settings, title: {en: Settings, cs: Nastavení}}

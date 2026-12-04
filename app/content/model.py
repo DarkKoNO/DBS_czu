@@ -46,6 +46,7 @@ class TableSpec:
     caption: Text | None = None
     highlight: list[dict[str, Any]] = field(default_factory=list)
     legend: Text | None = None         # what the colours mean (required when highlight is used)
+    language: str = "sql"              # sql | ra (relational algebra, translated to SQL before running)
 
 
 @dataclass
@@ -66,6 +67,13 @@ class Step:
 
 
 @dataclass
+class Variant:
+    """Another way of writing the same relational algebra query (the tests check it gives the same rows)."""
+    ra: str
+    note: Text | None = None
+
+
+@dataclass
 class Example:
     id: str
     task: Text
@@ -83,6 +91,10 @@ class Example:
     show_result: bool = True
     doc_check: bool = True             # compare with the study document in tests (false = new / no table there)
     steps: list[Step] = field(default_factory=list)   # transaction scenario (sessions A / B) instead of one SQL
+    language: str = "sql"              # sql | ra: `sql` holds a relational algebra expression
+    show_steps: bool = True            # RA: show the table of every step 'X := …'
+    variants: list[Variant] = field(default_factory=list)   # RA: equivalent expressions (one command …)
+    rows: int | None = None            # expected number of result rows (checked in the tests)
 
 
 @dataclass
@@ -96,6 +108,7 @@ class Exercise:
     check_query: str | None = None     # for DML exercises
     engines: list[str] | None = None
     doc_check: bool = True
+    language: str = "sql"              # sql | ra: the solution (and the student's answer) is relational algebra
 
 
 @dataclass
@@ -115,6 +128,8 @@ class Topic:
     after: Text | None = None          # text after the examples (before the exercises)
     show_erd: bool = True
     erd_expanded: bool = False
+    language: str = "sql"              # default language of the examples and exercises (sql | ra)
+    dataset: str = "cinema"            # sample tables shown in the ERD (cinema | hospital)
     errors: list[str] = field(default_factory=list)
 
 
@@ -143,11 +158,21 @@ class Group:
     id: str
     title: Text
     items: list[MenuItem] = field(default_factory=list)
+    section: str = ""
+
+
+@dataclass
+class Section:
+    """Top level of the menu: Database basics, Relational algebra, SQL, Advanced topics …"""
+    id: str
+    title: Text
+    groups: list[Group] = field(default_factory=list)
 
 
 @dataclass
 class Content:
-    groups: list[Group] = field(default_factory=list)
+    groups: list[Group] = field(default_factory=list)     # all groups of all sections, in menu order
+    sections: list[Section] = field(default_factory=list)
     topics: dict[str, Topic] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
 
@@ -157,6 +182,9 @@ class Content:
                 if it.id == topic_id:
                     return g, it
         return None
+
+    def section_of(self, group: Group) -> Section | None:
+        return next((s for s in self.sections if s.id == group.section), None)
 
     def exercises(self) -> list[tuple[Topic, Exercise]]:
         return [(t, ex) for g in self.groups for it in g.items if (t := it.topic) for ex in t.exercises]

@@ -13,6 +13,7 @@ from ..tables import PreparedExample, TableData
 from .boxes import render_boxes, render_markdown
 from .context import PageContext
 from .result_table import render_table
+from .ra_editor import RaEditor, ra_error_html, sql_panel, step_tables
 from .sql_editor import SqlEditor
 from .transactions import TwoSessionConsole, render_timeline, steps_sql
 
@@ -83,7 +84,20 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
         src_legend, res_legend = _legend(ctx, ex.source), _legend(ctx, ex.result)
         if prep.source is not None and not side:
             _table(ctx, prep.source, src_caption, src_legend)
-        ui.html(markdown.sql_block(ex.sql), sanitize=False).classes("w-full")
+        ui.html(markdown.code_block(ex.sql, ex.language), sanitize=False).classes("w-full")
+        for v in ex.variants:
+            note = f" – {_inline(ctx.tr(v.note))}" if v.note else ""
+            ui.html(f'<div class="ra-variant-label">{html.escape(ctx.t("ra.variant"))}{note}</div>',
+                    sanitize=False).classes("w-full")
+            ui.html(markdown.ra_block(v.ra), sanitize=False).classes("w-full")
+        if prep.ra_error is not None:
+            err, src = prep.ra_error
+            ui.html(ra_error_html(ctx, err, src), sanitize=False)
+        if prep.ra_sql:
+            sql_panel(ctx, prep.ra_sql)
+        if prep.ra_steps:
+            ui.label(ctx.t("ra.steps_title")).classes("text-xs text-grey-7")
+            step_tables(ctx, prep.ra_steps)
         if not prep.runnable:
             ui.label(not_runnable_text(ctx, ex.engines)).classes("text-sm text-purple-8")
         result_box = ui.row().classes("w-full items-start gap-6") if side else ui.column().classes("w-full gap-1")
@@ -113,7 +127,10 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
             if state["editor"] is None:
                 with editor_holder:
                     ui.label(ctx.t("example.edit_info")).classes("text-xs text-grey-7")
-                    state["editor"] = SqlEditor(ctx, strip_marks(ex.sql).strip())
+                    if ex.language == "ra":
+                        state["editor"] = RaEditor(ctx, ex.sql.strip())
+                    else:
+                        state["editor"] = SqlEditor(ctx, strip_marks(ex.sql).strip())
             else:
                 editor_holder.clear()
                 state["editor"] = None

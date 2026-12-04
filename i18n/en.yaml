@@ -87,6 +87,7 @@ check.missing_rows: "{n} row(s) missing in your result."
 check.different_rows: "Some rows are different: {extra} row(s) should not be there, {missing} row(s) are missing."
 check.empty: Write your query first.
 check.error: "Your query ends with an error:"
+check.ra_error: "Your expression cannot be translated:"
 check.no_table: Your SQL does not return any table (it should end with a SELECT).
 check.reference_error: "The reference solution failed – please tell your teacher:"
 check.show_diff: Show the different rows
@@ -203,3 +204,74 @@ practice.test_score: "Correct in this test: {ok} / {n}"
 practice.test_done: done!
 practice.question: "Question {n} / {total}"
 practice.which_topic: Which topic does it belong to?
+
+app.title: Database systems PEF CZU
+menu.filter: Filter the menu…
+menu.no_match: No page matches.
+nav.playground_sql: SQL playground
+nav.playground_ra: RA playground (relational algebra)
+
+playground.ra_title: RA playground
+playground.ra_info: "A free console for relational algebra in the notation of the RA Query editor (DBS portal). The expression is translated to SQL and runs on your own copy of the database. Ctrl+Enter runs it; write intermediate steps as X := expression (each on its own line)."
+playground.mode_sql: SQL
+playground.mode_ra: Relational algebra
+
+ra.run: Run
+ra.translate: Translate to SQL
+ra.sql_title: Translation to SQL
+ra.steps_title: Intermediate steps
+ra.step_result: "{name}"
+ra.result: Result
+ra.copy_sql: Open in the SQL playground
+ra.variant: The same query written differently
+ra.placeholder: "Write a relational algebra expression, e.g. PAT(PNA='JAMES')[PNA,PID]"
+ra.toolbar_hint: Click to insert the symbol at the cursor.
+ra.subset_note: "⊆ and ⊂ are not query operations but an inclusion test of two relations: the result is TRUE / FALSE."
+ra.sym.natural: natural join R*S
+ra.sym.lsemi: left semijoin R<*S
+ra.sym.rsemi: right semijoin R*>S
+ra.sym.lanti: left antijoin R!<*S
+ra.sym.ranti: right antijoin R!*>S
+ra.sym.projection: "projection R[A,B] or Θ-join R[condition]S"
+ra.sym.ltheta: "left Θ-semijoin R<condition]S"
+ra.sym.rtheta: "right Θ-semijoin R[condition>S"
+ra.sym.ltheta_anti: "left Θ-antijoin R!<condition]S"
+ra.sym.rtheta_anti: "right Θ-antijoin R![condition>S"
+ra.sym.union: union
+ra.sym.intersect: intersection
+ra.sym.except: difference
+ra.sym.divide: division
+ra.sym.product: Cartesian product
+ra.sym.or: or
+ra.sym.and: and
+ra.sym.not: negation
+ra.sym.arith: arithmetic in a condition
+ra.sym.subset: subset of (inclusion test)
+ra.sym.proper_subset: proper subset of (inclusion test)
+ra.sym.rename: renaming A→B
+ra.sym.quote: string / date in apostrophes
+ra.sym.date: date in the format D.M.YYYY
+ra.sym.braces: "grouping { }"
+ra.sym.assign: "step X := expression"
+
+ra.err.at: "Line {line}, column {col}: {message}"
+ra.err.empty: The expression is empty.
+ra.err.unterminated_string: The string is not closed with an apostrophe '.
+ra.err.unterminated_name: The name in double quotes is not closed with ".
+ra.err.typographic_quote: "The character {char} is not an apostrophe. Write strings in plain apostrophes '…' (button ' in the toolbar)."
+ra.err.bad_char: "Unknown character {char}. Use the symbols from the toolbar above the editor."
+ra.err.expected: "Expected {what}, but found {got}."
+ra.err.assignment_name: "An assignment := needs just a variable name on the left and starts on a new line, e.g. X := DOC(SPE='orthoped')."
+ra.err.round_brackets: "Round brackets ( ) mean selection. Group subexpressions with curly brackets { }."
+ra.err.unexpected: "Unexpected symbol {token} – an operation between two relations is missing, or there is an extra bracket."
+ra.err.expected_relation: "Expected a relation (a table, a variable or { expression }), but found {got}."
+ra.err.empty_projection: "A projection [ ] needs at least one attribute."
+ra.err.double_quotes: "Write values in apostrophes '…'. Double quotes are only for a column name when renaming (A->\"TWO WORDS\")."
+ra.err.expected_comparison: "A condition needs a comparison (=, !=, <, >, <=, >=), but found {got}."
+ra.err.unknown_attr: "The relation has no attribute {name}. Available attributes: {available}."
+ra.err.ambiguous_attr: "Attribute {name} is in both relations – qualify it with the relation name: {options}."
+ra.err.unknown_relation: "Relation {name} does not exist. Available relations: {available}."
+ra.err.duplicate_attr: "Attribute {name} is twice in the result of the projection – rename one of them."
+ra.err.incompatible: "Operation {op} needs relations with the same attributes (compatible). Left: ({left}), right: ({right}). Project (and rename) both sides first."
+ra.err.division_schema: "Division R÷S: all attributes of the divisor S must also be in R. Left: ({left}), right: ({right}), missing: {missing}."
+ra.err.division_empty: "Division R÷S: R needs at least one attribute besides those of S – it makes the result. R has only ({left})."

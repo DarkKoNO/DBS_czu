@@ -14,6 +14,7 @@ from .boxes import render_markdown
 from .context import PageContext
 from .example_card import card_head, not_runnable_text, task_bar
 from .result_table import error_html, table_html
+from .ra_editor import RaEditor
 from .sql_editor import SqlEditor
 
 
@@ -39,7 +40,8 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
         task_bar(ctx, ctx.tr(ex.task))
         if not runnable:
             ui.label(not_runnable_text(ctx, ex.engines, "exercise")).classes("text-sm text-purple-8")
-        editor = SqlEditor(ctx, ctx.progress.last_sql(ex.id) if prefill else "", height=110)
+        start = ctx.progress.last_sql(ex.id) if prefill else ""
+        editor = RaEditor(ctx, start, height=110) if ex.language == "ra" else SqlEditor(ctx, start, height=110)
         feedback = ui.column().classes("w-full gap-1")
         extra = ui.column().classes("w-full gap-1")
 
@@ -55,6 +57,9 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                             sanitize=False)
                     if ex.note:
                         render_markdown(ctx.tr(ex.note))
+                elif result.ra_error is not None:
+                    err, src = result.ra_error
+                    ui.html(error_html(f"{ctx.t(result.code)}\n{err.message(src, ctx.t)}"), sanitize=False)
                 elif result.error:
                     ui.html(error_html(f"{ctx.t(result.code)}\n{result.error}"), sanitize=False)
                 else:
@@ -97,9 +102,10 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                             f'<div class="st-md">{markdown.render(text)}</div></div>', sanitize=False).classes("w-full")
                     return
                 ui.label(ctx.t("exercise.solution_info")).classes("text-xs text-grey-7")
-                ui.html(markdown.sql_block(ex.solution), sanitize=False).classes("w-full")
+                ui.html(markdown.code_block(ex.solution, ex.language), sanitize=False).classes("w-full")
                 ui.button(ctx.t("exercise.copy_solution"), icon="content_copy",
-                          on_click=lambda: editor.set_value(strip_marks(ex.solution).strip()))                     .props("dense flat size=sm")
+                          on_click=lambda: editor.set_value(ex.solution.strip() if ex.language == "ra"
+                                                            else strip_marks(ex.solution).strip()))                     .props("dense flat size=sm")
                 if ex.note:
                     render_markdown(ctx.tr(ex.note))
 

@@ -7,7 +7,7 @@ columns and the values; numbers are compared normalized (80 == 80.0).
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .content.model import Exercise
 from .db.engine import Engine, Sandbox, SQLError, StatementResult, normalize_value, strip_marks
@@ -23,6 +23,7 @@ class CheckResult:
     columns: list[str] = field(default_factory=list)          # student's column names
     rows: list[tuple] = field(default_factory=list)           # student's result
     error: str | None = None
+    ra_error: tuple | None = None                # (RAError, source) – formatted by the page in the user's language
 
 
 def _norm(row: tuple) -> tuple:
@@ -73,9 +74,32 @@ def _evaluate(engine: Engine, sandbox: Sandbox, sql: str, check_query: str | Non
     return results[-1] if check_query and results else _last_table(results)
 
 
+def _same_attribute_order(mine: list[str], ref: list[str], rows: list[tuple]) -> list[tuple]:
+    """A relation has no column order: PAT[PNA,PID] and PAT[PID,PNA] are the same relation.
+    When both results have the same attribute names, the student's columns are put in the reference order."""
+    low_m, low_r = [c.lower() for c in mine], [c.lower() for c in ref]
+    if low_m == low_r or sorted(low_m) != sorted(low_r) or len(set(low_m)) != len(low_m):
+        return rows
+    idx = [low_m.index(c) for c in low_r]
+    return [tuple(r[i] for i in idx) for r in rows]
+
+
 def check(engine: Engine, sandbox: Sandbox, exercise: Exercise, student_sql: str) -> CheckResult:
     if not student_sql.strip():
         return CheckResult(False, "check.empty")
+    is_ra = exercise.language == "ra"
+    if is_ra:
+        # relational algebra: both the answer and the reference solution are translated to SQL
+        from . import ra
+        try:
+            student_sql = ra.to_sql(engine, sandbox, student_sql).sql
+        except ra.RAError as e:
+            return CheckResult(False, "check.ra_error", ra_error=(e, student_sql))
+        try:
+            ref_sql = ra.to_sql(engine, sandbox, exercise.solution).sql
+        except ra.RAError as e:
+            return CheckResult(False, "check.reference_error", error=f"{e.key} {e.params}")
+        exercise = replace(exercise, solution=ref_sql, language="sql")
     try:
         mine = _evaluate(engine, sandbox, student_sql, exercise.check_query)
     except SQLError as e:
@@ -86,7 +110,10 @@ def check(engine: Engine, sandbox: Sandbox, exercise: Exercise, student_sql: str
         ref = _evaluate(engine, sandbox, exercise.solution, exercise.check_query)
     except SQLError as e:     # broken content - shown to the student, caught by tests
         return CheckResult(False, "check.reference_error", error=e.message)
-    result = compare(mine.rows, ref.rows, len(mine.columns or []), len(ref.columns or []),
+    rows = mine.rows
+    if is_ra:
+        rows = _same_attribute_order(mine.columns or [], ref.columns or [], rows)
+    result = compare(rows, ref.rows, len(mine.columns or []), len(ref.columns or []),
                      exercise.check == "ordered")
     result.columns = list(mine.columns or [])
     result.rows = mine.rows

@@ -1,4 +1,4 @@
-"""SQL Trainer – NiceGUI application and routing.
+"""Database systems PEF CZU (SQL Trainer) – NiceGUI application and routing.
 
 Routes: /  /topic/<id>  /playground  /settings  /search  /practice/exercises  /practice/test
 Start with:  python start.py   (or .venv python -m app.main)
@@ -43,8 +43,8 @@ async def topic(topic_id: str):
 
 
 @ui.page("/playground")
-async def playground():
-    await playground_page(get_state())
+async def playground(lang: str = "sql"):
+    await playground_page(get_state(), "ra" if lang == "ra" else "sql")
 
 
 @ui.page("/practice/exercises")
@@ -86,7 +86,7 @@ def main() -> None:
     print(f"SQL Trainer running on http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}  "
           f"(mode {cfg.mode}, engine {state.engine.name})")
     ui.run(
-        title="SQL Trainer",
+        title="Database systems PEF CZU",
         host=host,
         port=port,
         show=bool(cfg.server.get("open_browser", True)) and not cfg.is_web,

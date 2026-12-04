@@ -28,8 +28,19 @@ def test_no_content_errors(content):
 
 
 def test_menu_has_all_items_of_spec(content):
+    """The SQL pages of the original specification are all there, in the same order (now spread over sections)."""
     ids = [it.id for g in content.groups for it in g.items]
-    assert ids == MENU_SPEC
+    assert [i for i in ids if i in MENU_SPEC] == MENU_SPEC
+    sql = [it.id for s in content.sections if s.id == "sql" for g in s.groups for it in g.items]
+    assert sql == [i for i in MENU_SPEC if i not in ("how-to-use", "playground", "settings")]
+
+
+def test_menu_sections(content):
+    assert [s.id for s in content.sections] == ["dbs", "ra", "sql", "advanced", "tools"]
+    for s in content.sections:
+        assert s.title.get("cs") and s.title.get("en"), s.id
+        for g in s.groups:
+            assert g.section == s.id
 
 
 def test_step1_topics_are_ready(content):
@@ -159,8 +170,14 @@ def test_every_highlighted_table_has_legend(content):
                     assert spec.legend, (topic.id, ex.id)
 
 
+FINISHED_SECTIONS = {"ra", "sql", "tools"}     # "dbs" and "advanced" are being prepared
+
+
 def test_every_menu_item_is_finished(content):
-    """No page shows "coming soon" any more: each item is a topic or a special page."""
-    for g in content.groups:
-        for it in g.items:
-            assert it.status in ("ready", "page"), (g.id, it.id, it.status)
+    """No page of a finished section shows "coming soon": each item is a topic or a special page."""
+    for s in content.sections:
+        if s.id not in FINISHED_SECTIONS:
+            continue
+        for g in s.groups:
+            for it in g.items:
+                assert it.status in ("ready", "page"), (g.id, it.id, it.status)

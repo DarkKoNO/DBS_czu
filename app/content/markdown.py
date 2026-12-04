@@ -3,7 +3,9 @@
 Extensions of normal Markdown:
 - [[movie]]          clickable table chip (opens the floating table window),
 - {{g|text}}         coloured text (g, r, y, b, o, p, t, gr, k), also inside SQL,
-- ```sql blocks      rendered with the same SQL highlighter as the examples.
+- ```sql blocks      rendered with the same SQL highlighter as the examples,
+- ```ra blocks       relational algebra with coloured operators,
+- ```rel blocks      small abstract relations side by side (R, S, a1, b1 …), see rel_block().
 """
 from __future__ import annotations
 
@@ -16,6 +18,8 @@ from ..db.engine import MARK
 
 TABLE_LINK = re.compile(r"\[\[([A-Za-z_][A-Za-z0-9_]*)\]\]")
 SQL_FENCE = re.compile(r"```sql[ \t]*\n(.*?)```", re.S | re.I)
+RA_FENCE = re.compile(r"```ra[ \t]*\n(.*?)```", re.S | re.I)
+REL_FENCE = re.compile(r"```rel[ \t]*\n(.*?)```", re.S | re.I)
 
 KEYWORDS = set("""
 SELECT FROM WHERE AND OR NOT NULL IS IN LIKE ILIKE BETWEEN ORDER BY GROUP HAVING ASC DESC DISTINCT ALL AS
@@ -69,6 +73,81 @@ def sql_block(sql: str) -> str:
     return f'<pre class="sql-code">{sql_to_html(sql)}</pre>'
 
 
+_RA_TOKEN = re.compile(r"""('(?:[^']|'')*')|("[^"]*")|(\b\d+(?:\.\d+)?\b)|([^\W\d]\w*)(\s*:=)?|(\s+)"""
+                       r"""|(:=|!<\*|!\*>|!<|!\[|<\*|\*>|->|<=|>=|!=|<>|[*×∪∩\\÷∧∨¬→⊆⊂=<>+/\-])|(.)""", re.S)
+_RA_SET = {"∪", "∩", "\\", "÷", "×", "-"}
+_RA_LOGIC = {"∧", "∨", "¬", "=", "!=", "<>", "<", ">", "<=", ">=", "+", "/"}
+
+
+def ra_to_html(src: str) -> str:
+    """Relational algebra with coloured operators (inner HTML of a <pre>)."""
+    out = []
+    for m in _RA_TOKEN.finditer(src.strip("\n")):
+        string, qname, number, name, assign, space, op, other = m.groups()
+        if string:
+            out.append(f'<span class="sq-s">{html.escape(string)}</span>')
+        elif qname:
+            out.append(f'<span class="sq-q">{html.escape(qname)}</span>')
+        elif number:
+            out.append(f'<span class="sq-n">{number}</span>')
+        elif name:
+            if assign:
+                out.append(f'<span class="ra-var">{html.escape(name)}</span>{html.escape(assign[:-2])}'
+                           '<span class="ra-op">:=</span>')
+            else:
+                out.append(html.escape(name))
+        elif op:
+            cls = "ra-logic" if op in _RA_LOGIC else "ra-set" if op in _RA_SET else "ra-op"
+            out.append(f'<span class="{cls}">{html.escape(op)}</span>')
+        elif other in ("[", "]", "{", "}", "(", ")"):
+            out.append(f'<span class="ra-br">{html.escape(other)}</span>')
+        else:
+            out.append(html.escape(space or other or ""))
+    return "".join(out)
+
+
+def ra_block(src: str) -> str:
+    return f'<pre class="sql-code ra-code">{ra_to_html(src)}</pre>'
+
+
+def rel_block(src: str, empty_text: str = "∅") -> str:
+    """Abstract relations in a row. Each table starts with 'Name: A, B' (the name may be RA, e.g. 'R <* S'),
+    then rows 'a1, b1'; a line '--- op' starts the next table and shows op between the two (op may be empty)."""
+    parts: list[str] = []
+    cur: list[str] = []
+
+    def flush() -> None:
+        if not cur:
+            return
+        head, *rows = cur
+        name, _, cols = head.partition(":")
+        cols_l = [c.strip() for c in cols.split(",") if c.strip()]
+        body = "".join("<tr>" + "".join(f"<td>{html.escape(v.strip())}</td>" for v in r.split(",")) + "</tr>"
+                       for r in rows)
+        if not rows:
+            body = f'<tr><td class="rel-empty" colspan="{max(len(cols_l), 1)}">{html.escape(empty_text)}</td></tr>'
+        th = "".join(f"<th>{html.escape(c)}</th>" for c in cols_l)
+        parts.append(f'<div class="rel-tab"><div class="rel-cap">{ra_to_html(name.strip())}</div>'
+                     f'<table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>')
+        cur.clear()
+
+    for line in src.strip("\n").splitlines():
+        line = line.strip()
+        if line.startswith("---"):
+            flush()
+            op = line[3:].strip()
+            if op:
+                parts.append(f'<div class="rel-op">{ra_to_html(op)}</div>')
+        elif line:
+            cur.append(line)
+    flush()
+    return f'<div class="rel-row">{"".join(parts)}</div>'
+
+
+def code_block(code: str, language: str = "sql") -> str:
+    return ra_block(code) if language == "ra" else sql_block(code)
+
+
 def table_chip(name: str) -> str:
     return (f'<span class="table-chip" role="button" tabindex="0" '
             f'onclick="emitEvent(\'table_click\', \'{name}\')">{name}</span>')
@@ -91,6 +170,18 @@ def render(text: str | None) -> str:
         return f"\n\nSQLBLOCK{len(blocks) - 1}END\n\n"
 
     text = SQL_FENCE.sub(keep_sql, text)
+
+    def keep_ra(m: re.Match) -> str:
+        blocks.append(ra_block(m.group(1)))
+        return f"\n\nSQLBLOCK{len(blocks) - 1}END\n\n"
+
+    text = RA_FENCE.sub(keep_ra, text)
+
+    def keep_rel(m: re.Match) -> str:
+        blocks.append(rel_block(m.group(1)))
+        return f"\n\nSQLBLOCK{len(blocks) - 1}END\n\n"
+
+    text = REL_FENCE.sub(keep_rel, text)
     # protect inline code from [[...]] / {{...}} processing
     codes: list[str] = []
 

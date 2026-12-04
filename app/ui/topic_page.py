@@ -24,8 +24,9 @@ async def topic_page(state: AppState, topic_id: str) -> None:
     group, item = found
     topic = item.topic
     title = item.title if topic is None else topic.title
-    with frame(state, active=topic_id, crumbs=[_tr(state, group.title), _tr(state, item.title)],
-               title=_tr(state, title)) as ctx:
+    section = state.content.section_of(group)
+    crumbs = ([_tr(state, section.title)] if section and section.title else []) +         [_tr(state, group.title), _tr(state, item.title)]
+    with frame(state, active=topic_id, crumbs=crumbs, title=_tr(state, title)) as ctx:
         ui.html(f"<h1>{html.escape(ctx.tr(title))}</h1>", sanitize=False)
         if topic is None:
             with ui.card().props("flat bordered").classes("w-full"):
@@ -42,8 +43,8 @@ async def topic_page(state: AppState, topic_id: str) -> None:
         if topic.lecture:
             ui.label(ctx.t("topic.lecture", ref=topic.lecture)).classes("page-subtitle")
         if topic.show_erd:
-            render_erd(ctx, topic.tables, expanded=topic.erd_expanded)
-            render_erd_button(ctx, topic.tables)
+            render_erd(ctx, topic.tables, expanded=topic.erd_expanded, dataset=topic.dataset)
+            render_erd_button(ctx, topic.tables, dataset=topic.dataset)
         if topic.overview:
             render_overview(ctx, topic.overview)
         if topic.theory:

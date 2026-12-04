@@ -108,6 +108,7 @@ def test_example_runs(engine, topic, example):
         return
     if example.source:
         assert prep.source.error is None, prep.source.error
+    assert prep.ra_error is None, prep.ra_error
     if example.expect_error:
         assert prep.result.error and "expected an error" not in prep.result.error
     elif example.show_result:
@@ -118,8 +119,8 @@ def test_example_runs(engine, topic, example):
 def test_example_matches_document(engine, topic, example):
     if DOC is None:
         pytest.skip("content.json of the study document not available")
-    if not example.doc_check:
-        pytest.skip("not in the study document (doc_check: false)")
+    if not example.doc_check or example.language == "ra":
+        pytest.skip("not in the study document (doc_check: false / relational algebra)")
     entry = DOC.get(_key(example.sql))
     assert entry is not None, f"SQL of {example.id} not found in the study document – set doc_check: false?"
     prep = tables.prepare_topic(engine, engine.pristine(), type(topic)(id=topic.id, group=topic.group,
@@ -147,7 +148,7 @@ def test_solution_runs_and_checks(engine, sandbox, topic, exercise):
 def test_solution_matches_document(engine, sandbox, topic, exercise):
     if DOC is None:
         pytest.skip("content.json of the study document not available")
-    if not exercise.doc_check:
+    if not exercise.doc_check or exercise.language == "ra":
         pytest.skip("not in the study document (doc_check: false)")
     entry = DOC.get(_key(exercise.solution))
     assert entry is not None, f"solution of {exercise.id} not found in the study document"
@@ -192,4 +193,6 @@ def test_postgres_examples(pg_engine):
 
 def test_mark_syntax_is_balanced():
     for _, ex in EXAMPLES:
+        if ex.language == "ra":        # relational algebra nests curly brackets: {{PAT*VIS}[PNA] …}
+            continue
         assert not re.search(r"\{\{|\}\}", strip_marks(ex.sql)), ex.id

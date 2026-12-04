@@ -142,6 +142,59 @@ body.body--dark .menu-item.active { color: #9cc3ea; }
 .menu-item.coming { color: #9e9e9e; }
 .coming-badge { font-size: .68em; border: 1px solid #bbb; border-radius: 8px; padding: 0 .4em; color: #999; white-space: nowrap; }
 .menu-check { color: #2E7D32; font-weight: 700; margin-left: auto; }
+.menu-error { color: #C00000; font-weight: 700; margin-left: auto; }
+.mnav { font-size: .95em; }
+.mnav-filter { width: 100%; box-sizing: border-box; margin: .2em 0 .5em; padding: .35em .6em; border: 1px solid #b8c7d6;
+  border-radius: 6px; font: inherit; background: transparent; color: inherit; outline: none; }
+.mnav-filter:focus { border-color: #2E75B6; box-shadow: 0 0 0 2px rgba(46,117,182,.18); }
+.mnav-none { color: #888; font-size: .9em; padding: .3em .6em; }
+.mnav summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .35em; user-select: none;
+  border-radius: 4px; }
+.mnav summary::-webkit-details-marker { display: none; }
+.mnav summary::before { content: "▸"; display: inline-block; width: .9em; transition: transform .15s; color: #7F98B5; }
+.mnav details[open] > summary::before { transform: rotate(90deg); }
+.mnav summary:hover { background: rgba(46,117,182,.08); }
+.mnav-sec { margin: .15em 0; }
+.mnav-sec > summary { font-weight: 700; font-size: 1.02em; padding: .35em .3em; color: #1F4E79;
+  border-bottom: 1px solid rgba(31,78,121,.18); text-transform: none; }
+body.body--dark .mnav-sec > summary { color: #9cc3ea; }
+.mnav-grp { margin-left: .4em; }
+.mnav-grp > summary { font-weight: 600; padding: .2em .3em; }
+.mnav-grp > .menu-item { padding-left: 1.9em; }
+.mnav-sec > .menu-item { padding-left: 1.95em; font-weight: 600; }   /* a group with one page */
+.mnav-count { margin-left: auto; font-size: .72em; font-weight: 400; color: #999; }
+.mnav .menu-item .mi-label { flex: 1 1 auto; }
+
+/* relational algebra */
+.ra-toolbar { display: flex; flex-wrap: wrap; gap: .35em; margin: .1em 0 .2em; }
+.ra-tb-group { display: inline-flex; border: 1px solid #c3d2e1; border-radius: 5px; overflow: hidden; }
+.ra-tb { font-family: Consolas, "Cambria Math", monospace; font-size: .95em; min-width: 2.1em; padding: .12em .45em;
+  border: 0; border-right: 1px solid #e1e8ef; background: #f6f8fb; color: inherit; cursor: pointer; line-height: 1.5; }
+.ra-tb:last-child { border-right: 0; }
+.ra-tb:hover { background: #d9e8f6; }
+body.body--dark .ra-tb { background: #1f2a36; border-right-color: #34465a; }
+body.body--dark .ra-tb-group { border-color: #3c5f85; }
+body.body--dark .ra-tb:hover { background: #2b4a6b; }
+.ra-op { color: #C55A11; font-weight: 700; }
+.ra-set { color: #7030A0; font-weight: 700; }
+.ra-logic { color: #2E75B6; font-weight: 600; }
+.ra-var { color: #1F4E79; font-weight: 700; }
+body.body--dark .ra-var { color: #9cc3ea; }
+.ra-br { color: #8a8a8a; }
+.ra-step-caption { font-family: Consolas, monospace; font-size: .85em; white-space: pre-wrap; }
+.rel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 10px; }
+.rel-tab { display: flex; flex-direction: column; align-items: flex-start; }
+.rel-cap { font-family: Consolas, monospace; font-size: .85em; font-weight: 600; margin-bottom: 2px; }
+.rel-tab table { border-collapse: collapse; font-family: Consolas, monospace; font-size: .85em; margin: 0; }
+.rel-tab th, .rel-tab td { border: 1px solid #c8c8c8; padding: 1px 8px; text-align: left; }
+.rel-tab th { background: #e8eef5; }
+.body--dark .rel-tab th { background: #2b3a4a; }
+.body--dark .rel-tab th, .body--dark .rel-tab td { border-color: #555; }
+.rel-empty { color: #888; font-style: italic; }
+.rel-op { font-family: Consolas, monospace; font-size: 1.3em; font-weight: 600; }
+.ra-variant-label { font-size: .82em; font-weight: 600; color: #1F4E79; margin-top: 4px; }
+.body--dark .ra-variant-label { color: #9cc3ea; }
+.ra-steps > div { max-width: 100%; }
 
 /* ERD */
 .erd svg { width: 100%; height: auto; max-height: 520px; }
@@ -197,6 +250,67 @@ JS = r"""
   });
   document.addEventListener('pointerup', function () { drag = null; });
   window.sqlTrainerScale = function (s) { document.documentElement.style.setProperty('--font-scale', s); };
+
+  // ---------------------------------------------------------------- menu: open state + filter
+  const KEY = 'stMenuOpen';
+  let filtering = false;
+  function stored() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
+  window.stNorm = function (t) { return (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+  window.stMenuRestore = function () {
+    const st = stored();
+    document.querySelectorAll('.mnav details[data-key]').forEach(function (d) {
+      const k = d.dataset.key;
+      if (d.querySelector('.menu-item.active')) { d.open = true; return; }
+      if (k in st) d.open = st[k];
+    });
+    const a = document.querySelector('.mnav .menu-item.active');
+    if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
+  };
+  document.addEventListener('toggle', function (e) {
+    const d = e.target;
+    if (filtering || !d.matches || !d.matches('.mnav details[data-key]')) return;
+    const st = stored(); st[d.dataset.key] = d.open; localStorage.setItem(KEY, JSON.stringify(st));
+  }, true);
+  window.stMenuFilter = function (input) {
+    const nav = input.closest('.mnav');
+    const words = stNorm(input.value).split(/\s+/).filter(Boolean);
+    filtering = words.length > 0;
+    let any = false;
+    nav.querySelectorAll('.menu-item').forEach(function (a) {
+      const ok = words.every(function (w) { return a.dataset.s.indexOf(w) >= 0; });
+      a.hidden = filtering && !ok;
+      if (ok) any = true;
+    });
+    nav.querySelectorAll('details[data-key]').forEach(function (d) {
+      if (filtering) {
+        const visible = Array.from(d.querySelectorAll('.menu-item')).some(function (a) { return !a.hidden; });
+        d.hidden = !visible;
+        d.open = visible;
+      } else {
+        d.hidden = false;
+      }
+    });
+    nav.querySelector('.mnav-none').hidden = !filtering || any;
+    if (!filtering) stMenuRestore();
+  };
+  window.stMenuKey = function (e, input) {
+    if (e.key === 'Escape') { input.value = ''; stMenuFilter(input); }
+    if (e.key === 'Enter') {
+      const first = Array.from(input.closest('.mnav').querySelectorAll('.menu-item')).find(function (a) { return !a.hidden; });
+      if (first) window.location.href = first.getAttribute('href');
+    }
+  };
+
+  // ---------------------------------------------------------------- RA editor: insert a symbol at the cursor
+  window.raInsert = function (id, text, caret) {
+    const comp = getElement(id);
+    const view = comp && comp.editor;
+    if (!view) return;
+    const sel = view.state.selection.main;
+    const pos = sel.from + (caret === undefined || caret < 0 ? text.length : caret);
+    view.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: pos } });
+    view.focus();
+  };
 })();
 </script>
 """

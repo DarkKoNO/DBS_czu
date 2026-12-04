@@ -13,17 +13,18 @@ import yaml
 
 from .. import highlight
 from .markdown import render as render_markdown
-from ..db.engine import SAMPLE_TABLES
-from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, Step, StoredResult,
-                    TableSpec, Text, Topic)
+from ..db.engine import DATASETS, SAMPLE_TABLES
+from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, Section, Step, StoredResult,
+                    TableSpec, Text, Topic, Variant)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONTENT_DIR = ROOT / "content"
 BOX_TYPES = {"remember", "warning", "oracle", "tip", "idea", "why", "engine"}
 ENGINES = {"sqlite", "postgres"}
-SPECIAL_PAGES = {"playground": "/playground", "settings": "/settings",
+LANGUAGES = {"sql", "ra"}
+SPECIAL_PAGES = {"playground": "/playground", "ra-playground": "/playground?lang=ra", "settings": "/settings",
                  "all-exercises": "/practice/exercises", "mixed-test": "/practice/test"}
-OVERVIEW_OPTIONAL_GROUPS = {"start", "practice"}   # pages about the site itself or reference pages
+OVERVIEW_OPTIONAL_GROUPS = {"intro", "start", "practice"}   # pages about the site itself or reference pages
 _TAG = re.compile(r"<[^>]+>")
 
 
@@ -94,16 +95,17 @@ def _table_spec(value: Any, field: str, errors: list[str], need_sql: bool) -> Ta
     if not isinstance(value, dict):
         errors.append(f"{field} must be a mapping")
         return None
-    sql = value.get("sql")
+    language = "ra" if "ra" in value else "sql"
+    sql = value.get(language)
     if need_sql and not isinstance(sql, str):
-        errors.append(f"missing field '{field}.sql'")
+        errors.append(f"missing field '{field}.sql' (or '{field}.ra')")
     for e in highlight.validate_rules(value.get("highlight")):
         errors.append(f"{field}.highlight: {e}")
     rules = list(value.get("highlight") or [])
     legend = _visible(_text(value.get("legend"), f"{field}.legend", errors), f"{field}.legend", errors)
     if rules and legend is None:
         errors.append(f"{field}: coloured rows/cells need a 'legend' that explains what the colour marks and why")
-    return TableSpec(sql, _text(value.get("caption"), f"{field}.caption", errors), rules, legend)
+    return TableSpec(sql, _text(value.get("caption"), f"{field}.caption", errors), rules, legend, language)
 
 
 def _stored(value: Any, field: str, errors: list[str]) -> StoredResult | None:
@@ -116,7 +118,7 @@ def _stored(value: Any, field: str, errors: list[str]) -> StoredResult | None:
                         value.get("error"), value.get("message"))
 
 
-def _example(d: Any, where: str, errors: list[str]) -> Example | None:
+def _example(d: Any, where: str, errors: list[str], language: str = "sql") -> Example | None:
     if not isinstance(d, dict):
         errors.append(f"{where} must be a mapping")
         return None
@@ -127,8 +129,12 @@ def _example(d: Any, where: str, errors: list[str]) -> Example | None:
     steps = _steps(d.get("steps"), f"{w}.steps", errors)
     if steps and "sql" not in d:
         d = {**d, "sql": "\n".join(f"-- session {st.session}\n{st.sql.strip()}" for st in steps)}
+    if "ra" in d:
+        language, d = "ra", {**d, "sql": d["ra"]}
+    elif "sql" in d:
+        language = "sql"
     if not isinstance(d.get("sql"), str):
-        errors.append(f"{w}: missing field 'sql'")
+        errors.append(f"{w}: missing field 'sql' (or 'ra')")
         return None
     layout = d.get("layout", "stacked")
     if layout not in ("stacked", "side-by-side"):
@@ -151,11 +157,30 @@ def _example(d: Any, where: str, errors: list[str]) -> Example | None:
         show_result=bool(d.get("show_result", True)),
         doc_check=bool(d.get("doc_check", True)),
         steps=steps,
+        language=language,
+        show_steps=bool(d.get("show_steps", True)),
+        variants=_variants(d.get("variants"), f"{w}.variants", errors),
+        rows=d.get("rows") if isinstance(d.get("rows"), int) else None,
     )
+    if ex.variants and ex.language != "ra":
+        errors.append(f"{w}: variants are only for relational algebra examples")
     if (ex.engines is not None and "sqlite" not in ex.engines and ex.stored_result is None
             and not ex.steps and ex.show_result):
         errors.append(f"{w}: examples limited to {ex.engines} need 'stored_result' for SQLite")
     return ex
+
+
+def _variants(value: Any, where: str, errors: list[str]) -> list[Variant]:
+    out: list[Variant] = []
+    for i, v in enumerate(value or []):
+        if isinstance(v, str):
+            v = {"ra": v}
+        if not isinstance(v, dict) or not isinstance(v.get("ra"), str):
+            errors.append(f"{where}[{i}]: expected 'ra: <expression>'")
+            continue
+        out.append(Variant(v["ra"], _visible(_text(v.get("note"), f"{where}[{i}].note", errors),
+                                             f"{where}[{i}].note", errors)))
+    return out
 
 
 def _steps(value: Any, where: str, errors: list[str]) -> list[Step]:
@@ -176,7 +201,7 @@ def _steps(value: Any, where: str, errors: list[str]) -> list[Step]:
     return out
 
 
-def _exercise(d: Any, where: str, errors: list[str]) -> Exercise | None:
+def _exercise(d: Any, where: str, errors: list[str], language: str = "sql") -> Exercise | None:
     if not isinstance(d, dict) or not d.get("id"):
         errors.append(f"{where}: missing field 'id'")
         return None
@@ -197,6 +222,7 @@ def _exercise(d: Any, where: str, errors: list[str]) -> Exercise | None:
         check_query=d.get("check_query"),
         engines=_engines(d.get("engines"), f"{w}.engines", errors),
         doc_check=bool(d.get("doc_check", True)),
+        language=d.get("language", language) if d.get("language", language) in LANGUAGES else "sql",
     )
 
 
@@ -254,17 +280,52 @@ def load_topic(path: Path, known_tables: set[str]) -> Topic:
         after=_visible(_text(d.get("after"), "after", errors), "after", errors),
         show_erd=bool(d.get("show_erd", True)),
         erd_expanded=bool(d.get("erd_expanded", False)),
+        language=str(d.get("language") or "sql"),
+        dataset=str(d.get("dataset") or "cinema"),
     )
+    if topic.language not in LANGUAGES:
+        errors.append(f"language must be one of {sorted(LANGUAGES)}")
+        topic.language = "sql"
+    if topic.dataset not in DATASETS:
+        errors.append(f"dataset must be one of {sorted(DATASETS)}")
+        topic.dataset = "cinema"
     for i, e in enumerate(d.get("examples") or []):
-        ex = _example(e, f"examples[{i}]", errors)
+        ex = _example(e, f"examples[{i}]", errors, topic.language)
         if ex:
             topic.examples.append(ex)
     for i, e in enumerate(d.get("exercises") or []):
-        ex = _exercise(e, f"exercises[{i}]", errors)
+        ex = _exercise(e, f"exercises[{i}]", errors, topic.language)
         if ex:
             topic.exercises.append(ex)
     topic.errors = errors
     return topic
+
+
+def _menu_group(g: Any, gi: int, section: str, topics: dict[str, Topic], in_menu: set[str],
+                content: Content) -> Group | None:
+    if not isinstance(g, dict) or not g.get("id"):
+        content.errors.append(f"menu.yaml: groups[{gi}] of section '{section}' needs an 'id'")
+        return None
+    errs: list[str] = []
+    group = Group(g["id"], _text(g.get("title"), "title", errs, required=True) or {"en": g["id"]}, section=section)
+    for ti, t in enumerate(g.get("topics") or []):
+        if isinstance(t, str):
+            t = {"id": t}
+        if not isinstance(t, dict) or not t.get("id"):
+            errs.append(f"topics[{ti}] needs an 'id'")
+            continue
+        tid = str(t["id"])
+        if tid in in_menu:
+            content.errors.append(f"menu.yaml: topic '{tid}' is listed twice")
+        in_menu.add(tid)
+        topic = topics.get(tid)
+        title = _text(t.get("title"), "title", errs) or (topic.title if topic else {"en": tid})
+        item = MenuItem(tid, title, topic, SPECIAL_PAGES.get(tid))
+        if topic and topic.group and topic.group != group.id:
+            topic.errors.append(f"group '{topic.group}' but menu.yaml lists it under '{group.id}'")
+        group.items.append(item)
+    content.errors += [f"menu.yaml ({g['id']}): {e}" for e in errs]
+    return group
 
 
 def load_content(content_dir: Path = CONTENT_DIR, known_tables: set[str] | None = None) -> Content:
@@ -297,30 +358,24 @@ def load_content(content_dir: Path = CONTENT_DIR, known_tables: set[str] | None 
                 seen_ids[item.id] = topic.id
 
     in_menu: set[str] = set()
-    for gi, g in enumerate((menu or {}).get("groups") or []):
-        if not isinstance(g, dict) or not g.get("id"):
-            content.errors.append(f"menu.yaml: groups[{gi}] needs an 'id'")
+    menu = menu or {}
+    if "sections" in menu:
+        raw_sections = menu.get("sections") or []
+    else:                                   # older format: groups only
+        raw_sections = [{"id": "", "title": None, "groups": menu.get("groups") or []}]
+    for si, sec in enumerate(raw_sections):
+        if not isinstance(sec, dict) or "id" not in sec:
+            content.errors.append(f"menu.yaml: sections[{si}] needs an 'id'")
             continue
         errs: list[str] = []
-        group = Group(g["id"], _text(g.get("title"), "title", errs, required=True) or {"en": g["id"]})
-        content.errors += [f"menu.yaml ({g['id']}): {e}" for e in errs]
-        for ti, t in enumerate(g.get("topics") or []):
-            if isinstance(t, str):
-                t = {"id": t}
-            if not isinstance(t, dict) or not t.get("id"):
-                content.errors.append(f"menu.yaml ({g['id']}): topics[{ti}] needs an 'id'")
-                continue
-            tid = str(t["id"])
-            if tid in in_menu:
-                content.errors.append(f"menu.yaml: topic '{tid}' is listed twice")
-            in_menu.add(tid)
-            topic = topics.get(tid)
-            title = _text(t.get("title"), "title", errs) or (topic.title if topic else {"en": tid})
-            item = MenuItem(tid, title, topic, SPECIAL_PAGES.get(tid))
-            if topic and topic.group and topic.group != group.id:
-                topic.errors.append(f"group '{topic.group}' but menu.yaml lists it under '{group.id}'")
-            group.items.append(item)
-        content.groups.append(group)
+        section = Section(str(sec["id"]), _text(sec.get("title"), "title", errs) or {"en": str(sec["id"])})
+        content.errors += [f"menu.yaml (section {sec['id']}): {e}" for e in errs]
+        for gi, g in enumerate(sec.get("groups") or []):
+            group = _menu_group(g, gi, section.id, topics, in_menu, content)
+            if group:
+                section.groups.append(group)
+                content.groups.append(group)
+        content.sections.append(section)
 
     for tid, topic in topics.items():
         if tid not in in_menu:
