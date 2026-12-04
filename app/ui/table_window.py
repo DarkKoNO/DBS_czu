@@ -25,6 +25,8 @@ class FloatWindow:
 
     icon = "web_asset"
     body_width = 520
+    body_class = ""
+    storage_key: str | None = None      # app.storage.user key: the geometry is kept across pages and reloads
 
     def __init__(self, manager: "TableWindows", key: str, title: str, x: int, y: int):
         self.manager = manager
@@ -33,6 +35,13 @@ class FloatWindow:
         self.x, self.y, self.z = x, y, manager.next_z()
         self.w: int | None = None
         self.h: int | None = None
+        saved = ctx.storage.get(self.storage_key) if self.storage_key else None
+        if isinstance(saved, dict):
+            try:
+                self.x, self.y = int(saved["x"]), int(saved["y"])
+                self.w, self.h = (int(saved.get("w") or 0) or None), (int(saved.get("h") or 0) or None)
+            except (KeyError, TypeError, ValueError):
+                pass
         with manager.layer:
             self.card = ui.card().classes("tw-window")
         self._apply_style()
@@ -49,17 +58,19 @@ class FloatWindow:
                 self.min_btn.tooltip(ctx.t("window.minimize"))
                 ui.button(icon="close", on_click=self.close).props("flat dense round size=sm color=white") \
                     .tooltip(ctx.t("window.close"))
-            self.body = ui.column().classes("tw-body gap-1")
+            self.body = ui.column().classes(f"tw-body gap-1 {self.body_class}")
         self._apply_body_style()
         self.minimized = False
 
     # ------------------------------------------------------------------ geometry (kept in sync with the page)
     def _apply_style(self) -> None:
-        self.card.style(replace=f"left:{self.x}px; top:{self.y}px; z-index:{self.z}")
+        # min(): a place saved on a bigger screen still leaves the window reachable on a smaller one
+        self.card.style(replace=f"left:min({self.x}px, calc(100vw - 120px)); "
+                                f"top:min({self.y}px, calc(100vh - 60px)); z-index:{self.z}")
 
     def _apply_body_style(self) -> None:
         # a fresh window never overflows a small screen; a resized one keeps the size the user chose
-        size = f"width:{self.w}px;" if self.w else f"width:min({self.body_width}px, calc(100vw - 60px));"
+        size = f"width:min({self.w or self.body_width}px, calc(100vw - 60px));"
         if self.h:
             size += f" height:{self.h}px; max-height:none;"
         self.body.style(replace=size)
@@ -70,6 +81,8 @@ class FloatWindow:
         if w and h and (w, h) != (self.w, self.h):
             self.w, self.h = w, h
             self._apply_body_style()
+        if self.storage_key:
+            self.manager.ctx.storage[self.storage_key] = {"x": self.x, "y": self.y, "w": self.w, "h": self.h}
 
     def front(self) -> None:
         self.z = self.manager.next_z()
@@ -79,6 +92,10 @@ class FloatWindow:
     def toggle(self) -> None:
         self.minimized = not self.minimized
         self.body.set_visibility(not self.minimized)
+        if self.minimized:
+            self.card.classes(add="tw-min")
+        else:
+            self.card.classes(remove="tw-min")
         self.min_btn.props(f"icon={'open_in_full' if self.minimized else 'minimize'}")
 
     def close(self) -> None:
@@ -125,7 +142,9 @@ class ErdWindow(FloatWindow):
     """The data model of the page's dataset; a click on a table opens its table window."""
 
     icon = "schema"
-    body_width = 600
+    body_width = 780                    # about 30 % bigger than before; the diagram scales with the width
+    body_class = "tw-body-erd"
+    storage_key = "erd_window"
 
     def __init__(self, manager: "TableWindows", x: int, y: int):
         super().__init__(manager, ERD_KEY, manager.ctx.t("erd.title"), x, y)

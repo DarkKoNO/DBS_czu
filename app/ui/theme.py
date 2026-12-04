@@ -250,6 +250,14 @@ body.body--dark .ra-var { color: #9cc3ea; }
 .tw-header { background: var(--head); color: #fff; cursor: move; padding: 2px 4px 2px 10px; user-select: none;
   flex-wrap: nowrap; border-radius: 4px 4px 0 0; }
 .tw-body { padding: 6px 8px; overflow: auto; resize: both; max-height: 60vh; min-height: 60px; width: 520px; }
+.tw-body-erd { max-height: calc(100vh - 90px); }
+/* visible grip over the native resize corner of the body (the native one is hard to notice) */
+.tw-window { overflow: visible; }
+.tw-window.tw-min::after { display: none; }
+.tw-window::after { content: ""; position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px;
+  pointer-events: none; opacity: .75;
+  background: linear-gradient(135deg, transparent 0 45%, var(--accent) 45% 52%, transparent 52% 64%,
+                                       var(--accent) 64% 71%, transparent 71% 83%, var(--accent) 83% 90%, transparent 90%); }
 .tw-meta { font-size: .8em; color: #666; }
 .tw-colhead { font-weight: 600; } .tw-coltype { font-weight: 400; font-size: .78em; opacity: .85; }
 /* transactions: sessions A (blue) and B (orange) */
@@ -305,7 +313,8 @@ JS = r"""
     if (!win || !win.isConnected) return;
     const body = win.querySelector('.tw-body');
     const visible = body && body.offsetParent !== null;
-    emitEvent('tw_moved', { id: win.id, x: parseInt(win.style.left) || 0, y: parseInt(win.style.top) || 0,
+    const box = win.getBoundingClientRect();     // style.left may be a min() expression
+    emitEvent('tw_moved', { id: win.id, x: Math.round(box.left), y: Math.round(box.top),
       z: parseInt(win.style.zIndex) || 0,
       w: visible ? Math.round(body.getBoundingClientRect().width) : 0,
       h: visible ? Math.round(body.getBoundingClientRect().height) : 0 });
