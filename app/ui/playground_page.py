@@ -7,11 +7,16 @@ from __future__ import annotations
 
 import json
 
+import html
+
 from nicegui import background_tasks, run, ui
 
+from .. import ra
+from ..ra.from_sql import SqlToRaError, convert
 from ..state import AppState
 from .layout import frame
 from .ra_editor import RaEditor
+from .result_table import error_html
 from .schema_panel import schema_html
 from .sql_editor import SqlEditor
 
@@ -37,6 +42,7 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
                     sql_editor = SqlEditor(ctx, ctx.storage.get("playground_sql") or SQL_START, height=240)
                 ra_box = ui.column().classes("w-full gap-1")
                 with ra_box:
+                    ra_notes = ui.column().classes("w-full gap-0")       # remarks of "Convert to RA"
                     ra_editor = RaEditor(ctx, ctx.storage.get("playground_ra") or RA_START, height=200)
 
         async def draw_schema() -> None:
@@ -62,6 +68,30 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
             toggle.value = "sql"            # fires show("sql")
 
         ra_editor.open_sql = open_in_sql
+
+        async def to_ra() -> None:
+            """SQL -> relational algebra: the result opens in the RA editor and runs there."""
+            sql = sql_editor.value
+            try:
+                schema = await run.io_bound(ra.schema, ctx.engine, ctx.sandbox)
+                conv = convert(sql, schema)
+            except SqlToRaError as e:
+                sql_editor.output.clear()
+                with sql_editor.output:
+                    ui.html(error_html(f"{ctx.t('sql2ra.cannot')}\n{e.message(ctx.t)}"), sanitize=False)
+                return
+            ra_editor.set_value(conv.ra)
+            ctx.storage["playground_ra"] = conv.ra
+            ra_notes.clear()
+            with ra_notes:
+                lines = [ctx.t("sql2ra.converted")] + [ctx.t(k) for k in conv.notes]
+                ui.html('<div class="sql2ra-note">' + "<br>".join(html.escape(x) for x in lines) + "</div>",
+                        sanitize=False)
+            toggle.value = "ra"             # fires show("ra")
+            await ra_editor.run()
+
+        with sql_editor.buttons:
+            ui.button(ctx.t("sql2ra.button"), icon="swap_horiz", on_click=to_ra).props("dense outline no-caps")                 .tooltip(ctx.t("sql2ra.button_hint"))
         sql_editor.after_run = lambda results, error: ctx.storage.__setitem__("playground_sql", sql_editor.value)
         ra_editor.after_run = lambda results, error: ctx.storage.__setitem__("playground_ra", ra_editor.value)
         ctx.on_change(lambda: background_tasks.create(draw_schema()))

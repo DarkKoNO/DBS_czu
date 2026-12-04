@@ -203,6 +203,8 @@ body.body--dark .ra-var { color: #9cc3ea; }
 .tw-body .erd-float svg { max-height: none; }
 
 /* playground: schema panel + editors */
+.sql2ra-note { font-size: .85em; background: rgba(46,117,182,.08); border-left: 3px solid #2E75B6; padding: 3px 8px;
+  margin-bottom: 4px; border-radius: 3px; }
 .pg-schema { width: 250px; flex: 0 0 250px; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; }
 .pg-main { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 900px) { .pg-layout { flex-wrap: wrap !important; } .pg-schema { width: 100%; flex-basis: 100%; position: static; max-height: 260px; } }
