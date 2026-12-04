@@ -1,0 +1,6 @@
+# Sample database of the SQL pages: a cinema and a video rental (Lectures 6-8).
+order: 1
+title: {en: Cinema, cs: Kino}
+description:
+  en: Cinemas, movies, performances, actors, customers, rentals and reservations (10 tables).
+  cs: Kina, filmy, představení, herci, zákazníci, výpůjčky a rezervace (10 tabulek).

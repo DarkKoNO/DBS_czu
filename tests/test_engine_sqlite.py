@@ -18,10 +18,8 @@ def test_data_matches_source_file():
     if not src.exists():
         pytest.skip("fixture not available")
     s = src.read_text(encoding="utf-8")
-    data = (ROOT / "app" / "db" / "data.sql").read_text(encoding="utf-8")
-    cinema = data[data.index("INSERT INTO"):data.index("INSERT INTO pat")]
-    cinema = cinema[:cinema.rindex(";") + 1]        # without the header of the hospital part
-    assert s[s.index("INSERT INTO"):].strip() == cinema.strip()
+    data = (ROOT / "app" / "db" / "datasets" / "cinema" / "data.sql").read_text(encoding="utf-8")
+    assert s[s.index("INSERT INTO"):].strip() == data[data.index("INSERT INTO"):].strip()
 
 
 def test_hospital_data():

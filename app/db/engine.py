@@ -13,15 +13,11 @@ from pathlib import Path
 from typing import Any, Protocol
 
 DB_DIR = Path(__file__).resolve().parent
-SCHEMA_DIR = DB_DIR / "schema"
-DATA_SQL = DB_DIR / "data.sql"
 
-# Sample datasets: cinema (SQL pages) and hospital (relational algebra pages, Lab 3 / Lab 4).
-DATASETS: dict[str, list[str]] = {
-    "cinema": ["cinema", "movie", "customer", "employee", "actor",
-               "copy", "rental", "reservation", "performance", "movie_cast"],
-    "hospital": ["pat", "doc", "vis"],
-}
+# Sample datasets (app/db/datasets/<name>/): cinema (SQL pages), hospital (relational algebra pages) …
+from . import datasets as _datasets          # noqa: E402  (needs nothing from this module)
+
+DATASETS: dict[str, list[str]] = {name: ds.tables for name, ds in _datasets.load().items()}
 SAMPLE_TABLES = [t for tables in DATASETS.values() for t in tables]
 
 
@@ -33,15 +29,14 @@ def dataset_of(table: str) -> str | None:
 
 
 def missing_dataset_tables(existing: set[str]) -> list[str]:
-    """Tables of datasets that are completely missing (e.g. a sandbox created before the dataset existed).
-    A dataset the student only partly dropped is left alone - that is what the reset in Settings is for."""
+    """Tables of datasets that are completely missing (the pristine database of an older version)."""
     existing = {t.lower() for t in existing}
     return [t for tables in DATASETS.values() if not existing & set(tables) for t in tables]
 
 
 def data_statements(tables: list[str] | None = None) -> list[str]:
-    """INSERT statements of data.sql, optionally only for the given tables."""
-    stmts = split_sql(DATA_SQL.read_text(encoding="utf-8"))
+    """INSERT statements of the datasets, optionally only for the given tables."""
+    stmts = split_sql(_datasets.data_script())
     if tables is None:
         return stmts
     wanted = {t.lower() for t in tables}
@@ -139,6 +134,7 @@ class Engine(Protocol):
     def create_sandbox(self, user_id: str) -> Sandbox: ...
     def pristine(self) -> Sandbox: ...
     def reset(self, session: Sandbox, what: ResetKind) -> None: ...
+    def load_datasets(self, session: Sandbox, selected: list[str], with_data: bool = True) -> None: ...
     def supports(self, feature: str) -> bool: ...
     def describe(self) -> str: ...
 

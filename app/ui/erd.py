@@ -3,16 +3,14 @@ from __future__ import annotations
 
 import html
 import json
-from pathlib import Path
 
-import yaml
 from nicegui import background_tasks, run, ui
 
+from ..db import datasets
 from ..db.engine import TableInfo, dataset_of
 from .context import PageContext
 
-LAYOUT_FILE = Path(__file__).resolve().parent.parent / "db" / "erd_layout.yaml"
-# compact boxes; erd_layout.yaml keeps its (wider) grid and is scaled by LAYOUT_SX / LAYOUT_SY
+# compact boxes; erd_layout.yaml of the datasets keeps its (wider) grid, scaled by LAYOUT_SX / LAYOUT_SY
 BOX_W, HEAD_H, ROW_H, GAP = 150, 19, 14.5, 24
 LAYOUT_SX, LAYOUT_SY = 170 / 240, 0.8
 ICON_W = 18                      # the "show data" icon at the right end of the header
@@ -20,10 +18,9 @@ ICON_W = 18                      # the "show data" icon at the right end of the 
 
 def load_layout() -> dict[str, tuple[float, float]]:
     try:
-        data = yaml.safe_load(LAYOUT_FILE.read_text(encoding="utf-8")) or {}
         return {k: (20 + (int(v["x"]) - 20) * LAYOUT_SX, 20 + (int(v["y"]) - 20) * LAYOUT_SY)
-                for k, v in data.items()}
-    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError):
+                for k, v in datasets.erd_layout().items()}
+    except (KeyError, TypeError, ValueError):
         return {}
 
 

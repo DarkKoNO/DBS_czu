@@ -11,7 +11,8 @@ import re
 from contextlib import contextmanager
 from typing import Any, Iterator
 
-from .engine import (DATA_SQL, SAMPLE_TABLES, SCHEMA_DIR, ColumnInfo, ForeignKey, ResetKind, data_statements, missing_dataset_tables,
+from . import datasets
+from .engine import (SAMPLE_TABLES, ColumnInfo, ForeignKey, ResetKind, data_statements, missing_dataset_tables,
                      Sandbox, SQLError, StatementResult, TableInfo, TclEmulator, is_tcl, split_sql)
 
 try:
@@ -73,17 +74,21 @@ class PostgresEngine:
     # ------------------------------------------------------------------ schema scripts
     @staticmethod
     def schema_sql() -> str:
-        return (SCHEMA_DIR / "postgres.sql").read_text(encoding="utf-8")
+        return datasets.schema_script("postgres")
 
     @staticmethod
     def data_sql() -> str:
-        return DATA_SQL.read_text(encoding="utf-8")
+        return datasets.data_script()
 
-    def _create_in_schema(self, conn: Any, schema: str, tables: list[str] | None = None) -> None:
-        """Create the collation, sample tables and data in `schema` (inside the current transaction)."""
+    def _create_in_schema(self, conn: Any, schema: str, tables: list[str] | None = None, *,
+                          selected: list[str] | None = None, with_data: bool = True) -> None:
+        """Create the collation, the tables and data of the selected datasets (None = all) in `schema`
+        (inside the current transaction)."""
         schema = _ident(schema)
         conn.execute(pgsql.SQL("SET LOCAL search_path TO {}").format(pgsql.Identifier(schema)))
-        script = self.schema_sql()
+        if selected is not None and not selected:
+            return
+        script = datasets.schema_script("postgres", selected)
         try:
             conn.execute("SAVEPOINT coll")
             conn.execute(pgsql.SQL("CREATE COLLATION IF NOT EXISTS {}.cs (provider = icu, locale = 'cs-CZ')")
@@ -95,8 +100,9 @@ class PostgresEngine:
         for stmt in split_sql(script):
             if tables is None or any(re.search(rf"CREATE TABLE {t}\b", stmt) for t in tables):
                 conn.execute(stmt)
-        for stmt in split_sql(self.data_sql()):
-            conn.execute(stmt)
+        if with_data:
+            for stmt in split_sql(datasets.data_script(selected)):
+                conn.execute(stmt)
 
     def initialize(self) -> None:
         """(Re)create the pristine schema with the sample data. Drops only that schema."""
@@ -122,18 +128,19 @@ class PostgresEngine:
                 conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(pgsql.Identifier(schema)))
                 self._create_in_schema(conn, schema)
                 conn.commit()
-            else:
-                # a sandbox from an older version gets the datasets added since then
-                existing = {r[0] for r in conn.execute(
-                    "SELECT tablename FROM pg_tables WHERE schemaname = %s", (schema,))}
-                missing = missing_dataset_tables(existing)
-                if missing:
-                    conn.execute(pgsql.SQL("SET LOCAL search_path TO {}").format(pgsql.Identifier(schema)))
-                    self._create_tables_only(conn, schema, missing)
-                    for stmt in data_statements(missing):
-                        conn.execute(stmt)
-                    conn.commit()
         return Sandbox(user_id, schema)
+
+    def load_datasets(self, session: Sandbox, selected: list[str], with_data: bool = True) -> None:
+        """Wipe the user's schema and fill it with the selected datasets ([] = an empty schema)."""
+        schema = _ident(session.location)
+        if session.pristine or not schema.startswith(self.schema + "_sb_"):
+            raise ValueError(f"refusing to change schema {schema}")
+        with self._conn() as conn:
+            ident = pgsql.Identifier(schema)
+            conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
+            conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(ident))
+            self._create_in_schema(conn, schema, selected=selected, with_data=with_data)
+            conn.commit()
 
     # ------------------------------------------------------------------ running SQL
     @staticmethod

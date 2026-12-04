@@ -1,4 +1,4 @@
-# Positions of the table boxes in the ERD (top-left corner, SVG units).
+# Positions of the table boxes in the data model (top-left corner, SVG units, scaled down in the app).
 # Tables without a position (e.g. created by the student) are placed automatically below.
 cinema:      {x: 20,  y: 20}
 performance: {x: 260, y: 20}
@@ -10,7 +10,3 @@ movie_cast:  {x: 260, y: 230}
 reservation: {x: 500, y: 230}
 customer:    {x: 740, y: 230}
 employee:    {x: 980, y: 230}
-# database hospital (relational algebra pages)
-pat:         {x: 20,  y: 20}
-vis:         {x: 260, y: 20}
-doc:         {x: 500, y: 20}

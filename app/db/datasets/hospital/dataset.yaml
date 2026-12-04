@@ -1,0 +1,6 @@
+# Database of the relational algebra pages (Lab 3, Lab 4): patients, doctors, visits.
+order: 2
+title: {en: Hospital, cs: Nemocnice}
+description:
+  en: Patients PAT, doctors DOC and visits VIS (3 tables), as on the DBS portal.
+  cs: Pacienti PAT, lékaři DOC a návštěvy VIS (3 tabulky), jako na portálu DBS.
