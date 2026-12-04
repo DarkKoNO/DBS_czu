@@ -201,6 +201,10 @@ body.body--dark .ra-var { color: #9cc3ea; }
 .erd .erd-table { cursor: pointer; }
 .erd .erd-table:hover rect.erd-box { stroke: #C00000; }
 .tw-body .erd-float svg { max-height: none; }
+.erd .erd-name, .erd .erd-col, .erd .erd-open { cursor: pointer; }
+.erd .erd-col:hover rect { fill: rgba(46,117,182,.16); }
+.erd .erd-name:hover text { text-decoration: underline; }
+.erd .erd-open:hover rect { fill: rgba(255,255,255,.45); }
 
 /* playground: schema panel + editors */
 .sql2ra-note { font-size: .85em; background: rgba(46,117,182,.08); border-left: 3px solid #2E75B6; padding: 3px 8px;
@@ -355,18 +359,32 @@ JS = r"""
   // ---------------------------------------------------------------- RA editor: insert a symbol at the cursor
   // the editor the user worked in last (a click in the schema panel inserts there)
   let lastEditor = null;
-  document.addEventListener('focusin', function (e) {
-    const cm = e.target.closest && e.target.closest('.nicegui-codemirror');
+  function rememberEditor(e) {
+    const cm = e.target && e.target.closest && e.target.closest('.nicegui-codemirror');
     if (cm) lastEditor = cm;
-  });
+  }
+  ['focusin', 'pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, rememberEditor, true); });
+  // insert a table / column name into the editor where the cursor was last; with several editors on the
+  // page and none used yet, there is no sensible target (returns false)
   window.stInsertName = function (table, column) {
     const visible = function (el) { return el && el.isConnected && el.offsetParent !== null; };
-    let host = visible(lastEditor) ? lastEditor : null;
-    if (!host) host = [...document.querySelectorAll('.pg-main .nicegui-codemirror, .nicegui-codemirror')].find(visible);
-    if (!host) return;
+    const active = document.activeElement && document.activeElement.closest &&
+      document.activeElement.closest('.nicegui-codemirror');
+    let host = visible(active) ? active : (visible(lastEditor) ? lastEditor : null);
+    if (!host) {
+      const all = [...document.querySelectorAll('.nicegui-codemirror')].filter(visible);
+      const pg = all.filter(function (el) { return el.closest('.pg-main'); });
+      host = pg.length === 1 ? pg[0] : (all.length === 1 ? all[0] : null);
+    }
+    if (!host) return false;
     const ev = window.event;
     const text = column ? ((ev && ev.shiftKey) ? table + '.' + column : column) : table;
     raInsert(parseInt(host.id.replace(/\D/g, '')), text, -1);
+    return true;
+  };
+  // data model: a click on a name inserts it; without an editor it shows the table instead
+  window.stErdInsert = function (table, column) {
+    if (!stInsertName(table, column)) emitEvent('table_click', table);
   };
   window.raInsert = function (id, text, caret) {
     const comp = getElement(id);

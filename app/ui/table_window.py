@@ -125,7 +125,7 @@ class ErdWindow(FloatWindow):
     """The data model of the page's dataset; a click on a table opens its table window."""
 
     icon = "schema"
-    body_width = 760
+    body_width = 600
 
     def __init__(self, manager: "TableWindows", x: int, y: int):
         super().__init__(manager, ERD_KEY, manager.ctx.t("erd.title"), x, y)

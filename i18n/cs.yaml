@@ -24,7 +24,7 @@ box.engine: "V {engine}"
 
 erd.title: Datový model (ERD)
 erd.used: "tabulky na této stránce: {tables}"
-erd.hint: Kliknutím na tabulku zobrazíš její sloupce a data.
+erd.hint: "Klik na název tabulky nebo atributu ho vloží do editoru, kde jsi měl kurzor (Shift+klik: tabulka.atribut). ▦ v záhlaví tabulky zobrazí její data."
 erd.show: Datový model
 erd.show_tooltip: Zobrazit datový model (ERD)
 

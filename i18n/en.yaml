@@ -24,7 +24,7 @@ box.engine: "In {engine}"
 
 erd.title: Data model (ERD)
 erd.used: "tables on this page: {tables}"
-erd.hint: Click a table to see its columns and data.
+erd.hint: "Click a table or column name to insert it into the editor where your cursor was (Shift+click: table.column). ▦ in the table header shows its data."
 erd.show: Data model
 erd.show_tooltip: Show the data model (ERD)
 
