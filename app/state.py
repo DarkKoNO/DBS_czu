@@ -1,9 +1,12 @@
 """Application-wide services: configuration, database engine, content."""
 from __future__ import annotations
 
+import os
+import sys
 from dataclasses import dataclass, field
 
 from . import tables
+from .accounts import AccountStore
 from .auth import AuthProvider, make_auth
 from .config import Config, load_config
 from .content.loader import load_content
@@ -35,6 +38,7 @@ class AppState:
     content: Content
     auth: AuthProvider
     engine_error: str | None = None
+    accounts: AccountStore | None = None          # web mode: user accounts (data/app.db)
     extra: dict = field(default_factory=dict)
 
     def reload_content(self) -> None:
@@ -56,7 +60,17 @@ def create_state(cfg: Config | None = None) -> AppState:
         fallback = Config(data={**cfg.data, "database": {**cfg.database, "engine": "sqlite"}},
                           pg_password=cfg.pg_password, path=cfg.path)
         engine = build_engine(fallback)
-    auth = make_auth(cfg.auth["provider"], cfg.mode, cfg.auth.get("admins", []))
+    accounts = None
+    if cfg.is_web:
+        accounts = AccountStore(cfg.data_dir / "app.db")
+        created = accounts.ensure_admin(os.environ.get("SQLTRAINER_ADMIN_USER", ""),
+                                        os.environ.get("SQLTRAINER_ADMIN_PASSWORD", ""))
+        if created:
+            print(f"First administrator account created: {created[0]} / {created[1]}  "
+                  "(change the password after the first login)", file=sys.stderr, flush=True)
+    auth = make_auth(cfg.mode, accounts)
     if cfg.is_web and hasattr(engine, "cleanup_sandboxes"):
-        engine.cleanup_sandboxes(cfg.limits.get("sandbox_max_age_days", 30))
-    return AppState(cfg, engine, load_content(), auth, error)
+        # the databases of existing accounts stay; old scratch copies and orphans are removed
+        engine.cleanup_sandboxes(cfg.limits.get("sandbox_max_age_days", 30),
+                                 keep=lambda name: name == "local" or name.startswith("u") and name[1:].isdigit())
+    return AppState(cfg, engine, load_content(), auth, error, accounts=accounts)

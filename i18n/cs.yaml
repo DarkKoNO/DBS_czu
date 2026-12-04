@@ -311,3 +311,90 @@ db.all_datasets: "vše"
 db.readonly_note: "Výuková databáze je jen pro čtení: změna proběhla jen zkušebně a hned se vrátila (ROLLBACK). Trvalé změny dělej v Playgroundu v Moje databáze."
 db.view_missing: "V této databázi nejsou tabulky „{dataset}“ – zobrazuji všechny."
 schema.no_tables: "Databáze je prázdná. Tabulky vytvoříš příkazem CREATE TABLE, nebo nahraj ukázková data (Vymazat a nahrát…)."
+
+# ---- accounts (web mode)
+common.close: Zavřít
+nav.account: Můj účet
+nav.users: Uživatelé
+nav.logout: Odhlásit
+role.student: student
+role.teacher: učitel
+role.admin: administrátor
+login.title: Přihlášení
+login.username: Uživatelské jméno
+login.password: Heslo
+login.submit: Přihlásit
+login.fill_in: Vyplňte jméno i heslo.
+login.help: Účet vám založí vyučující. Zapomenuté heslo vám vyučující nastaví znovu.
+account.title: Můj účet
+account.info: Údaje
+account.password: Změna hesla
+account.must_change: Před pokračováním si nastavte vlastní heslo (dostali jste heslo vygenerované).
+account.old_password: Současné heslo
+account.new_password: Nové heslo
+account.new_again: Nové heslo znovu
+account.rules: Alespoň 8 znaků, nesmí být stejné jako uživatelské jméno.
+account.mismatch: Nová hesla se neshodují.
+account.change: Změnit heslo
+account.changed: Heslo je změněné. Ostatní přihlášené prohlížeče byly odhlášeny.
+account.logout: Odhlásit se
+accounts.err.short: "Heslo musí mít alespoň {n} znaků."
+accounts.err.same_as_name: Heslo nesmí být stejné jako uživatelské jméno.
+accounts.err.same_password: Nové heslo musí být jiné než současné.
+accounts.err.wrong_old: Současné heslo není správné.
+accounts.err.bad_name: "Neplatné uživatelské jméno (2–64 znaků: písmena bez diakritiky, číslice, . _ - @)."
+accounts.err.bad_role: "Neznámá role: {role}"
+accounts.err.exists: "Uživatel {name} už existuje."
+accounts.err.not_found: Uživatel neexistuje.
+accounts.err.last_admin: Musí zůstat alespoň jeden aktivní administrátor.
+accounts.err.bad_login: Nesprávné jméno nebo heslo.
+accounts.err.inactive: Účet je zablokovaný. Obraťte se na vyučujícího.
+accounts.err.locked: "Příliš mnoho neúspěšných pokusů. Zkuste to znovu za {s} s."
+users.title: Uživatelé
+users.info_teacher: Seznam uživatelů a jejich pokrok ve cvičeních. Klik na řádek zobrazí podrobnosti.
+users.info_admin: Seznam uživatelů a jejich pokrok. Klik na řádek zobrazí podrobnosti, úpravy, reset hesla a smazání.
+users.filter: Hledat jméno, login, e-mail…
+users.all_roles: Všechny role
+users.add: Přidat uživatele
+users.import: Import CSV
+users.export: Export CSV
+users.username: Uživatelské jméno
+users.full_name: Jméno
+users.email: E-mail
+users.role: Role
+users.solved: Vyřešeno
+users.last_login: Poslední přihlášení
+users.status: Stav
+users.active: aktivní
+users.inactive: zablokovaný
+users.count: "Zobrazeno {shown} z {total} uživatelů · cvičení celkem: {exercises}"
+users.add_title: Nový uživatel
+users.edit_title: Upravit uživatele
+users.password_new: Heslo (prázdné = vygenerovat)
+users.password_hint: Uživatel si heslo při prvním přihlášení musí změnit.
+users.password: Heslo
+users.save: Uložit
+users.created: "Uživatel {name} je založený."
+users.saved: "Změny uživatele {name} jsou uložené."
+users.edit: Upravit
+users.reset_password: Nové heslo
+users.reset_confirm: "Vygenerovat uživateli {name} nové heslo? Dosavadní heslo přestane platit a uživatel bude odhlášen."
+users.delete: Smazat
+users.delete_confirm: "Smazat uživatele {name} včetně jeho pokroku a jeho databáze? Nelze vrátit zpět."
+users.deleted: "Uživatel {name} je smazaný."
+users.topic: Téma
+users.updated: Naposledy
+users.no_progress: Zatím žádné vyřešené cvičení.
+users.passwords_title: Hesla nových účtů
+users.passwords_info: Hesla se zobrazují jen teď. Stáhněte si je nebo opište; uživatelé si je při prvním přihlášení změní.
+users.passwords_download: Stáhnout CSV s hesly
+users.import_title: Import uživatelů z CSV
+users.import_info: "Vložte text nebo nahrajte soubor CSV (oddělovač `;` nebo `,`). Sloupce s hlavičkou: **username** (povinný), full_name, email, role, password. Bez hlavičky: login; jméno; e-mail. Chybějící heslo se vygeneruje."
+users.import_file: Soubor CSV
+users.import_role: Role (když ji CSV neuvádí)
+users.import_go: Založit účty
+users.import_empty: CSV neobsahuje žádné uživatele.
+users.import_created: založen
+users.import_exists: už existuje
+users.import_error: chyba
+users.import_reset: nové heslo

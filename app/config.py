@@ -26,7 +26,7 @@ DEFAULTS: dict[str, Any] = {
         "pg_schema": "sql_trainer",
     },
     "limits": {"query_timeout_s": 5, "max_rows": 500, "sandbox_max_age_days": 30},
-    "auth": {"provider": "none", "admins": []},
+    "auth": {"provider": "password"},
 }
 
 

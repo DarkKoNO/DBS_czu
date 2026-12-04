@@ -40,7 +40,20 @@ Při každém spuštění se `start` podívá na GitHub, jestli je novější ve
 ```
 docker compose up -d --build
 ```
-V `docker-compose.yml` nastav `SQLTRAINER_SERVER_STORAGE_SECRET`. Každý prohlížeč dostane vlastní sandbox.
+V `docker-compose.yml` nastav `SQLTRAINER_SERVER_STORAGE_SECRET` (dlouhý náhodný řetězec).
+
+Režim web vyžaduje přihlášení. Účty jsou v `data/app.db` (hesla jako scrypt hash):
+- **První administrátor**: proměnné `SQLTRAINER_ADMIN_USER` a `SQLTRAINER_ADMIN_PASSWORD` při prvním startu.
+  Bez nich se založí `admin` s vygenerovaným heslem, které se vypíše do logu (`docker compose logs`) a při
+  prvním přihlášení se musí změnit.
+- **Role**: *student* (výuka, cvičení, vlastní databáze), *učitel* (navíc seznam uživatelů a jejich pokrok,
+  jen ke čtení), *administrátor* (navíc zakládání, úpravy, blokování a mazání účtů, nové heslo, import CSV,
+  nastavení databáze).
+- **Import CSV** (Uživatelé → Import CSV): sloupce `username;full_name;email;role;password`, chybějící heslo
+  se vygeneruje. Hesla nových účtů se zobrazí jen jednou (ke stažení jako CSV), uživatel si je při prvním
+  přihlášení změní.
+- Pokrok ve cvičeních a vlastní databáze patří k účtu, ne k prohlížeči. Po 5 chybných pokusech se jméno na
+  5 minut zablokuje. Změna hesla, nové heslo nebo zablokování účtu odhlásí všechny jeho prohlížeče.
 Volitelně lze místo SQLite použít externí PostgreSQL (proměnné `SQLTRAINER_DATABASE_*`, heslo `SQLTRAINER_PG_PASSWORD`).
 
 ### Konfigurace
@@ -64,7 +77,11 @@ Every start checks GitHub for a newer version and asks before updating (git clon
 files only). `config.toml`, `data/` and `.venv` are never touched. `--update` / `--no-update`, or `[update]` in `config.toml`.
 
 ### Run on a server
-`docker compose up -d --build` (set `SQLTRAINER_SERVER_STORAGE_SECRET` first). Every browser gets its own sandbox.
+`docker compose up -d --build` (set `SQLTRAINER_SERVER_STORAGE_SECRET` first). Web mode requires a login; accounts
+live in `data/app.db` (scrypt hashes). The first administrator comes from `SQLTRAINER_ADMIN_USER` /
+`SQLTRAINER_ADMIN_PASSWORD`, otherwise `admin` with a generated password printed to the log (to be changed at the
+first login). Roles: student, teacher (read-only user list with progress), administrator (user management, CSV
+import with generated passwords, database settings). Progress and the own database belong to the account.
 
 ### Tests
 `.venv/bin/python -m pytest` – runs every example and exercise solution on SQLite and compares the results

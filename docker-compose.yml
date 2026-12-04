@@ -8,6 +8,10 @@ services:
       SQLTRAINER_MODE: web
       # required in web mode – change to a long random string
       SQLTRAINER_SERVER_STORAGE_SECRET: "change-me-to-a-long-random-string"
+      # first administrator (used only while there is no account; without it 'admin' gets a generated
+      # password printed to the log: docker compose logs sql-trainer)
+      # SQLTRAINER_ADMIN_USER: admin
+      # SQLTRAINER_ADMIN_PASSWORD: change-me
       # optional external PostgreSQL instead of SQLite:
       # SQLTRAINER_DATABASE_ENGINE: postgres
       # SQLTRAINER_DATABASE_PG_HOST: db

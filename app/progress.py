@@ -1,4 +1,4 @@
-"""Exercise progress: data/progress.json in local mode, app.storage.user in web mode."""
+"""Exercise progress: data/progress.json in local mode, per account (data/app.db) in web mode."""
 from __future__ import annotations
 
 import json
@@ -37,8 +37,22 @@ class FileProgress:
             tmp.replace(self.path)
 
 
+class AccountProgress:
+    """Web mode: the progress of the logged-in account (table progress in data/app.db)."""
+
+    def __init__(self, store, user_id: int):
+        self.store = store
+        self.user_id = user_id
+
+    def get(self) -> dict[str, dict[str, Any]]:
+        return self.store.progress(self.user_id)
+
+    def save(self, data: dict[str, dict[str, Any]]) -> None:
+        self.store.save_progress(self.user_id, data)
+
+
 class StorageProgress:
-    """Web mode: NiceGUI app.storage.user (per browser, later per account)."""
+    """NiceGUI app.storage.user (per browser); not used since web mode has accounts."""
 
     def __init__(self, storage: dict):
         self.storage = storage

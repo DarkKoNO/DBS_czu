@@ -30,6 +30,23 @@
         "SQLTRAINER_UPDATE_CHECK": "false"
       },
       "port": 8091
+    },
+    {
+      "name": "sql-trainer-web",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "start.py"
+      ],
+      "env": {
+        "SQLTRAINER_MODE": "web",
+        "SQLTRAINER_SERVER_STORAGE_SECRET": "dev-only-not-secret",
+        "SQLTRAINER_SERVER_OPEN_BROWSER": "false",
+        "SQLTRAINER_SERVER_PORT": "8092",
+        "PYTHONIOENCODING": "utf-8",
+        "SQLTRAINER_UPDATE_CHECK": "false"
+      },
+      "port": 8092
     }
   ]
 }

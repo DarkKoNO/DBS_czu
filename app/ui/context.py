@@ -6,10 +6,10 @@ from typing import Callable
 from nicegui import app
 
 from .. import i18n
-from ..auth import User
+from ..auth import LOCAL_USER, User
 from ..content.model import tr
 from ..db.engine import Sandbox
-from ..progress import FileProgress, Progress, StorageProgress
+from ..progress import AccountProgress, FileProgress, Progress
 from ..state import AppState
 
 
@@ -22,9 +22,10 @@ class PageContext:
         self.lang = lang if lang in i18n.languages() else i18n.FALLBACK
         self.font_scale = float(self.storage.get("font_scale", cfg.ui.get("font_scale", 1.0)))
         self.dark = bool(self.storage.get("dark", False))
-        self.user: User = state.auth.current_user(self.storage)
-        if cfg.is_web:
-            self.progress = Progress(StorageProgress(self.storage))
+        # web pages are only built for a logged-in user (main.py redirects to /login otherwise)
+        self.user: User = state.auth.current_user(self.storage) or LOCAL_USER
+        if cfg.is_web and self.user.account_id is not None and state.accounts is not None:
+            self.progress = Progress(AccountProgress(state.accounts, self.user.account_id))
         else:
             self.progress = Progress(FileProgress(cfg.data_dir / "progress.json"))
         self._my_db: Sandbox | None = None
@@ -80,8 +81,18 @@ class PageContext:
         return tr(text, self.lang)
 
     @property
+    def is_web(self) -> bool:
+        return self.state.config.is_web
+
+    @property
     def can_admin(self) -> bool:
-        return (not self.state.config.is_web) or self.user.is_admin
+        """Database settings, user management (local mode: always)."""
+        return (not self.is_web) or self.user.is_admin
+
+    @property
+    def can_see_users(self) -> bool:
+        """The list of users and their progress (teachers and admins, web mode only)."""
+        return self.is_web and self.user.is_teacher
 
     # ------------------------------------------------------------------ change notifications
     def on_change(self, callback: Callable[[], None]) -> None:

@@ -311,3 +311,90 @@ db.all_datasets: "all"
 db.readonly_note: "The teaching database is read-only: the change only ran as a trial and was rolled back at once. Make lasting changes in the Playground in My database."
 db.view_missing: "This database has no tables of “{dataset}” – showing all of them."
 schema.no_tables: "The database is empty. Create tables with CREATE TABLE, or load sample data (Wipe and load…)."
+
+# ---- accounts (web mode)
+common.close: Close
+nav.account: My account
+nav.users: Users
+nav.logout: Log out
+role.student: student
+role.teacher: teacher
+role.admin: administrator
+login.title: Log in
+login.username: User name
+login.password: Password
+login.submit: Log in
+login.fill_in: Enter the user name and the password.
+login.help: Your teacher creates your account. If you forget the password, the teacher sets a new one.
+account.title: My account
+account.info: Details
+account.password: Change password
+account.must_change: Set your own password before you continue (you were given a generated one).
+account.old_password: Current password
+account.new_password: New password
+account.new_again: New password again
+account.rules: At least 8 characters, not the same as the user name.
+account.mismatch: The new passwords do not match.
+account.change: Change password
+account.changed: The password is changed. Other logged-in browsers were logged out.
+account.logout: Log out
+accounts.err.short: "The password must have at least {n} characters."
+accounts.err.same_as_name: The password must not be the same as the user name.
+accounts.err.same_password: The new password must differ from the current one.
+accounts.err.wrong_old: The current password is not correct.
+accounts.err.bad_name: "Invalid user name (2–64 characters: letters without accents, digits, . _ - @)."
+accounts.err.bad_role: "Unknown role: {role}"
+accounts.err.exists: "User {name} already exists."
+accounts.err.not_found: The user does not exist.
+accounts.err.last_admin: At least one active administrator must remain.
+accounts.err.bad_login: Wrong user name or password.
+accounts.err.inactive: The account is blocked. Contact your teacher.
+accounts.err.locked: "Too many failed attempts. Try again in {s} s."
+users.title: Users
+users.info_teacher: The users and their progress in the exercises. Click a row for details.
+users.info_admin: The users and their progress. Click a row for details, editing, password reset and deleting.
+users.filter: Search name, login, e-mail…
+users.all_roles: All roles
+users.add: Add user
+users.import: Import CSV
+users.export: Export CSV
+users.username: User name
+users.full_name: Name
+users.email: E-mail
+users.role: Role
+users.solved: Solved
+users.last_login: Last login
+users.status: State
+users.active: active
+users.inactive: blocked
+users.count: "Showing {shown} of {total} users · exercises in total: {exercises}"
+users.add_title: New user
+users.edit_title: Edit user
+users.password_new: Password (empty = generate)
+users.password_hint: The user must change the password at the first login.
+users.password: Password
+users.save: Save
+users.created: "User {name} is created."
+users.saved: "The changes of user {name} are saved."
+users.edit: Edit
+users.reset_password: New password
+users.reset_confirm: "Generate a new password for {name}? The current password stops working and the user is logged out."
+users.delete: Delete
+users.delete_confirm: "Delete user {name} with their progress and their database? This cannot be undone."
+users.deleted: "User {name} is deleted."
+users.topic: Topic
+users.updated: Last change
+users.no_progress: No exercise solved yet.
+users.passwords_title: Passwords of the new accounts
+users.passwords_info: The passwords are shown only now. Download or copy them; the users change them at the first login.
+users.passwords_download: Download CSV with passwords
+users.import_title: Import users from CSV
+users.import_info: "Paste the text or upload a CSV file (separator `;` or `,`). Columns with a header: **username** (required), full_name, email, role, password. Without a header: login; name; e-mail. A missing password is generated."
+users.import_file: CSV file
+users.import_role: Role (when the CSV has none)
+users.import_go: Create accounts
+users.import_empty: The CSV contains no users.
+users.import_created: created
+users.import_exists: already exists
+users.import_error: error
+users.import_reset: new password

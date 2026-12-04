@@ -41,6 +41,18 @@ async def settings_page(state: AppState) -> None:
         cfg = state.config
         ui.html(f"<h1>{ctx.t('settings.title')}</h1>", sanitize=False)
 
+        if ctx.is_web:      # account: who is logged in, links to the account page and the user list
+            with section(ctx.t("account.title")):
+                ui.label(f"{ctx.user.name} · {ctx.t(f'role.{ctx.user.role}')}")
+                with ui.row().classes("gap-2"):
+                    ui.button(ctx.t("account.password"), icon="key", on_click=lambda: ui.navigate.to("/account")) \
+                        .props("outline no-caps")
+                    if ctx.user.is_teacher:
+                        ui.button(ctx.t("nav.users"), icon="group", on_click=lambda: ui.navigate.to("/users")) \
+                            .props("outline no-caps")
+                    ui.button(ctx.t("nav.logout"), icon="logout", on_click=lambda: ui.navigate.to("/logout")) \
+                        .props("outline no-caps")
+
         # 1. language
         with section(ctx.t("settings.language")):
             def set_lang(e) -> None:
@@ -104,8 +116,9 @@ async def settings_page(state: AppState) -> None:
                     except (ValueError, UnicodeDecodeError) as ex:
                         ui.notify(ctx.t("settings.progress_import_failed", error=str(ex)), type="negative")
 
-                ui.upload(label=ctx.t("settings.progress_import"), auto_upload=True, on_upload=on_upload) \
-                    .props("accept=.json flat bordered dense").classes("w-72")
+                if not cfg.is_web:     # web: the progress is seen by the teacher, so it is not imported
+                    ui.upload(label=ctx.t("settings.progress_import"), auto_upload=True, on_upload=on_upload) \
+                        .props("accept=.json flat bordered dense").classes("w-72")
                 ui.button(ctx.t("settings.progress_clear"), icon="delete",
                           on_click=lambda: confirm(ctx, ctx.t("settings.progress_clear_confirm"),
                                                    lambda: (ctx.progress.clear(),

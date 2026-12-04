@@ -1,6 +1,7 @@
 """Database systems PEF CZU (SQL Trainer) – NiceGUI application and routing.
 
 Routes: /  /topic/<id>  /playground  /settings  /search  /practice/exercises  /practice/test
+        web mode: /login  /logout  /account  /users (teachers, admins)
 Start with:  python start.py   (or .venv python -m app.main)
 """
 from __future__ import annotations
@@ -8,12 +9,14 @@ from __future__ import annotations
 import os
 import sys
 
+from fastapi import Request
 from fastapi.responses import RedirectResponse
 from nicegui import app, ui
 
 from .config import ROOT, load_config
 from .state import AppState, create_state
 from .ui import theme
+from .ui.account_pages import account_page, login_page, login_redirect, logout, safe_next, users_page
 from .ui.playground_page import playground_page
 from .ui.practice_page import all_exercises_page, mixed_test_page
 from .ui.search_page import search_page
@@ -30,41 +33,107 @@ def get_state() -> AppState:
     return STATE
 
 
+def guard(request: Request, role: str | None = None) -> RedirectResponse | None:
+    """Web mode: a page only for a logged-in user (a new password first, if it must be changed).
+    role "teacher" / "admin": only for these roles (others go to the home page)."""
+    state = get_state()
+    if not state.auth.requires_login:
+        return None
+    user = state.auth.current_user(app.storage.user)
+    path = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    if user is None:
+        return RedirectResponse(login_redirect(path))
+    if user.must_change and request.url.path != "/account":
+        return RedirectResponse("/account")
+    if role == "teacher" and not user.is_teacher or role == "admin" and not user.is_admin:
+        return RedirectResponse("/")
+    return None
+
+
 @ui.page("/")
-def index():
+def index(request: Request):
+    if redirect := guard(request):
+        return redirect
     content = get_state().content
     first = next((it for g in content.groups for it in g.items if it.topic), None)
     return RedirectResponse(f"/topic/{first.id}" if first else "/playground")
 
 
 @ui.page("/topic/{topic_id}")
-async def topic(topic_id: str):
+async def topic(request: Request, topic_id: str):
+    if redirect := guard(request):
+        return redirect
     await topic_page(get_state(), topic_id)
 
 
 @ui.page("/playground")
-async def playground(lang: str = "sql"):
+async def playground(request: Request, lang: str = "sql"):
+    if redirect := guard(request):
+        return redirect
     await playground_page(get_state(), "ra" if lang == "ra" else "sql")
 
 
 @ui.page("/practice/exercises")
-async def practice_exercises():
+async def practice_exercises(request: Request):
+    if redirect := guard(request):
+        return redirect
     await all_exercises_page(get_state())
 
 
 @ui.page("/practice/test")
-async def practice_test():
+async def practice_test(request: Request):
+    if redirect := guard(request):
+        return redirect
     await mixed_test_page(get_state())
 
 
 @ui.page("/settings")
-async def settings():
+async def settings(request: Request):
+    if redirect := guard(request):
+        return redirect
     await settings_page(get_state())
 
 
 @ui.page("/search")
-async def search(q: str = ""):
+async def search(request: Request, q: str = ""):
+    if redirect := guard(request):
+        return redirect
     await search_page(get_state(), q)
+
+
+# ------------------------------------------------------------------ web mode: accounts
+@ui.page("/login")
+def login(request: Request, next: str = "/"):     # noqa: A002 (query parameter name)
+    state = get_state()
+    if not state.auth.requires_login:
+        return RedirectResponse("/")
+    if state.auth.current_user(app.storage.user) is not None:
+        return RedirectResponse(safe_next(next))
+    login_page(state, next, request.client.host if request.client else "")
+
+
+@ui.page("/logout")
+def logout_route():
+    logout(app.storage.user)
+    return RedirectResponse("/login" if get_state().auth.requires_login else "/")
+
+
+@ui.page("/account")
+async def account(request: Request):
+    if not get_state().auth.requires_login:
+        return RedirectResponse("/settings")
+    if redirect := guard(request):
+        return redirect
+    await account_page(get_state())
+
+
+@ui.page("/users")
+async def users(request: Request):
+    if not get_state().auth.requires_login:
+        return RedirectResponse("/settings")
+    if redirect := guard(request, "teacher"):
+        return redirect
+    await users_page(get_state())
 
 
 def main() -> None:

@@ -1,40 +1,80 @@
-"""Authentication interface. Step 1: only NoAuth (local user / anonymous browser id)."""
+"""Authentication: local mode has one user without login, web mode requires an account (app.accounts)."""
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass
 from typing import Protocol
+
+from .accounts import Account, AccountStore
+
+SESSION_ID = "account_id"            # keys in app.storage.user
+SESSION_TOKEN = "account_token"
 
 
 @dataclass
 class User:
-    id: str
+    id: str                          # sandbox name: "local" or "u<account id>"
     name: str
-    is_admin: bool
+    role: str = "student"            # student | teacher | admin
+    account_id: int | None = None
+    must_change: bool = False
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
+
+    @property
+    def is_teacher(self) -> bool:
+        return self.role in ("teacher", "admin")
+
+
+LOCAL_USER = User("local", "local", "admin")
 
 
 class AuthProvider(Protocol):
-    def current_user(self, storage: dict) -> User: ...
+    requires_login: bool
+
+    def current_user(self, storage: dict) -> User | None: ...
 
 
 class NoAuth:
-    """local: one user 'local' (admin); web: every browser gets its own anonymous id."""
+    """Local mode: one user 'local' with every right, no login."""
 
-    def __init__(self, mode: str, admins: list[str] | None = None):
-        self.mode = mode
-        self.admins = set(admins or [])
+    requires_login = False
 
     def current_user(self, storage: dict) -> User:
-        if self.mode == "local":
-            return User("local", "local", True)
-        uid = storage.get("user_id")
-        if not uid:
-            uid = uuid.uuid4().hex
-            storage["user_id"] = uid
-        return User(uid, "anonymous", uid in self.admins)
+        return LOCAL_USER
 
 
-def make_auth(provider: str, mode: str, admins: list[str]) -> AuthProvider:
-    if provider in ("none", "", None):
-        return NoAuth(mode, admins)
-    raise ValueError(f"auth provider {provider!r} is not implemented yet (use 'none')")
+def user_of(acc: Account) -> User:
+    return User(f"u{acc.id}", acc.display, acc.role, acc.id, acc.must_change)
+
+
+class PasswordAuth:
+    """Web mode: accounts in data/app.db; the browser storage keeps the account id and session token."""
+
+    requires_login = True
+
+    def __init__(self, store: AccountStore):
+        self.store = store
+
+    def current_user(self, storage: dict) -> User | None:
+        acc = self.store.session_account(storage.get(SESSION_ID), storage.get(SESSION_TOKEN))
+        return user_of(acc) if acc else None
+
+    @staticmethod
+    def login(storage: dict, acc: Account) -> None:
+        storage[SESSION_ID] = acc.id
+        storage[SESSION_TOKEN] = acc.token
+
+    @staticmethod
+    def logout(storage: dict) -> None:
+        storage.pop(SESSION_ID, None)
+        storage.pop(SESSION_TOKEN, None)
+
+
+def make_auth(mode: str, store: AccountStore | None) -> AuthProvider:
+    if mode == "web":
+        if store is None:
+            raise ValueError("web mode needs the account store")
+        return PasswordAuth(store)
+    return NoAuth()

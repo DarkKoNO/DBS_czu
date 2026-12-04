@@ -29,9 +29,10 @@ query_timeout_s = 5
 max_rows = 500
 sandbox_max_age_days = 30 # web: sandboxes not used for this long are deleted at startup
 
-[auth]                    # web only; step 1 = interface only
-provider = "none"         # "none" | later "password" | "oidc" ...
-admins = []
+[auth]                    # web mode always requires a login (accounts in data/app.db)
+# first administrator: env SQLTRAINER_ADMIN_USER + SQLTRAINER_ADMIN_PASSWORD on the first start,
+# otherwise 'admin' with a generated password printed to the log
+provider = "password"
 
 [update]                  # local mode: start.bat / start.sh check GitHub for a newer version
 check = true

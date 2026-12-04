@@ -117,13 +117,21 @@ class SQLiteEngine:
             conn.close()
         return missing_dataset_tables(existing)
 
-    def cleanup_sandboxes(self, max_age_days: float) -> int:
-        """Delete sandbox files not used for max_age_days (web mode)."""
+    def drop_sandbox(self, user_id: str) -> None:
+        """Delete the user's database and its scratch copies (account deleted)."""
+        sid = _safe_id(user_id)
+        for f in [self.sandbox_path(user_id), *self.sandbox_dir.glob(f"{sid}__*.db")]:
+            f.unlink(missing_ok=True)
+
+    def cleanup_sandboxes(self, max_age_days: float, keep=None) -> int:
+        """Delete sandbox files not used for max_age_days (web mode); keep(name) -> True spares a file."""
         if not self.sandbox_dir.exists():
             return 0
         limit = time.time() - max_age_days * 86400
         removed = 0
         for f in self.sandbox_dir.glob("*.db"):
+            if keep is not None and keep(f.stem):
+                continue
             if f.stat().st_mtime < limit:
                 f.unlink(missing_ok=True)
                 removed += 1

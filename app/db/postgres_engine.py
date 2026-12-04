@@ -130,6 +130,17 @@ class PostgresEngine:
                 conn.commit()
         return Sandbox(user_id, schema)
 
+    def drop_sandbox(self, user_id: str) -> None:
+        """Drop the user's schema and its scratch copies (account deleted)."""
+        schema = self.sandbox_schema(user_id)
+        with self._conn() as conn:
+            names = [r[0] for r in conn.execute("SELECT nspname FROM pg_namespace WHERE nspname LIKE %s",
+                                                (schema + "%",))]
+            for name in names:
+                if (name == schema or name.startswith(schema + "__")) and name.startswith(self.schema + "_sb_"):
+                    conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(pgsql.Identifier(name)))
+            conn.commit()
+
     def load_datasets(self, session: Sandbox, selected: list[str], with_data: bool = True) -> None:
         """Wipe the user's schema and fill it with the selected datasets ([] = an empty schema)."""
         schema = _ident(session.location)

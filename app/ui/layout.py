@@ -57,7 +57,7 @@ def _menu_item_html(ctx: PageContext, it, active: str | None, show_checks: bool,
 def _menu(ctx: PageContext, active: str | None) -> None:
     """Menu: sections > groups > pages, with a filter box. Plain HTML (<details>), so that filtering and
     opening / closing run in the browser without a round trip; the open state is kept in localStorage."""
-    show_checks = not ctx.state.config.is_web
+    show_checks = True              # local: data/progress.json, web: progress of the account
     parts = [f'<input class="mnav-filter" type="search" placeholder="{html.escape(ctx.t("menu.filter"), quote=True)}" '
              f'oninput="stMenuFilter(this)" onkeydown="stMenuKey(event, this)" aria-label="{html.escape(ctx.t("menu.filter"))}">',
              f'<div class="mnav-none" hidden>{html.escape(ctx.t("menu.no_match"))}</div>']
@@ -85,6 +85,20 @@ def _menu(ctx: PageContext, active: str | None) -> None:
     ui.timer(0.05, lambda: ui.run_javascript("stMenuRestore()"), once=True)
 
 
+def _user_menu(ctx: PageContext) -> None:
+    """Web mode: the logged-in user with links to the account, the user list and logout."""
+    with ui.button(icon="account_circle").props("flat dense no-caps color=white").classes("user-btn") as btn:
+        ui.label(ctx.user.name).classes("gt-md ml-1 text-sm ellipsis max-w-[10rem]")
+        with ui.menu():
+            ui.label(f"{ctx.user.name} · {ctx.t(f'role.{ctx.user.role}')}").classes("px-4 py-2 text-grey-8 text-sm")
+            ui.separator()
+            ui.menu_item(ctx.t("nav.account"), on_click=lambda: ui.navigate.to("/account"))
+            if ctx.user.is_teacher:
+                ui.menu_item(ctx.t("nav.users"), on_click=lambda: ui.navigate.to("/users"))
+            ui.menu_item(ctx.t("nav.logout"), on_click=lambda: ui.navigate.to("/logout"))
+    btn.tooltip(ctx.t("nav.account"))
+
+
 @contextmanager
 def frame(state: AppState, active: str | None = None, crumbs: list[str] | None = None,
           title: str | None = None) -> Iterator[PageContext]:
@@ -95,7 +109,7 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
     ui.add_head_html(f"<style>:root {{ --font-scale: {ctx.font_scale}; }}</style>")
     ui.colors(primary="#1F4E79", secondary="#2E75B6", accent="#C55A11")
 
-    with ui.header(elevated=True).classes("items-center gap-3 px-3 py-1 bg-primary"):
+    with ui.header(elevated=True).classes("items-center gap-3 px-3 py-1 bg-primary no-wrap"):
         ui.button(icon="menu", on_click=lambda: drawer.toggle()).props("flat round dense color=white")
         ui.link(app_title, "/").classes("text-white text-lg font-bold no-underline whitespace-nowrap")
         if crumbs:
@@ -122,6 +136,8 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
             .props("flat dense color=white no-caps")
         ui.button(icon="settings", on_click=lambda: ui.navigate.to("/settings")).props("flat round dense color=white") \
             .tooltip(ctx.t("nav.settings"))
+        if ctx.is_web:
+            _user_menu(ctx)
 
     with ui.left_drawer(value=True, bordered=True).classes("p-1").props("width=290 breakpoint=900") as drawer:
         _menu(ctx, active)
