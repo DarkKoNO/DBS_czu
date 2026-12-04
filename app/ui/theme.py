@@ -4,6 +4,11 @@ from nicegui import ui
 CSS = r"""
 :root { --head: #1F4E79; --accent: #2E75B6; --font-scale: 1; }
 body { font-size: calc(15px * var(--font-scale)); }
+/* explicit page background: a browser in the OS dark mode may paint a transparent page black (black text on
+   black); the app's own light / dark setting decides, not the operating system */
+html, body.body--light { background: #fff; color: #1d1d1d; color-scheme: light; }
+body.body--dark { background: #121212; color: #e6e6e6; color-scheme: dark; }
+html:has(body.body--dark) { background: #121212; }
 .content-col { max-width: 1100px; width: 100%; margin: 0 auto; }
 /* type scale: page title 2em > section 1.5em > heading in text 1.2em > card title 1.08em > text 1em */
 .content-col h1 { font-size: 2em; font-weight: 650; margin: .3em 0 0; line-height: 1.2; letter-spacing: normal; color: var(--head); }
