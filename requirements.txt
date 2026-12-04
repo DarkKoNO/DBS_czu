@@ -2,3 +2,7 @@ nicegui==4.1.0
 PyYAML==6.0.4
 psycopg[binary]==3.3.9
 pytest==9.2.0
+# Transitive pins: fastapi 0.165.x telemetry calls opentelemetry._logs.get_logger()
+# with positional args that opentelemetry-api 1.46.0 no longer accepts (TypeError on every request).
+fastapi==0.165.0
+opentelemetry-api==1.45.3
