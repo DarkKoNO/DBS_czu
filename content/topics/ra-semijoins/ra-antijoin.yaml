@@ -1,0 +1,187 @@
+id: ra-antijoin
+group: ra-semijoins
+title: {en: "Antijoin R!<*S, R!*>S", cs: "Antispojení R!<*S, R!*>S"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slide 29; Lab 3, Lab 4; study text 7.2"
+
+overview:
+  what:
+    en: "The antijoin is the exact opposite of the semijoin: `R!<*S` returns the rows of R that have **no** partner in S. The exclamation mark means \"not\". The right antijoin `R!*>S` returns the rows of S without a partner in R."
+    cs: "Antispojení je přesný opak polospojení: `R!<*S` vrátí řádky R, které v S **nemají žádného** partnera. Vykřičník znamená „ne“. Pravé antispojení `R!*>S` vrátí řádky S bez partnera v R."
+  why:
+    en: "\"Those who have nothing\" (¬∃) is one of the most frequent questions: patients without visits, doctors without patients. The antijoin writes it in one operation and keeps all attributes of R."
+    cs: "„Ti, kteří nic nemají“ (¬∃) je jedna z nejčastějších otázek: pacienti bez návštěv, doktoři bez pacientů. Antispojení ji zapíše jednou operací a ponechá všechny atributy R."
+  when:
+    en: "For \"no\", \"none\", \"without\" – in SQL WHERE NOT EXISTS. It is equal to `R \\ {R <* S}`."
+    cs: "Pro „žádný“, „nic“, „bez“ – v SQL WHERE NOT EXISTS. Je totéž co `R \\ {R <* S}`."
+
+theory:
+  en: |
+    ```ra
+    R !<* S =def R \ {R <* S}    -- everything of R minus those who have a partner
+    R !*> S =def S \ {R *> S}
+    ```
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- !<*
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R !<* S: A, B
+    a2, b2
+    ```
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- !*>
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R !*> S: B, C
+    b3, c3
+    ```
+
+    `R!<*S` returns exactly the rows of R that `R<*S` removed (a2). The semijoin and the antijoin split R into two
+    parts: `R<*S ∪ R!<*S = R`. Analogically `R!*>S` returns (b3, c3).
+
+    ### When to use what
+
+    | I want … | I use | Example |
+    |---|---|---|
+    | rows of R paired with rows of S (data of both) | `R*S` | `PAT*VIS` – a patient + his visits |
+    | rows of R that have a partner in S | `R<*S` | `PAT<*VIS` – patients with a visit |
+    | rows of R that have no partner in S | `R!<*S` | `PAT!<*VIS` – patients without a visit |
+    | rows of S that have / have no partner in R | `R*>S` / `R!*>S` | `VIS!*>DOC` – doctors without visits |
+  cs: |
+    ```ra
+    R !<* S =def R \ {R <* S}    -- všechno z R minus ti, kteří partnera mají
+    R !*> S =def S \ {R *> S}
+    ```
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- !<*
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R !<* S: A, B
+    a2, b2
+    ```
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- !*>
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R !*> S: B, C
+    b3, c3
+    ```
+
+    `R!<*S` vrátí přesně ty řádky R, které `R<*S` vyřadilo (a2). Polospojení a antispojení rozdělí R na dvě
+    části: `R<*S ∪ R!<*S = R`. Analogicky `R!*>S` vrátí (b3, c3).
+
+    ### Kdy co použít
+
+    | Chci … | Použiji | Příklad |
+    |---|---|---|
+    | řádky R spárované s řádky S (data z obou) | `R*S` | `PAT*VIS` – pacient + jeho návštěvy |
+    | řádky R, které mají partnera v S | `R<*S` | `PAT<*VIS` – pacienti s návštěvou |
+    | řádky R, které nemají partnera v S | `R!<*S` | `PAT!<*VIS` – pacienti bez návštěvy |
+    | řádky S, které mají / nemají partnera v R | `R*>S` / `R!*>S` | `VIS!*>DOC` – doktoři bez návštěv |
+
+examples:
+  - id: ra-anti-1
+    title: {en: "Patients without a visit", cs: "Pacienti bez návštěvy"}
+    task:
+      en: "Which of the patients WARD, JAMES and CLARK have no visit?"
+      cs: "Kteří z pacientů WARD, JAMES a CLARK nemají žádnou návštěvu?"
+    intro:
+      en: "**Reasoning:** patients from the cut-out for whom no visit exists; the patients without a relationship are the answer → pattern ¬∃ \"none\" → the left antijoin `P !<* V` (the same as `P \\ {P <* V}`)."
+      cs: "**Úvaha:** pacienti z výřezu, ke kterým neexistuje žádná návštěva; právě pacienti bez vztahu jsou výsledkem → vzor ¬∃ „žádný“ → levé antispojení `P !<* V` (totéž co `P \\ {P <* V}`)."
+    ra: |
+      P := PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA]
+      V := VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]
+      P !<* V
+    rows: 1
+    variants:
+      - ra: "PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA] !<* VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA] \\ {PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA] <* VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]}"
+        note: {en: "by the definition `R \\ {R <* S}`", cs: "podle definice `R \\ {R <* S}`"}
+    after:
+      en: "WARD has a visit → gone, JAMES has a visit → gone, CLARK has nothing → stays. Result: CLARK."
+      cs: "WARD má návštěvu → pryč, JAMES má návštěvu → pryč, CLARK nemá nic → zůstane. Výsledek: CLARK."
+  - id: ra-anti-2
+    title: {en: "Doctors without patients", cs: "Doktoři bez pacientů"}
+    task: {en: "Which doctors have treated nobody yet? List DID and name.", cs: "Kteří doktoři ještě nikoho neošetřili? Vypište DID a jméno."}
+    ra: |
+      D := DOC[DID,DNA]
+      V := VIS[DID]
+      D !<* V
+    rows: 1
+    variants:
+      - ra: "DOC[DID,DNA] !<* VIS[DID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: "VIS[DID] contains the doctors 1–5. Doctor 6 is missing there → he is the only one in the result: (6, Simon)."
+      cs: "Ve VIS[DID] jsou doktoři 1–5. Doktor 6 tam chybí → je jediný ve výsledku: (6, Simon)."
+  - id: ra-anti-3
+    title: {en: "\"LAZY MAN\" (Lab 3, Lab 4)", cs: "„LAZY MAN“ (Lab 3, Lab 4)"}
+    task:
+      en: "Names of the doctors who have had no visit yet; call the column \"LAZY MAN\"."
+      cs: "Jména doktorů, kteří ještě neměli návštěvu, sloupec pojmenovat „LAZY MAN“."
+    ra: "{DOC!<*VIS}[DNA->\"LAZY MAN\"]"
+    rows: 1
+    variants:
+      - ra: "{DOC\\{DOC<*VIS}}[DNA->\"LAZY MAN\"]"
+        note: {en: "by a difference", cs: "rozdílem"}
+      - ra: "{VIS!*>DOC}[DNA->\"LAZY MAN\"]"
+        note: {en: "by a right antijoin", cs: "pravým antispojením"}
+    after:
+      en: "SQL: `SELECT DISTINCT DNA AS \"LAZY MAN\" FROM DOC WHERE NOT EXISTS (SELECT * FROM VIS WHERE VIS.DID=DOC.DID)`. Result: Simon."
+      cs: "SQL: `SELECT DISTINCT DNA AS \"LAZY MAN\" FROM DOC WHERE NOT EXISTS (SELECT * FROM VIS WHERE VIS.DID=DOC.DID)`. Výsledek: Simon."
+  - id: ra-anti-4
+    title: {en: "Patients without a visit – all attributes", cs: "Pacienti bez návštěvy – všechny atributy"}
+    task: {en: "Patients (all attributes) without a visit.", cs: "Pacienti (všechny atributy) bez návštěvy."}
+    ra: "PAT!<*VIS"
+    rows: 1
+    after:
+      en: "Result: (8, CLARK, Wall Street 56, 852741, 1963-06-09). The difference `PAT[PID] \\ VIS[PID]` returns only the PID – a difference needs the same attributes on both sides."
+      cs: "Výsledek: (8, CLARK, Wall Street 56, 852741, 1963-06-09). Rozdíl `PAT[PID] \\ VIS[PID]` vrátí jen PID – rozdíl vyžaduje stejné atributy na obou stranách."
+
+exercises:
+  - id: ra-anti-ex-1
+    task:
+      en: "Patients (all attributes) who never visited a dentist (including patients without visits)."
+      cs: "Pacienti (všechny atributy), kteří nikdy nebyli u zubaře (dentist), včetně pacientů bez návštěv."
+    solution: "PAT!<*{VIS*DOC(SPE='dentist')}"
+  - id: ra-anti-ex-2
+    task:
+      en: "Doctors (all attributes) who never gave diagnosis D1."
+      cs: "Doktoři (všechny atributy), kteří nikdy nestanovili diagnózu D1."
+    solution: "DOC!<*VIS(DIA='D1')"
+    note: {en: "Blake and Simon (who treated nobody at all).", cs: "Blake a Simon (ten neošetřil vůbec nikoho)."}

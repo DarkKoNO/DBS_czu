@@ -1,0 +1,119 @@
+id: ra-hospital
+group: ra-intro
+title: {en: "Database hospital", cs: "Databáze hospital"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+erd_expanded: true
+lecture: "Lab 3, Lab 4"
+
+overview:
+  what:
+    en: "The hospital database of the labs: patients [[pat]], doctors [[doc]] and their visits [[vis]]. All RA examples on this site use it – the same data as on the DBS portal."
+    cs: "Nemocniční databáze ze cvičení: pacienti [[pat]], doktoři [[doc]] a jejich návštěvy [[vis]]. Používají ji všechny příklady RA na tomto webu – stejná data jako na DBS portálu."
+  why:
+    en: "In RA you cannot \"look at the data\" while you write – you must know the schema and a few interesting rows (who has no visit, which doctor treated nobody) to check that a query is right."
+    cs: "V RA se při psaní nemůžeš „podívat do dat“ – musíš znát schéma a pár zajímavých řádků (kdo nemá návštěvu, který doktor nikoho neošetřil), abys mohl ověřit, že je dotaz správně."
+  when:
+    en: "Keep this page open while solving RA tasks. Click a table name to open its contents in a floating window."
+    cs: "Měj tuto stránku po ruce při řešení úloh z RA. Kliknutím na název tabulky otevřeš její obsah v plovoucím okně."
+
+theory:
+  en: |
+    | Relation | Full name | Short schema used in queries |
+    |---|---|---|
+    | [[pat]] | PATient (PatientID, PatientNAme, PaADdress, PatientTElephone, PatientDofBirth) | PAT (PID, PNA, PAD, PTE, PDB) |
+    | [[doc]] | DOCtor (DoctorID, DoctorNAme, SPEcialization) | DOC (DID, DNA, SPE) |
+    | [[vis]] | VISit (PatientID, DoctorID, DateofVIsit, DIAgnose, TYPe, PRIce) | VIS (PID, DID, DVI, DIA, TYP, PRI) |
+
+    Foreign keys (integrity constraints, not a query):
+
+    ```ra
+    VIS[PID] ⊆ PAT[PID]
+    VIS[DID] ⊆ DOC[DID]
+    ```
+
+    Lab 3 shows a simplified schema without the telephone PTE; on the portal VIS also has the type (TYP) and
+    the price (PRI) of the visit. All examples need only PID, PNA, PAD, PDB, DID, DNA, SPE, DVI, DIA.
+
+    ### What is worth noticing in the data
+
+    - patient **8 CLARK has no visit** – he disappears from every join with VIS,
+    - doctor **6 Simon has treated nobody yet** – the answer to "doctors without patients",
+    - patient **2 WARD visited only doctor Jones** (a dentist) – the answer to "only Jones",
+    - patient **1 ALLEN visited all five doctors who treated somebody** – the answer to division queries,
+    - nobody lives in Pardubice (a Lab 4 task returns an empty relation),
+    - names and values are case-sensitive: `'SCOTT'`, `'Jones'`, `'orthoped'`.
+
+    ### Connection on the DBS portal (Lab 4)
+
+    | Item | Value |
+    |---|---|
+    | Connection name | HOSPITAL_RA |
+    | Database type | PostgreSQL |
+    | Host name / Port | db.kii.pef.czu.cz / 5432 |
+    | Database name | hospital |
+    | Username / Password | ra_hospital / ra_hospital |
+    | Important | tick *read-only*, then *Test Connection* → *Create Connection* |
+
+    On this site you need no connection – the tables are in your own sandbox, and RA is only read, so you
+    cannot break anything.
+  cs: |
+    | Relace | Plný název | Zkrácené schéma používané v dotazech |
+    |---|---|---|
+    | [[pat]] | PATient (PatientID, PatientNAme, PaADdress, PatientTElephone, PatientDofBirth) | PAT (PID, PNA, PAD, PTE, PDB) |
+    | [[doc]] | DOCtor (DoctorID, DoctorNAme, SPEcialization) | DOC (DID, DNA, SPE) |
+    | [[vis]] | VISit (PatientID, DoctorID, DateofVIsit, DIAgnose, TYPe, PRIce) | VIS (PID, DID, DVI, DIA, TYP, PRI) |
+
+    Cizí klíče (integritní omezení, nejde o dotaz):
+
+    ```ra
+    VIS[PID] ⊆ PAT[PID]
+    VIS[DID] ⊆ DOC[DID]
+    ```
+
+    Lab 3 uvádí zjednodušené schéma bez telefonu PTE; na portálu má VIS navíc typ (TYP) a cenu (PRI)
+    návštěvy. Všechny příklady potřebují jen PID, PNA, PAD, PDB, DID, DNA, SPE, DVI, DIA.
+
+    ### Na co se v datech vyplatí dívat
+
+    - pacient **8 CLARK nemá žádnou návštěvu** – ze všech spojení s VIS vypadne,
+    - doktor **6 Simon zatím nikoho neošetřil** – odpověď na „doktoři bez pacientů“,
+    - pacient **2 WARD byl jen u doktora Jonese** (zubař) – odpověď na „pouze Jones“,
+    - pacient **1 ALLEN navštívil všech pět doktorů, kteří někoho ošetřili** – odpověď na dotazy s dělením,
+    - nikdo nebydlí v Pardubicích (úloha z Lab 4 vrátí prázdnou relaci),
+    - jména a hodnoty rozlišují velikost písmen: `'SCOTT'`, `'Jones'`, `'orthoped'`.
+
+    ### Připojení na DBS portálu (Lab 4)
+
+    | Položka | Hodnota |
+    |---|---|
+    | Connection name | HOSPITAL_RA |
+    | Database type | PostgreSQL |
+    | Host name / Port | db.kii.pef.czu.cz / 5432 |
+    | Database name | hospital |
+    | Username / Password | ra_hospital / ra_hospital |
+    | Důležité | zaškrtnout *read-only*, pak *Test Connection* → *Create Connection* |
+
+    Na tomto webu žádné připojení nepotřebuješ – tabulky jsou v tvém vlastním sandboxu a RA data jen čte,
+    takže nic nerozbiješ.
+
+examples:
+  - id: ra-hosp-pat
+    title: {en: "Patients", cs: "Pacienti"}
+    task: {en: "All patients – the whole relation [[pat]].", cs: "Všichni pacienti – celá relace [[pat]]."}
+    ra: PAT
+    rows: 9
+  - id: ra-hosp-doc
+    title: {en: "Doctors", cs: "Doktoři"}
+    task: {en: "All doctors – the whole relation [[doc]].", cs: "Všichni doktoři – celá relace [[doc]]."}
+    ra: DOC
+    rows: 6
+  - id: ra-hosp-vis
+    title: {en: "Visits", cs: "Návštěvy"}
+    task: {en: "All visits – the whole relation [[vis]].", cs: "Všechny návštěvy – celá relace [[vis]]."}
+    ra: VIS
+    rows: 24
+    after:
+      en: "An empty cell is NULL (the type or the price of the visit is not known). A relation name alone is the simplest RA expression; the SQL translation is `SELECT DISTINCT * FROM vis`."
+      cs: "Prázdná buňka je NULL (typ nebo cena návštěvy není známa). Samotné jméno relace je nejjednodušší výraz RA; jeho překlad do SQL je `SELECT DISTINCT * FROM vis`."

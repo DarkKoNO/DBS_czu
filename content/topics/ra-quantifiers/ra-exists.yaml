@@ -1,0 +1,243 @@
+id: ra-exists
+group: ra-quantifiers
+title: {en: "“At least one” and “none”", cs: "„Aspoň jeden“ a „žádný“"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 30–35; Lab 4; study text 8, 8.1, 8.2"
+
+overview:
+  what:
+    en: "Two basic patterns of questions: ∃ \"at least one\" (visited some orthopedist) is solved by a join or a semijoin; ¬∃ \"none\" (visited no orthopedist) by a difference or an antijoin."
+    cs: "Dva základní vzory otázek: ∃ „aspoň jeden“ (navštívil nějakého ortopeda) řeší spojení nebo polospojení; ¬∃ „žádný“ (nenavštívil žádného ortopeda) rozdíl nebo antispojení."
+  why:
+    en: "The hardest part of RA is not the syntax, but understanding what the question asks. \"Some\", \"none\", \"not each\", \"all\", \"only\" sound similar, but each needs a different pattern. These questions are in the midterm and at the exam."
+    cs: "Nejtěžší část RA není syntaxe, ale pochopit, na co se dotaz ptá. „Nějaký“, „žádný“, „ne každý“, „všechny“, „pouze“ znějí podobně, ale každé vyžaduje jiný vzor. Tyto otázky jsou v midtermu i u zkoušky."
+  when:
+    en: "Whenever a question contains any / some / at least one (∃) or no / none / nothing / never (¬∃)."
+    cs: "Kdykoli otázka obsahuje nějaký / aspoň jeden (∃) nebo žádný / nic / nikdy (¬∃)."
+
+theory:
+  en: |
+    RA has no quantifiers (∃, ∀) as operators – we build them from joins, differences, products and projections:
+
+    | Wording | Logic | Tool in RA |
+    |---|---|---|
+    | at least one / some / any (in a positive sentence) | ∃ | join, semijoin `<*` |
+    | none / nothing / not any | ¬∃ | difference `\` or antijoin `!<*` |
+    | some … not / not all / not each | ∃¬ | universe `×`, difference, projection |
+    | all / each / every | ∀ = ¬∃¬ | division `÷` or a double negation |
+    | only | ∃ ∧ ¬∃(other) | have X `\` have something other than X |
+
+    The patterns speak about three roles: the **entities** we ask about (patients, key PID), the **relationship
+    table** – who with whom (visits, `VIS[PID,DID]`) – and the **target set** of the relationship (e.g. the
+    orthopedists, `DOC(SPE='orthoped')[DID]`).
+
+    ### Two questions to ask for every query
+
+    1. **Should entities without a relationship be in the result?** (a patient without visits, a doctor without
+       patients) → subtract from the whole relation (`PAT[PID] \ …`) or use the antijoin `PAT!<*…`. Otherwise
+       subtract only from those who have something (`VIS[PID] \ …`).
+    2. **Do I ask about the whole entity, or about one row?** A negation "the patient never had …" concerns all
+       his visits → a difference or an antijoin, not a condition `!=` (see the page *"Some … not" and "only"*).
+
+    ### Data for the examples
+
+    The examples of this group work with four patients: WARD (2), SCOTT (4), JAMES (7) and CLARK (8, without
+    visits). The orthopedists are King (1) and Blake (5). WARD was only at Jones (2). SCOTT was at Jones (2),
+    Smith (4) and Blake (5). JAMES was at King (1) and Blake (5). CLARK nowhere. Every example defines its
+    cut-outs again, so each block can be pasted into the editor on its own.
+
+    ### ∃ "at least one" – the general pattern
+
+    It is enough that one relationship satisfying the condition exists. The relationship table is joined with the
+    target set: `VIS[PID,DID] * DOC(SPE='orthoped')[DID]` keeps only the visits at an orthopedist. Three common
+    variants differ only in the columns of the result:
+
+    - **join + projection on the key** – `{VIS*DOC(SPE='orthoped')}[PID]`: the shortest, only PIDs; mainly as an
+      intermediate result for further steps (a difference for ¬∃, "only"),
+    - **semijoin with the entity table** – `PAT<*{VIS*DOC(SPE='orthoped')}`: whole rows of patients, each once,
+    - **join with the entity table + projection** – `{PAT*{VIS*DOC(SPE='orthoped')}}[PNA]`: selected columns.
+      Careful: a projection on a non-unique column (name) can merge two different entities into one row.
+
+    Entities without a relationship are never in the result of ∃.
+
+    ### ¬∃ "none" – the general pattern
+
+    "Visited no orthopedist" = it is not true that he visited at least one. We compute ∃ and subtract it. The
+    only decision is **from what** to subtract:
+
+    - **from all entities** – `PAT[PID] \ {VIS*DOC(SPE='orthoped')}[PID]`: the patients without any visit are in
+      the result too (they were not at an orthopedist either),
+    - **the same by an antijoin** – `PAT!<*{VIS*DOC(SPE='orthoped')}`: the same entities, all columns of PAT,
+    - **only from entities with a relationship** – `VIS[PID] \ {VIS*DOC(SPE='orthoped')}[PID]`: patients without
+      visits drop out. Used when the task speaks about patients who "go to a doctor / have a visit, but …".
+  cs: |
+    RA nemá kvantifikátory (∃, ∀) jako operátory – skládáme je ze spojení, rozdílu, součinu a projekce:
+
+    | Formulace | Logika | Prostředek v RA |
+    |---|---|---|
+    | aspoň jeden / nějaký / any (v kladné větě) | ∃ | spojení, polospojení `<*` |
+    | žádný / nic / not any | ¬∃ | rozdíl `\` nebo antispojení `!<*` |
+    | některý ne / ne všechny / not each | ∃¬ | universum `×`, rozdíl, projekce |
+    | všechny / každý / each / every | ∀ = ¬∃¬ | dělení `÷` nebo dvojitá negace |
+    | pouze / jen / only | ∃ ∧ ¬∃(jiný) | mají X `\` mají něco jiného než X |
+
+    Ve vzorech mluvíme o třech rolích: **entity**, na které se ptáme (pacienti, klíč PID), **vztahová
+    tabulka** – kdo s kým (návštěvy, `VIS[PID,DID]`) – a **cílová množina**, ke které se vztah vztahuje (např.
+    ortopedi, `DOC(SPE='orthoped')[DID]`).
+
+    ### Dvě otázky, které si polož u každého dotazu
+
+    1. **Mají být ve výsledku i entity bez vztahu?** (pacient bez návštěv, doktor bez pacientů) → odečítej od
+       celé relace (`PAT[PID] \ …`) nebo použij antispojení `PAT!<*…`. Jinak odečítej jen od těch, kteří něco
+       mají (`VIS[PID] \ …`).
+    2. **Ptám se na celou entitu, nebo na jeden řádek?** Negace „pacient nikdy neměl …“ se týká všech jeho
+       návštěv → rozdíl nebo antispojení, ne podmínka `!=` (viz stránka *„Některý ne“ a „pouze“*).
+
+    ### Data pro příklady
+
+    Příklady této skupiny pracují se čtyřmi pacienty: WARD (2), SCOTT (4), JAMES (7) a CLARK (8, bez návštěv).
+    Ortopedi jsou King (1) a Blake (5). WARD byl jen u Jonese (2). SCOTT byl u Jonese (2), Smithe (4)
+    a Blakea (5). JAMES byl u Kinga (1) a Blakea (5). CLARK nikde. Každý příklad si výřezy definuje znovu,
+    takže jde každý blok vložit do editoru samostatně.
+
+    ### ∃ „aspoň jeden“ – obecný vzor
+
+    Stačí, aby existoval jeden vztah splňující podmínku. Vztahovou tabulku spojíme s cílovou množinou:
+    `VIS[PID,DID] * DOC(SPE='orthoped')[DID]` nechá jen návštěvy u ortopedů. Tři běžné varianty se liší jen
+    sloupci výsledku:
+
+    - **spojení + projekce na klíč** – `{VIS*DOC(SPE='orthoped')}[PID]`: nejkratší, jen PID; hlavně jako
+      mezivýsledek pro další kroky (rozdíl u ¬∃, „pouze“),
+    - **polospojení s tabulkou entit** – `PAT<*{VIS*DOC(SPE='orthoped')}`: celé řádky pacientů, každý jednou,
+    - **spojení s tabulkou entit + projekce** – `{PAT*{VIS*DOC(SPE='orthoped')}}[PNA]`: vybrané sloupce. Pozor:
+      projekce na nejednoznačný sloupec (jméno) může dvě různé entity slít do jednoho řádku.
+
+    Entity bez vztahu ve výsledku ∃ nikdy nejsou.
+
+    ### ¬∃ „žádný“ – obecný vzor
+
+    „Nenavštívil žádného ortopeda“ = neplatí, že navštívil aspoň jednoho. Spočítáme ∃ a odečteme ho. Jediné
+    rozhodnutí: **od čeho** odečítat:
+
+    - **od všech entit** – `PAT[PID] \ {VIS*DOC(SPE='orthoped')}[PID]`: ve výsledku jsou i pacienti bez
+      jakékoli návštěvy (ti u ortopeda také nebyli),
+    - **totéž antispojením** – `PAT!<*{VIS*DOC(SPE='orthoped')}`: stejné entity, všechny sloupce PAT,
+    - **jen od entit se vztahem** – `VIS[PID] \ {VIS*DOC(SPE='orthoped')}[PID]`: pacienti bez návštěv vypadnou.
+      Použijeme, když zadání mluví o pacientech, kteří „chodí k lékaři / mají návštěvu, ale …“.
+
+examples:
+  - id: ra-ex-data
+    title: {en: "The cut-out used in the examples", cs: "Výřez používaný v příkladech"}
+    task:
+      en: "The visits of the four patients (who was at whom) and the orthopedists."
+      cs: "Návštěvy čtyř pacientů (kdo byl u koho) a ortopedi."
+    ra: |
+      P4 := PAT(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,PNA]
+      O := DOC(SPE='orthoped')[DID,DNA]
+      VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID]
+    rows: 6
+  - id: ra-ex-1
+    title: {en: "∃ – visited at least one orthopedist", cs: "∃ – navštívili aspoň jednoho ortopeda"}
+    task:
+      en: "Which of the patients WARD, SCOTT, JAMES and CLARK visited at least one orthopedist?"
+      cs: "Kteří z pacientů WARD, SCOTT, JAMES a CLARK navštívili aspoň jednoho ortopeda?"
+    intro:
+      en: "**Reasoning:** patients with at least one visit at an orthopedist → [[vis]] (PID, DID) and [[doc]] (DID, SPE); whoever has no visit was not at an orthopedist either → ∃ → natural join of the visits with the orthopedists (only visits at orthopedists remain) and a projection on PID."
+      cs: "**Úvaha:** pacienti, u kterých existuje aspoň jedna návštěva u ortopeda → [[vis]] (PID, DID) a [[doc]] (DID, SPE); kdo nemá návštěvu, nebyl ani u ortopeda → ∃ → přirozené spojení návštěv s ortopedy (zůstanou jen návštěvy u ortopedů) a projekce na PID."
+    ra: |
+      V4 := VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID]
+      O := DOC(SPE='orthoped')[DID]
+      VO := V4 * O
+      VO[PID]
+    rows: 2
+    variants:
+      - ra: "{VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID] * DOC(SPE='orthoped')[DID]}[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "PAT(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID] <* {VIS[PID,DID] * DOC(SPE='orthoped')[DID]}"
+        note: {en: "by a semijoin", cs: "polospojením"}
+    after:
+      en: "The join keeps only the visits whose DID is an orthopedist (1 or 5): SCOTT–5, JAMES–1, JAMES–5. The projection on PID removes the duplicate JAMES. Result: SCOTT, JAMES."
+      cs: "Spojení nechá jen návštěvy, jejichž DID je ortoped (1 nebo 5): SCOTT–5, JAMES–1, JAMES–5. Projekce na PID odstraní duplicitu JAMESe. Výsledek: SCOTT, JAMES."
+  - id: ra-ex-2
+    title: {en: "∃ on the whole database (Lab 4)", cs: "∃ na celé databázi (Lab 4)"}
+    task:
+      en: "Names of the patients who visited at least one orthopedist (= any orthopedist)."
+      cs: "Jména pacientů, kteří navštívili aspoň jednoho ortopeda (= nějakého ortopeda)."
+    ra: "{PAT*{VIS*DOC(SPE='orthoped')}}[PNA]"
+    rows: 6
+    variants:
+      - ra: "{PAT<*{VIS*DOC(SPE='orthoped')}}[PNA]"
+        note: {en: "by a semijoin", cs: "polospojením"}
+    after:
+      en: "Result: ALLEN, JAMES, MARTIN, MILLER, SCOTT, TURNER. (Lab 4 has a typo 'othoped' at this task – with a wrong value the result would be empty.)"
+      cs: "Výsledek: ALLEN, JAMES, MARTIN, MILLER, SCOTT, TURNER. (V Lab 4 je u této úlohy překlep 'othoped' – se špatnou hodnotou by byl výsledek prázdný.)"
+  - id: ra-ex-3
+    title: {en: "¬∃ – including patients without visits", cs: "¬∃ – včetně pacientů bez návštěv"}
+    task:
+      en: "Which of the patients WARD, SCOTT, JAMES and CLARK visited no orthopedist? Patients without visits belong to the result."
+      cs: "Kteří z pacientů WARD, SCOTT, JAMES a CLARK nenavštívili žádného ortopeda? Do výsledku patří i pacienti bez návštěv."
+    intro:
+      en: "**Reasoning:** patients for whom no visit at an orthopedist exists; the task wants patients without visits too → subtract from all patients → ¬∃ = all minus ∃."
+      cs: "**Úvaha:** pacienti, u kterých neexistuje žádná návštěva u ortopeda; zadání chce i pacienty bez návštěv → odečítám od všech pacientů → ¬∃ = všichni minus ∃."
+    ra: |
+      P4 := PAT(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID]
+      V4 := VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID]
+      O := DOC(SPE='orthoped')[DID]
+      D5 := {V4 * O}[PID]
+      P4 \ D5
+    rows: 2
+    variants:
+      - ra: "PAT(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID] \\ {VIS[PID,DID] * DOC(SPE='orthoped')[DID]}[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "PAT(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID] !<* {VIS[PID,DID] * DOC(SPE='orthoped')[DID]}"
+        note: {en: "by an antijoin", cs: "antispojením"}
+    after:
+      en: "WARD and CLARK remain – CLARK was not at an orthopedist, because he was nowhere."
+      cs: "Zůstane WARD i CLARK – CLARK nebyl u ortopeda, protože nebyl nikde."
+  - id: ra-ex-4
+    title: {en: "¬∃ – only patients with a visit", cs: "¬∃ – jen pacienti s návštěvou"}
+    task:
+      en: "Which of the patients WARD, SCOTT, JAMES and CLARK visited no orthopedist? Count only patients who have some visit."
+      cs: "Kteří z pacientů WARD, SCOTT, JAMES a CLARK nenavštívili žádného ortopeda? Počítejte jen pacienty, kteří nějakou návštěvu mají."
+    ra: |
+      V4 := VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID]
+      O := DOC(SPE='orthoped')[DID]
+      D5 := {V4 * O}[PID]
+      M := V4[PID]
+      M \ D5
+    rows: 1
+    variants:
+      - ra: "VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID] \\ {VIS[PID,DID] * DOC(SPE='orthoped')[DID]}[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: "CLARK is not in the left set at all, only WARD remains. Both examples are right – each answers a different question; the task must make clear whether patients without visits belong to the result."
+      cs: "CLARK v levé množině od začátku není, zůstane jen WARD. Oba příklady jsou správně – každý odpovídá na jinou otázku; ze zadání musí být jasné, zda pacienti bez návštěv patří do výsledku."
+  - id: ra-ex-5
+    title: {en: "¬∃ on the whole database (Lab 4)", cs: "¬∃ na celé databázi (Lab 4)"}
+    task:
+      en: "Patients who visited no orthopedist (including patients without visits). Rephrased: all patients EXCEPT those who were at an orthopedist."
+      cs: "Pacienti, kteří nenavštívili žádného ortopeda (včetně pacientů bez návštěv). Přeformulováno: všichni pacienti KROMĚ těch, kteří byli u ortopeda."
+    ra: "PAT!<*{VIS*DOC(SPE='orthoped')}"
+    rows: 3
+    after:
+      en: "Result: WARD, ADAMS, CLARK. By a difference `PAT[PID] \\ {VIS*DOC(SPE='orthoped')}[PID]` we get the same patients, but only their PIDs. Patients who visited something, but no orthopedist: `VIS[PID] \\ {VIS*DOC(SPE='orthoped')}[PID]` – WARD, ADAMS (CLARK is missing – he has no visit)."
+      cs: "Výsledek: WARD, ADAMS, CLARK. Rozdílem `PAT[PID] \\ {VIS*DOC(SPE='orthoped')}[PID]` dostaneme stejné pacienty, ale jen jejich PID. Pacienti, kteří něco navštívili, ale žádného ortopeda: `VIS[PID] \\ {VIS*DOC(SPE='orthoped')}[PID]` – WARD, ADAMS (CLARK chybí – nemá návštěvu)."
+
+exercises:
+  - id: ra-ex-ex-1
+    task:
+      en: "Names of the doctors who treated at least one patient from Wall Street 112."
+      cs: "Jména doktorů, kteří ošetřili aspoň jednoho pacienta z Wall Street 112."
+    solution: "{PAT(PAD='Wall Street 112')*VIS*DOC}[DNA]"
+  - id: ra-ex-ex-2
+    task:
+      en: "Patients (all attributes) who never visited an internist – including patients without visits."
+      cs: "Pacienti (všechny atributy), kteří nikdy nebyli u internisty – včetně pacientů bez návštěv."
+    solution: "PAT!<*{VIS*DOC(SPE='internist')}"
+  - id: ra-ex-ex-3
+    task:
+      en: "PIDs of the patients who have a visit, but none with diagnosis D3."
+      cs: "PID pacientů, kteří mají návštěvu, ale žádnou s diagnózou D3."
+    solution: "VIS[PID] \\ VIS(DIA='D3')[PID]"

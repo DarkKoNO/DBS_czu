@@ -1,0 +1,160 @@
+id: ra-renaming
+group: ra-unary
+title: {en: "Renaming R[A->B]", cs: "Přejmenování R[A->B]"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slide 23; Lab 3, Lab 4; study text 4.3"
+
+overview:
+  what:
+    en: "Renaming changes the name of an attribute, the data stay the same. In the course it is written inside a projection: `R[A->X, B]` (or `A→X`)."
+    cs: "Přejmenování změní název atributu, data zůstanou stejná. V kurzu se zapisuje uvnitř projekce: `R[A->X, B]` (nebo `A→X`)."
+  why:
+    en: "Besides nicer column names it is necessary for a join of a relation with itself (self-join) and for joins or set operations over attributes with different names."
+    cs: "Kromě hezčích názvů sloupců je nutné pro spojení relace se sebou samou (self-join) a pro spojení nebo množinové operace přes různě pojmenované atributy."
+  when:
+    en: "When the output needs a given column name, when two copies of one table must be distinguished, and when attributes to be joined or compared have different names."
+    cs: "Když výstup potřebuje daný název sloupce, když je třeba rozlišit dvě kopie téže tabulky a když se atributy, které chceme spojit nebo porovnat, jmenují různě."
+
+theory:
+  en: |
+    Renaming corresponds to `AS` in SQL. Because it is written inside the projection, **attributes not listed in
+    the square brackets disappear** – to keep them, list them too (renamed and not renamed).
+
+    ```ra
+    R[A->X]                      -- only column A, renamed to X (SQL: SELECT DISTINCT A AS X)
+    R[A->X, B]                   -- rename A, keep B
+    R[A->"TWO WORDS"]            -- a name with a space in double quotes (→ also works)
+    ```
+
+    ```rel
+    R: A, B, C
+    a1, b1, c1
+    a2, b1, c2
+    a3, b2, c1
+    ---
+    R[A->X, B]: X, B
+    a1, b1
+    a2, b1
+    a3, b2
+    ---
+    R[C->Z]: Z
+    c1
+    c2
+    ```
+
+    Renaming is **necessary** in two situations:
+
+    - **Self-join** – two copies of the same table must have different attribute names, otherwise they cannot
+      be told apart (and a natural join would join the copies on all attributes).
+    - **Join or set operation over differently named attributes** – a natural join joins only attributes with
+      the same name and ∪ ∩ \ need the same names: `PAT[PNA->NAME] ∪ DOC[DNA->NAME]`. In the MidTermTest the
+      foreign key `Customer_ID` of RECLAMATION has a different name than `CUSTID` in CUSTOMER – rename it
+      (or use a Θ-join).
+  cs: |
+    Přejmenování odpovídá `AS` v SQL. Protože se zapisuje uvnitř projekce, **atributy, které v hranatých
+    závorkách neuvedeme, z výsledku zmizí** – chceme-li je zachovat, musíme je vyjmenovat (přejmenované
+    i nepřejmenované).
+
+    ```ra
+    R[A->X]                      -- jen sloupec A, přejmenovaný na X (SQL: SELECT DISTINCT A AS X)
+    R[A->X, B]                   -- A přejmenovat, B ponechat
+    R[A->"DVĚ SLOVA"]            -- jméno s mezerou v dvojitých uvozovkách (lze i →)
+    ```
+
+    ```rel
+    R: A, B, C
+    a1, b1, c1
+    a2, b1, c2
+    a3, b2, c1
+    ---
+    R[A->X, B]: X, B
+    a1, b1
+    a2, b1
+    a3, b2
+    ---
+    R[C->Z]: Z
+    c1
+    c2
+    ```
+
+    Přejmenování je **nutné** ve dvou situacích:
+
+    - **Self-join** – dvě kopie téže tabulky musí mít různé názvy atributů, jinak by se nedaly rozlišit (a
+      přirozené spojení by kopie spojilo přes všechny atributy).
+    - **Spojení nebo množinová operace přes různě pojmenované atributy** – přirozené spojení spojuje jen
+      stejnojmenné atributy a ∪ ∩ \ vyžadují stejné názvy: `PAT[PNA->NAME] ∪ DOC[DNA->NAME]`. V MidTermTestu
+      má cizí klíč `Customer_ID` v RECLAMATION jiný název než `CUSTID` v CUSTOMER – přejmenujeme ho (nebo
+      použijeme Θ-spojení).
+
+examples:
+  - id: ra-ren-1
+    title: {en: "New column names", cs: "Nové názvy sloupců"}
+    task:
+      en: "IDs and names of the orthopedists; call the columns KOD and ORTOPED."
+      cs: "Vypište ID a jména ortopedů; sloupce pojmenujte KOD a ORTOPED."
+    ra: |
+      O := DOC(SPE='orthoped')
+      O[DID->KOD, DNA->ORTOPED]
+    rows: 2
+    variants:
+      - ra: "{DOC(SPE='orthoped')}[DID->KOD, DNA->ORTOPED]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "{DOC(SPE='orthoped')}[DID→KOD, DNA→ORTOPED]"
+        note: {en: "with the arrow →", cs: "se šipkou →"}
+  - id: ra-ren-2
+    title: {en: "Self-join: patients at the same address (Lab 4)", cs: "Self-join: pacienti na stejné adrese (Lab 4)"}
+    task:
+      en: "Pairs of names of patients who live at the same address. For a clear picture only patients from Wall Street 56 and Wall Street 112."
+      cs: "Vypište dvojice jmen pacientů, kteří bydlí na stejné adrese. Pro přehlednost jen pacienti z Wall Street 56 a Wall Street 112."
+    intro:
+      en: "**Reasoning:** the table [[pat]] is needed twice (a patient and \"the other\" patient), so the copies must be renamed. The product gives all pairs; the condition `ADDRESS1=ADDRESS2 ∧ ID1<ID2` keeps pairs with the same address and removes the pair of a patient with himself and the mirrored order."
+      cs: "**Úvaha:** tabulku [[pat]] potřebuji dvakrát (pacient a „druhý“ pacient), proto se kopie musí přejmenovat. Součin dá všechny dvojice; podmínka `ADDRESS1=ADDRESS2 ∧ ID1<ID2` nechá dvojice se stejnou adresou a vyřadí dvojici pacienta se sebou samým i zrcadlové pořadí."
+    ra: |
+      W := PAT(PAD='Wall Street 56' ∨ PAD='Wall Street 112')
+      P1 := W[PID->ID1, PNA->NAME1, PAD->ADDRESS1]
+      P2 := W[PID->ID2, PNA->NAME2, PAD->ADDRESS2]
+      X := P1 × P2
+      X(ADDRESS1=ADDRESS2 ∧ ID1<ID2)[NAME1, NAME2, ADDRESS1]
+    rows: 2
+    variants:
+      - ra: |
+          {PAT(PAD='Wall Street 56' ∨ PAD='Wall Street 112')[PID->ID1, PNA->NAME1, PAD->ADDRESS1] ×
+           PAT(PAD='Wall Street 56' ∨ PAD='Wall Street 112')[PID->ID2, PNA->NAME2, PAD->ADDRESS2]}(ADDRESS1=ADDRESS2 ∧ ID1<ID2)[NAME1, NAME2, ADDRESS1]
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: |
+          {{PAT[pid->id1,pna->name1,pad->address1] × PAT[pid->id2,pna->name2,pad->address2]}
+            (address1=address2 ∧ id1<id2)}[name1,name2,address1]
+        note: {en: "the whole table PAT (Lab 4) – other addresses are not shared", cs: "celá tabulka PAT (Lab 4) – jiné adresy sdílené nejsou"}
+    after:
+      en: "X has 16 rows (everybody with everybody, also with himself). 8 of them have the same address – among them (ALLEN, ALLEN) and both orders (ALLEN, MILLER) and (MILLER, ALLEN). The condition `ID1<ID2` keeps one order of each pair and removes the pairs with oneself. Result: (ALLEN, MILLER, Wall Street 112), (TURNER, CLARK, Wall Street 56)."
+      cs: "X má 16 řádků (každý s každým, i sám se sebou). Stejnou adresu má 8 z nich – mezi nimi (ALLEN, ALLEN) a obě pořadí (ALLEN, MILLER) i (MILLER, ALLEN). Podmínka `ID1<ID2` nechá z každé dvojice jen jedno pořadí a vyřadí dvojice se sebou samým. Výsledek: (ALLEN, MILLER, Wall Street 112), (TURNER, CLARK, Wall Street 56)."
+  - id: ra-ren-3
+    title: {en: "A name with a space (Lab 3)", cs: "Jméno s mezerou (Lab 3)"}
+    task:
+      en: "Names of the doctors who have no visit yet; call the column \"LAZY MAN\"."
+      cs: "Jména doktorů, kteří ještě neměli žádnou návštěvu; sloupec pojmenujte „LAZY MAN“."
+    ra: "{DOC!<*VIS}[DNA->\"LAZY MAN\"]"
+    rows: 1
+    variants:
+      - ra: "{DOC\\{DOC<*VIS}}[DNA->\"LAZY MAN\"]"
+        note: {en: "with a difference", cs: "rozdílem"}
+    after:
+      en: "Result: Simon. Without a space the name needs no quotes: `[DNA->LAZY_MAN]`. The antijoin `!<*` is explained on the page *Antijoin*."
+      cs: "Výsledek: Simon. Bez mezery jméno uvozovky nepotřebuje: `[DNA->LAZY_MAN]`. Antispojení `!<*` vysvětluje stránka *Antispojení*."
+
+exercises:
+  - id: ra-ren-ex-1
+    task:
+      en: "Names and addresses of all patients in the columns NAME and ADDRESS."
+      cs: "Jména a adresy všech pacientů ve sloupcích NAME a ADDRESS."
+    solution: "PAT[PNA->NAME, PAD->ADDRESS]"
+  - id: ra-ren-ex-2
+    task:
+      en: "Pairs of doctors with the same specialization (names in the columns DOCTOR1, DOCTOR2 and the specialization), each pair only once."
+      cs: "Dvojice doktorů se stejnou specializací (jména ve sloupcích DOCTOR1, DOCTOR2 a specializace), každá dvojice jen jednou."
+    solution: |
+      {DOC[DID->ID1, DNA->DOCTOR1, SPE->SPE1] × DOC[DID->ID2, DNA->DOCTOR2, SPE->SPE2]}(SPE1=SPE2 ∧ ID1<ID2)[DOCTOR1, DOCTOR2, SPE1]
+    hint: {en: "The same as the patients at one address – rename both copies.", cs: "Stejně jako pacienti na jedné adrese – přejmenuj obě kopie."}
+    note: {en: "Two pairs: King – Blake (orthoped), Ford – Smith (internist).", cs: "Dvě dvojice: King – Blake (orthoped), Ford – Smith (internist)."}

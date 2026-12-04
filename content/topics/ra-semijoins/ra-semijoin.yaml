@@ -1,0 +1,205 @@
+id: ra-semijoin
+group: ra-semijoins
+title: {en: "Natural semijoin R<*S, R*>S", cs: "Přirozené polospojení R<*S, R*>S"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 26–28; Lab 3; study text 7.1"
+
+overview:
+  what:
+    en: "The left semijoin `R<*S` returns the n-tuples of R that have at least one partner in S (equal values in the attributes with the same name). The result has only the attributes of R and each row of R at most once. The right semijoin `R*>S` returns the rows of S with a partner in R."
+    cs: "Levé polospojení `R<*S` vrátí n-tice R, které mají v S aspoň jednoho partnera (shoda ve stejnojmenných atributech). Výsledek má jen atributy R a každý řádek R nejvýš jednou. Pravé polospojení `R*>S` vrátí řádky S, které mají partnera v R."
+  why:
+    en: "We often ask \"which patients have some visit?\" – we want patients, not visits. A natural join would return a patient as many times as he has visits and would attach DID, DIA … A semijoin uses the second table only as a filter."
+    cs: "Často se ptáme „kteří pacienti mají nějakou návštěvu?“ – chceme pacienty, ne návštěvy. Přirozené spojení by vrátilo pacienta tolikrát, kolik má návštěv, a přilepilo by k němu DID, DIA … Polospojení použije druhou tabulku jen jako filtr."
+  when:
+    en: "For \"those who have something\" (the existential quantifier ∃, in SQL WHERE EXISTS). The arrow points to the table whose rows we want."
+    cs: "Pro „ti, kteří něco mají“ (existenční kvantifikátor ∃, v SQL WHERE EXISTS). Šipka ukazuje k tabulce, jejíž řádky chceme."
+
+theory:
+  en: |
+    ```ra
+    R <* S =def {R * S}[A]       -- A = attributes of R (join and project back to R)
+    R *> S =def {R * S}[B]       -- B = attributes of S
+    ```
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- <*
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R <* S: A, B
+    a1, b1
+    a3, b1
+    ```
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- *>
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R *> S: B, C
+    b1, c1
+    b1, c2
+    ```
+
+    `R<*S`: a1 and a3 have a partner in S through b1 → they stay (each once, although they have two partners).
+    a2 (b2) has no partner → gone. Compare with `R*S`: there a1 and a3 were twice and with the column C.
+    `R*>S`: the rows of S with b1 stay; (b3, c3) has no partner in R.
+
+    The lecture: joins (both semi and natural) can be understood as a "syntactic shortcut" – a join followed by a
+    projection on A or B; the real implementation is usually more efficient. Interpretation of `R<*S`: the
+    subset of n-tuples of R that are connected with some n-tuple of S – *cinemas that show something*, *movies
+    that are on the programme*.
+
+    A semijoin can always be replaced by a join and a projection. It is shorter and it avoids a typical mistake
+    – a projection on a non-unique attribute (a name) after the join.
+  cs: |
+    ```ra
+    R <* S =def {R * S}[A]       -- A = atributy R (spojím a promítnu zpět na R)
+    R *> S =def {R * S}[B]       -- B = atributy S
+    ```
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- <*
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R <* S: A, B
+    a1, b1
+    a3, b1
+    ```
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- *>
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R *> S: B, C
+    b1, c1
+    b1, c2
+    ```
+
+    `R<*S`: a1 i a3 mají v S partnera přes b1 → zůstanou (každý jednou, i když partnery mají dva). a2 (b2)
+    partnera nemá → pryč. Porovnej s `R*S`: tam byly a1 a a3 dvakrát a se sloupcem C. `R*>S`: z S zůstanou
+    řádky s b1; (b3, c3) partnera v R nemá.
+
+    Přednáška: spojení (polo i přirozená) lze chápat jako „syntaktickou zkratku“ – spojení a za ním projekce na
+    A nebo B; skutečná implementace bývá efektivnější. Interpretace `R<*S`: podmnožina n-tic R, které jsou
+    spojené s nějakou n-ticí S – *kina, která něco promítají*, *filmy, které jsou na programu*.
+
+    Polospojení lze vždy nahradit spojením a projekcí. Je kratší a předchází typické chybě – projekci na
+    nejednoznačný atribut (jméno) po spojení.
+
+boxes:
+  - type: warning
+    title: {en: "Not an outer join", cs: "Není to vnější spojení"}
+    text:
+      en: "The lecture calls `<*` and `*>` \"LEFT / RIGHT join\" (and `<…]`, `[…>` \"left/right Θ-outer join\"). By the definition they are **semijoins** – the result has only the attributes of one relation. It is not the SQL LEFT OUTER JOIN, which fills in NULLs; relational algebra has no outer join. In the labs `<*` is correctly called the left natural semijoin."
+      cs: "Přednáška označuje `<*` a `*>` jako „LEFT / RIGHT join“ (a `<…]`, `[…>` jako „left/right Θ-outer join“). Podle definice jde o **polospojení** – výsledek má jen atributy jedné relace. Není to SQL LEFT OUTER JOIN, který doplňuje NULL; vnější spojení RA nemá. Na cvičení se `<*` správně nazývá left natural semijoin."
+
+examples:
+  - id: ra-semi-1
+    title: {en: "Left semijoin", cs: "Levé polospojení"}
+    task:
+      en: "Which of the patients WARD, JAMES and CLARK have at least one visit? List PID and name."
+      cs: "Kteří z pacientů WARD, JAMES a CLARK mají aspoň jednu návštěvu? Vypište PID a jméno."
+    intro:
+      en: "**Reasoning:** patients (their rows) who have at least one visit → [[pat]] as the main table, [[vis]] only as a filter through PID; the pattern is ∃ \"at least one\" → the left semijoin `P <* V`; the columns of V are not carried over."
+      cs: "**Úvaha:** pacienti (jejich řádky), kteří mají aspoň jednu návštěvu → [[pat]] jako hlavní tabulka, [[vis]] jen jako filtr přes PID; vzor ∃ „aspoň jeden“ → levé polospojení `P <* V`; sloupce V se nepřenesou."
+    ra: |
+      P := PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA]
+      V := VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]
+      P <* V
+    rows: 2
+    variants:
+      - ra: "PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA] <* VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "{PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA] * VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]}[PID,PNA]"
+        note: {en: "by the definition – join and project back", cs: "podle definice – spojit a promítnout zpět"}
+    after:
+      en: "For every patient I only ask \"is there at least one row in V with his PID?\" WARD – yes. JAMES – yes (three times, but he is in the result once). CLARK – no. Result: WARD, JAMES."
+      cs: "U každého pacienta se jen ptám „existuje ve V aspoň jeden řádek s jeho PID?“ WARD – ano. JAMES – ano (třikrát, ale ve výsledku je jednou). CLARK – ne. Výsledek: WARD, JAMES."
+  - id: ra-semi-2
+    title: {en: "Right semijoin", cs: "Pravé polospojení"}
+    task:
+      en: "From the cut-out of visits V select only the visits of the patients WARD, JAMES and CLARK (the columns of the visit)."
+      cs: "Z výřezu návštěv V vyberte jen návštěvy pacientů WARD, JAMES a CLARK (sloupce návštěvy)."
+    ra: |
+      P := PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA]
+      V := VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]
+      P *> V
+    rows: 4
+    variants:
+      - ra: "PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA] *> VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA] <* PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA]"
+        note: {en: "the same as a left semijoin with swapped operands", cs: "totéž jako levé polospojení s prohozenými operandy"}
+    after:
+      en: "The visit of patient 6 (ADAMS) disappeared, because ADAMS is not in P. The other visits stayed with their columns: 4 visits (WARD one, JAMES three)."
+      cs: "Návštěva pacienta 6 (ADAMS) vypadla, protože ADAMS v P není. Ostatní návštěvy zůstaly se svými sloupci: 4 návštěvy (WARD jedna, JAMES tři)."
+  - id: ra-semi-3
+    title: {en: "Doctors with a visit (Lab 3)", cs: "Doktoři s návštěvou (Lab 3)"}
+    task: {en: "Doctors (all attributes) who had at least one visit.", cs: "Doktoři (všechny atributy), kteří měli aspoň jednu návštěvu."}
+    ra: "DOC<*VIS"
+    rows: 5
+    after:
+      en: "SQL: `SELECT DISTINCT * FROM DOC WHERE EXISTS (SELECT * FROM VIS WHERE VIS.DID=DOC.DID)`. Result: King, Jones, Ford, Smith, Blake (not Simon)."
+      cs: "SQL: `SELECT DISTINCT * FROM DOC WHERE EXISTS (SELECT * FROM VIS WHERE VIS.DID=DOC.DID)`. Výsledek: King, Jones, Ford, Smith, Blake (Simon ne)."
+  - id: ra-semi-4
+    title: {en: "Patients with a visit (Lab 3)", cs: "Pacienti s návštěvou (Lab 3)"}
+    task: {en: "Names and PIDs of the patients who had a visit.", cs: "Jména a PID pacientů, kteří měli návštěvu."}
+    ra: "{PAT<*VIS}[PNA,PID]"
+    rows: 8
+    after:
+      en: "8 n-tuples – all patients except CLARK. The projection is written after `{ }`; `PAT<*VIS[PNA,PID]` would project only VIS (and fail – VIS has no PNA)."
+      cs: "8 n-tic – všichni pacienti kromě CLARKa. Projekci píšeme za `{ }`; `PAT<*VIS[PNA,PID]` by promítalo jen VIS (a selhalo – VIS nemá PNA)."
+  - id: ra-semi-5
+    title: {en: "The lecture example", cs: "Příklad z přednášky"}
+    task:
+      en: "The lecture writes `movie1 <* performance1` – movies that are on the programme. In the hospital: patients (all attributes) who visited any doctor (Lab 4)."
+      cs: "Přednáška píše `movie1 <* performance1` – filmy, které jsou na programu. V nemocnici: pacienti (všechny atributy), kteří navštívili nějakého doktora (Lab 4)."
+    ra: "PAT<*VIS"
+    rows: 8
+
+exercises:
+  - id: ra-semi-ex-1
+    task:
+      en: "Doctors (all attributes) who treated a patient with diagnosis D3."
+      cs: "Doktoři (všechny atributy), kteří ošetřili pacienta s diagnózou D3."
+    solution: "DOC<*VIS(DIA='D3')"
+  - id: ra-semi-ex-2
+    task:
+      en: "Patients (all attributes) who visited a dentist."
+      cs: "Pacienti (všechny atributy), kteří navštívili zubaře (dentist)."
+    solution: "PAT<*{VIS*DOC(SPE='dentist')}"
+  - id: ra-semi-ex-3
+    task:
+      en: "Visits (all attributes) of the patients who live on Wall Street 112. Use a right semijoin."
+      cs: "Návštěvy (všechny atributy) pacientů, kteří bydlí na Wall Street 112. Použij pravé polospojení."
+    solution: "PAT(PAD='Wall Street 112')*>VIS"

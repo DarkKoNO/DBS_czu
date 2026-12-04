@@ -1,0 +1,157 @@
+id: ra-theta-join
+group: ra-joins
+title: {en: "Θ-join R[p]S", cs: "Θ-spojení R[p]S"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 17–19; Lab 4; study text 5.3, 5.4"
+
+overview:
+  what:
+    en: "The Θ-join `R[condition]S` is a Cartesian product from which only rows satisfying our own condition are kept. Names of attributes do not matter and the condition need not be an equality."
+    cs: "Θ-spojení `R[podmínka]S` je kartézský součin, ze kterého hned necháme jen řádky splňující naši vlastní podmínku. Na názvech atributů nezáleží a podmínka nemusí být rovnost."
+  why:
+    en: "A natural join joins only attributes with the same name and only on equality. A Θ-join joins on any condition – differently named foreign keys, inequalities."
+    cs: "Přirozené spojení spojuje jen stejnojmenné atributy a jen na rovnost. Θ-spojení spojí podle libovolné podmínky – různě pojmenované cizí klíče, nerovnosti."
+  when:
+    en: "When the joining attributes have different names (Customer.CUSTID vs. Reclamation.Customer_ID) or when we need another condition than equality."
+    cs: "Když se spojovací atributy jmenují různě (Customer.CUSTID vs. Reclamation.Customer_ID) nebo když potřebujeme jinou podmínku než rovnost."
+
+theory:
+  en: |
+    Because it is a product, the result keeps **all attributes of both relations** – also two attributes of the
+    same name, which must be qualified (`PAT.PID`, `VIS.PID`).
+
+    ```ra
+    R[condition]S                -- SQL: JOIN … ON condition
+    R[condition]S = {R × S}(condition)
+    ```
+
+    R(A, B) and S(C), condition B < C (a join on an inequality):
+
+    ```rel
+    R: A, B
+    a1, 1
+    a2, 5
+    --- [B<C]
+    S: C
+    3
+    7
+    --- =
+    R[B<C]S: A, B, C
+    a1, 1, 3
+    a1, 1, 7
+    a2, 5, 7
+    ```
+
+    The product would have 4 rows. The condition B < C removes only (a2, 5, 3), because 5 < 3 does not hold.
+
+    The lecture example: for R(A, B, C) and S(B, C, D, E) the expression `T := R[A < S.B]S` pairs every row of R
+    with the rows of S whose B is greater than A of R.
+
+    ### One query – four notations
+
+    A natural join, a semijoin, a Θ-join and a product + selection are different ways to the same goal. One
+    question often has several correct notations that return the same set of rows. In a test any of them counts,
+    but it is good to be able to "translate" between them and know where a selection binds (example 2).
+  cs: |
+    Protože jde o součin, zůstanou ve výsledku **všechny atributy obou relací** – i dva atributy stejného jména,
+    které musíme kvalifikovat (`PAT.PID`, `VIS.PID`).
+
+    ```ra
+    R[podmínka]S                 -- SQL: JOIN … ON podmínka
+    R[podmínka]S = {R × S}(podmínka)
+    ```
+
+    R(A, B) a S(C), podmínka B < C (spojení podle nerovnosti):
+
+    ```rel
+    R: A, B
+    a1, 1
+    a2, 5
+    --- [B<C]
+    S: C
+    3
+    7
+    --- =
+    R[B<C]S: A, B, C
+    a1, 1, 3
+    a1, 1, 7
+    a2, 5, 7
+    ```
+
+    Součin by měl 4 řádky. Podmínka B < C vyřadí jen (a2, 5, 3), protože 5 < 3 neplatí.
+
+    Příklad z přednášky: pro R(A, B, C) a S(B, C, D, E) výraz `T := R[A < S.B]S` spáruje každý řádek R s těmi
+    řádky S, jejichž B je větší než A z R.
+
+    ### Jeden dotaz – čtyři zápisy
+
+    Přirozené spojení, polospojení, Θ-spojení i součin + selekce jsou různé cesty k témuž cíli. Na stejnou
+    otázku proto často existuje několik správných zápisů, které vrátí stejnou množinu řádků. V testu se počítá
+    kterýkoli z nich; je ale dobré umět mezi nimi „překládat“ a vědět, kam se váže selekce (příklad 2).
+
+examples:
+  - id: ra-theta-1
+    title: {en: "Patients and visits by a Θ-join", cs: "Pacienti a návštěvy Θ-spojením"}
+    task:
+      en: "The same task as on the page *Natural join* (visits of WARD, JAMES and CLARK), solved by a Θ-join."
+      cs: "Stejné zadání jako na stránce *Přirozené spojení* (návštěvy pacientů WARD, JAMES a CLARK), vyřešené Θ-spojením."
+    intro:
+      en: "**Reasoning:** the qualified names `PAT.PID` and `VIS.PID` refer to the table names, so the Θ-join is written directly over the tables in one command; the cut-outs are selections right at the operands (as in Lab 4: `pat[pat.pid=vis.pid]vis(dia='D3')`)."
+      cs: "**Úvaha:** kvalifikovaná jména `PAT.PID` a `VIS.PID` se odkazují na názvy tabulek, proto Θ-spojení píšeme přímo nad tabulkami jedním příkazem; výřezy jsou selekce přímo u operandů (jako v Lab 4: `pat[pat.pid=vis.pid]vis(dia='D3')`)."
+    ra: "PAT(PID=2 ∨ PID=7 ∨ PID=8)[PAT.PID=VIS.PID]VIS(PID=2 ∨ PID=6 ∨ PID=7)"
+    rows: 4
+    variants:
+      - ra: "{PAT(PID=2 ∨ PID=7 ∨ PID=8) × VIS(PID=2 ∨ PID=6 ∨ PID=7)}(PAT.PID=VIS.PID)"
+        note: {en: "product + selection", cs: "součin + selekce"}
+    after:
+      en: "The result contains all attributes of both tables – PID is there twice (`pat.pid`, `vis.pid`). The rows are the same as with the natural join."
+      cs: "Výsledek obsahuje všechny atributy obou tabulek – PID je tam dvakrát (`pat.pid`, `vis.pid`). Řádky jsou stejné jako u přirozeného spojení."
+  - id: ra-theta-2
+    title: {en: "One query – four notations (Lab 4)", cs: "Jeden dotaz – čtyři zápisy (Lab 4)"}
+    task:
+      en: "Names and addresses of the patients with diagnosis D3 or D4."
+      cs: "Jména a adresy pacientů s diagnózou D3 nebo D4."
+    ra: "{pat*vis(dia='D3' ∨ dia='D4')}[pna,pad]"
+    rows: 4
+    variants:
+      - ra: "{pat<*vis(dia='D3' ∨ dia='D4')}[pna,pad]"
+        note: {en: "left natural semijoin", cs: "levé přirozené polospojení"}
+      - ra: "{pat[pat.pid=vis.pid]vis(dia='D3' ∨ dia='D4')}[pna,pad]"
+        note: {en: "Θ-join (shorthand)", cs: "Θ-spojení (zkratka)"}
+      - ra: "{pat×vis(dia='D3' ∨ dia='D4')}(pat.pid=vis.pid)[pna,pad]"
+        note: {en: "product + selection", cs: "součin + selekce"}
+    after:
+      en: "Result: ALLEN, JAMES, MARTIN, SCOTT. The selection `(dia='D3' ∨ dia='D4')` stands right after `vis` – it binds only to VIS and restricts the visits before the join. In the last notation the condition `(pat.pid=vis.pid)` is after the curly bracket – it is applied to the whole product."
+      cs: "Výsledek: ALLEN, JAMES, MARTIN, SCOTT. Selekce `(dia='D3' ∨ dia='D4')` stojí hned za `vis` – váže se jen k VIS a omezí návštěvy ještě před spojením. U posledního zápisu je podmínka `(pat.pid=vis.pid)` až za složenou závorkou – aplikuje se na celý součin."
+  - id: ra-theta-3
+    title: {en: "Join on an inequality", cs: "Spojení podle nerovnosti"}
+    task:
+      en: "Pairs of visits of patient SCOTT where the second visit was later than the first one (PID, dates)."
+      cs: "Dvojice návštěv pacienta SCOTT, kde druhá návštěva byla později než první (PID, data)."
+    ra: |
+      A := VIS(PID=4)[PID, DVI->DVI1]
+      B := VIS(PID=4)[DVI->DVI2]
+      A[DVI1<DVI2]B
+    rows: 6
+    after:
+      en: "SCOTT has 4 visits, so there are 4 × 3 / 2 = 6 ordered pairs. A natural join could not do this – it knows only equality of attributes with the same name."
+      cs: "SCOTT má 4 návštěvy, takže uspořádaných dvojic je 4 × 3 / 2 = 6. Přirozené spojení by to nezvládlo – zná jen rovnost stejnojmenných atributů."
+
+exercises:
+  - id: ra-theta-ex-1
+    task:
+      en: "Use a Θ-join: names of the patients who visited an orthopedist."
+      cs: "Použij Θ-spojení: jména pacientů, kteří navštívili ortopeda."
+    solution: "{{PAT[PAT.PID=VIS.PID]VIS}[VIS.DID=DOC.DID]DOC(SPE='orthoped')}[PNA]"
+    hint:
+      en: "Two Θ-joins in a row; the second condition joins VIS.DID with DOC.DID."
+      cs: "Dvě Θ-spojení za sebou; druhá podmínka spojuje VIS.DID s DOC.DID."
+  - id: ra-theta-ex-2
+    task:
+      en: "Pairs (name of the older patient, name of the younger patient) of patients born in the 1940s – the first born earlier than the second."
+      cs: "Dvojice (jméno staršího pacienta, jméno mladšího pacienta) pacientů narozených ve 40. letech – první narozený dříve než druhý."
+    solution: |
+      {PAT(PDB>='01.01.1940' ∧ PDB<'01.01.1950')[PNA->OLDER, PDB->D1][D1<D2]PAT(PDB>='01.01.1940' ∧ PDB<'01.01.1950')[PNA->YOUNGER, PDB->D2]}[OLDER, YOUNGER]
+    note: {en: "ALLEN (1942) and MILLER (1948) – one pair.", cs: "ALLEN (1942) a MILLER (1948) – jedna dvojice."}

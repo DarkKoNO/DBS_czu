@@ -1,0 +1,96 @@
+id: ra-intersection
+group: ra-sets
+title: {en: "Intersection R∩S", cs: "Průnik R∩S"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 3, 17; study text 6.2"
+
+overview:
+  what:
+    en: "The intersection `R∩S` keeps only the rows that are in R and in S at the same time. Both relations must be compatible."
+    cs: "Průnik `R∩S` nechá jen řádky, které jsou v R i v S zároveň. Obě relace musí být kompatibilní."
+  why:
+    en: "It corresponds to \"and also\" between two sets and to SQL INTERSECT. It is needed when an entity must satisfy two conditions about **different rows** (two visits, two diagnoses) – a selection with ∧ cannot do that."
+    cs: "Odpovídá spojce „a zároveň“ mezi dvěma množinami a SQL INTERSECT. Je potřeba, když entita musí splnit dvě podmínky, které se týkají **různých řádků** (dvě návštěvy, dvě diagnózy) – to selekce s ∧ neumí."
+  when:
+    en: "\"Patients who had D1 and also D2\", \"patients who were at an orthopedist and also at an internist\"."
+    cs: "„Pacienti, kteří měli D1 i D2“, „pacienti, kteří byli u ortopeda i u internisty“."
+
+theory:
+  en: |
+    ```ra
+    R ∩ S                        -- SQL: INTERSECT
+    R ∩ S = R \ {R \ S}
+    ```
+
+    The intersection can be expressed by the difference, that is why it is not in the minimal set of operations.
+
+    **Project on the key**, not on the name, if names are not unique: two different patients with the same
+    name would merge into one row in `PAT[PNA]` and the intersection (or the difference) would return nonsense.
+  cs: |
+    ```ra
+    R ∩ S                        -- SQL: INTERSECT
+    R ∩ S = R \ {R \ S}
+    ```
+
+    Průnik lze vyjádřit rozdílem, proto není v minimální množině operací.
+
+    **Promítej na klíč**, ne na jméno, pokud jména nejsou jednoznačná: dva různí pacienti se stejným jménem by
+    se v `PAT[PNA]` slili do jednoho řádku a průnik (nebo rozdíl) by vrátil nesmysl.
+
+examples:
+  - id: ra-inter-1
+    title: {en: "Patients with D1 and D2", cs: "Pacienti s D1 i D2"}
+    task:
+      en: "PIDs of the patients who had diagnosis D1 and also D2 (each at a different visit)."
+      cs: "Vypište PID pacientů, kteří měli diagnózu D1 i D2 (každou při jiné návštěvě)."
+    intro:
+      en: "**Reasoning:** \"and also\", but each condition holds for a different row of [[vis]] → it cannot be one selection → two sets of patients (selection + projection) and the intersection ∩."
+      cs: "**Úvaha:** „a zároveň“, ale každá podmínka platí pro jiný řádek [[vis]] → nelze jednou selekcí → dvě množiny pacientů (selekce + projekce) a průnik ∩."
+    ra: |
+      A := VIS(DIA='D1')[PID]
+      B := VIS(DIA='D2')[PID]
+      A ∩ B
+    rows: 3
+    variants:
+      - ra: "VIS(DIA='D1')[PID] ∩ VIS(DIA='D2')[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "VIS(DIA='D1')[PID] \\ {VIS(DIA='D1')[PID] \\ VIS(DIA='D2')[PID]}"
+        note: {en: "by the definition `R \\ {R \\ S}`", cs: "podle definice `R \\ {R \\ S}`"}
+    after:
+      en: "Result: 1, 7, 9 (ALLEN, JAMES, MILLER)."
+      cs: "Výsledek: 1, 7, 9 (ALLEN, JAMES, MILLER)."
+    boxes:
+      - type: warning
+        text:
+          en: "The intersection \"D1 and D2\" cannot be written as `VIS(DIA='D1' ∧ DIA='D2')`. A selection always tests one row and one row cannot have two diagnoses at once → an empty relation."
+          cs: "Průnik „D1 i D2“ nelze napsat selekcí `VIS(DIA='D1' ∧ DIA='D2')`. Selekce testuje vždy jeden řádek a jeden řádek nemůže mít dvě diagnózy zároveň → prázdná relace."
+  - id: ra-inter-2
+    title: {en: "The wrong attempt with ∧", cs: "Chybný pokus s ∧"}
+    task: {en: "What does the selection with ∧ really return?", cs: "Co doopravdy vrátí selekce s ∧?"}
+    ra: "VIS(DIA='D1' ∧ DIA='D2')[PID]"
+    rows: 0
+  - id: ra-inter-3
+    title: {en: "Orthopedist and internist", cs: "Ortoped i internista"}
+    task:
+      en: "Names of the patients who were at an orthopedist and also at an internist."
+      cs: "Jména pacientů, kteří byli u ortopeda i u internisty."
+    ra: "{PAT*{VIS*DOC(SPE='orthoped')}}[PNA] ∩ {PAT*{VIS*DOC(SPE='internist')}}[PNA]"
+    rows: 5
+    after:
+      en: "Result: ALLEN, MARTIN, MILLER, SCOTT, TURNER. The names are unique in this database; in general project on PID and join the names at the end."
+      cs: "Výsledek: ALLEN, MARTIN, MILLER, SCOTT, TURNER. Jména jsou v této databázi jednoznačná; obecně promítej na PID a jména připoj až na konci."
+
+exercises:
+  - id: ra-inter-ex-1
+    task:
+      en: "DIDs of the doctors who treated patient ALLEN (1) and also patient JAMES (7)."
+      cs: "DID doktorů, kteří ošetřili pacienta ALLEN (1) i pacienta JAMES (7)."
+    solution: "VIS(PID=1)[DID] ∩ VIS(PID=7)[DID]"
+  - id: ra-inter-ex-2
+    task:
+      en: "PIDs of the patients who visited doctor Jones and also some orthopedist."
+      cs: "PID pacientů, kteří navštívili doktora Jonese a zároveň nějakého ortopeda."
+    solution: "{VIS*DOC(DNA='Jones')}[PID] ∩ {VIS*DOC(SPE='orthoped')}[PID]"
+    note: {en: "ALLEN (1) and SCOTT (4).", cs: "ALLEN (1) a SCOTT (4)."}

@@ -1,0 +1,127 @@
+id: ra-product
+group: ra-joins
+title: {en: "Cartesian product R×S", cs: "Kartézský součin R×S"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 17–19; study text 5.1"
+
+overview:
+  what:
+    en: "The Cartesian product `R×S` combines every n-tuple of R with every n-tuple of S. Nothing is checked; the result has all attributes of both relations and m × n rows."
+    cs: "Kartézský součin `R×S` spojí každou n-tici R s každou n-ticí S. Nic se nekontroluje; výsledek má všechny atributy obou relací a m × n řádků."
+  why:
+    en: "Alone it is used rarely, but it is a building block: a Θ-join is a product plus a selection, and quantifiers and division use it to create the list of all pairs that could exist (the universe)."
+    cs: "Sám se používá málokdy, ale je to stavební kámen: Θ-spojení je součin plus selekce a kvantifikátory a dělení jím vyrábějí seznam všech dvojic, které by mohly existovat (universum)."
+  when:
+    en: "For \"all possible combinations\", for self-joins with renamed copies and as the first step of \"some … not\" and \"all\" queries."
+    cs: "Pro „všechny možné kombinace“, pro self-join s přejmenovanými kopiemi a jako první krok dotazů „některý ne“ a „všechny“."
+
+theory:
+  en: |
+    ```ra
+    R × S                        -- SQL: CROSS JOIN
+    ```
+
+    If both relations have an attribute of the same name, it appears twice in the result; the two are told apart
+    by qualification `R.A`, `S.A` (in the result the columns are called e.g. `pat.pid` and `vis.pid`).
+
+    ```rel
+    R: A
+    a1
+    a2
+    --- ×
+    S: B
+    b1
+    b2
+    b3
+    --- =
+    R × S (2 × 3 = 6): A, B
+    a1, b1
+    a1, b2
+    a1, b3
+    a2, b1
+    a2, b2
+    a2, b3
+    ```
+
+    a1 is combined with b1, b2 and b3; the same for a2. No condition, no row is removed.
+
+    The product belongs to the **minimal set of operations**: a Θ-join `R[p]S` = `{R×S}(p)`, a natural join
+    = product + selection on equality + projection.
+  cs: |
+    ```ra
+    R × S                        -- SQL: CROSS JOIN
+    ```
+
+    Mají-li obě relace atribut stejného jména, objeví se ve výsledku dvakrát a rozlišíme je kvalifikací
+    `R.A`, `S.A` (ve výsledku se sloupce jmenují např. `pat.pid` a `vis.pid`).
+
+    ```rel
+    R: A
+    a1
+    a2
+    --- ×
+    S: B
+    b1
+    b2
+    b3
+    --- =
+    R × S (2 × 3 = 6): A, B
+    a1, b1
+    a1, b2
+    a1, b3
+    a2, b1
+    a2, b2
+    a2, b3
+    ```
+
+    a1 se spojí s b1, b2 i b3; totéž a2. Žádná podmínka, žádný řádek nevypadne.
+
+    Součin patří do **minimální množiny operací**: Θ-spojení `R[p]S` = `{R×S}(p)`, přirozené spojení =
+    součin + selekce na rovnost + projekce.
+
+examples:
+  - id: ra-prod-1
+    title: {en: "All patient–orthopedist combinations", cs: "Všechny kombinace pacient–ortoped"}
+    task:
+      en: "For the patients WARD and JAMES list all possible combinations patient–orthopedist (who could go to which orthopedist)."
+      cs: "Pro pacienty WARD a JAMES vypište všechny možné kombinace pacient–ortoped (kdo by mohl jít ke kterému ortopedovi)."
+    intro:
+      en: "**Reasoning:** all pairs regardless of whether the visit took place → [[pat]] (PID, PNA) for two patients, [[doc]] (DID, DNA) for the orthopedists, [[vis]] is not needed → two cut-outs (selection + projection) and the product ×."
+      cs: "**Úvaha:** všechny dvojice bez ohledu na to, zda návštěva proběhla → [[pat]] (PID, PNA) pro dva pacienty, [[doc]] (DID, DNA) pro ortopedy, [[vis]] nepotřebuji → dva výřezy (selekce + projekce) a součin ×."
+    ra: |
+      P := PAT(PID=2 ∨ PID=7)[PID,PNA]
+      O := DOC(SPE='orthoped')[DID,DNA]
+      P × O
+    rows: 4
+    variants:
+      - ra: "PAT(PID=2 ∨ PID=7)[PID,PNA] × DOC(SPE='orthoped')[DID,DNA]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: "WARD got both orthopedists, JAMES too. That WARD has never been to an orthopedist does not matter to the product – it only creates all combinations. Which of them really happened we would find in VIS (page *Negation and quantifiers*)."
+      cs: "WARD dostal oba ortopedy, JAMES také. Že WARD u žádného ortopeda nikdy nebyl, součin nezajímá – vytváří jen všechny kombinace. Které z nich opravdu nastaly, bychom zjistili ve VIS (stránka *Negace a kvantifikátory*)."
+  - id: ra-prod-2
+    title: {en: "Product + selection = join", cs: "Součin + selekce = spojení"}
+    task:
+      en: "Names and addresses of the patients with diagnosis D3 or D4 – without a natural join (Lab 4)."
+      cs: "Jména a adresy pacientů s diagnózou D3 nebo D4 – bez přirozeného spojení (Lab 4)."
+    ra: "{pat×vis(dia='D3' ∨ dia='D4')}(pat.pid=vis.pid)[pna,pad]"
+    rows: 4
+    after:
+      en: "The product pairs every patient with every visit with D3/D4; the selection `(pat.pid=vis.pid)` after the curly bracket keeps only the pairs that belong together. Both PID columns are in the product, so they must be qualified."
+      cs: "Součin spáruje každého pacienta s každou návštěvou s D3/D4; selekce `(pat.pid=vis.pid)` za složenou závorkou nechá jen dvojice, které k sobě patří. Oba sloupce PID jsou v součinu, proto je musíme kvalifikovat."
+
+exercises:
+  - id: ra-prod-ex-1
+    task:
+      en: "All combinations of the diagnoses that occur in the visits with the specializations of the doctors."
+      cs: "Všechny kombinace diagnóz, které se vyskytují v návštěvách, se specializacemi doktorů."
+    solution: "VIS[DIA] × DOC[SPE]"
+    note: {en: "4 diagnoses × 4 specializations = 16 rows.", cs: "4 diagnózy × 4 specializace = 16 řádků."}
+  - id: ra-prod-ex-2
+    task:
+      en: "Using a product and a selection (no join): names of the doctors who were visited by the patient WARD."
+      cs: "Pomocí součinu a selekce (bez spojení): jména doktorů, které navštívil pacient WARD."
+    solution: "{VIS(PID=2) × DOC}(VIS.DID=DOC.DID)[DNA]"
+    hint: {en: "WARD has PID 2. Qualify DID.", cs: "WARD má PID 2. DID kvalifikuj."}

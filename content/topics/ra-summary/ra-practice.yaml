@@ -1,0 +1,191 @@
+id: ra-practice
+group: ra-summary
+title: {en: "Practice queries", cs: "Procvičování"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lab 3, Lab 4, MidTermTest"
+
+overview:
+  what:
+    en: "Queries of the labs (Lab 3, Lab 4) and of the type of the MidTermTest, from simple projections to division. Write the answer in RA, check it and compare it with the solution."
+    cs: "Dotazy ze cvičení (Lab 3, Lab 4) a typu MidTermTestu, od jednoduchých projekcí po dělení. Napiš odpověď v RA, zkontroluj ji a porovnej s řešením."
+  why:
+    en: "RA is learned only by writing queries. The checker compares your result with the reference solution – any correct notation (join, semijoin, Θ-join …) counts."
+    cs: "RA se naučíš jen psaním dotazů. Kontrola porovná tvůj výsledek s referenčním řešením – počítá se kterýkoli správný zápis (spojení, polospojení, Θ-spojení …)."
+  when:
+    en: "After going through the pages of this section, before the midterm and the exam."
+    cs: "Po projití stránek této sekce, před midtermem a zkouškou."
+
+theory:
+  en: |
+    The MidTermTest has its RA part on another database (an e-shop). It cannot be run here, but the patterns are
+    the same as in the hospital – the exercises at the end of this page are their hospital analogues.
+
+    ```ra
+    PRODUCT (PRODID, PNAME, PDESCRIPTION, PRICE)
+    CUSTOMER (CUSTID, CNAME, CADDRESS)
+    ORDER (ORDERID, CUSTID, DATE)
+    ITEM (ORDERID, ITEMID, PRODID, AMOUNT)
+    RECLAMATION (RECID, PRODID, Customer_ID, DATE)
+    ORDER[CUSTID] ⊆ CUSTOMER[CUSTID]
+    ITEM[ORDERID] ⊆ ORDER[ORDERID]
+    ITEM[PRODID] ⊆ PRODUCT[PRODID]
+    RECLAMATION[Customer_ID] ⊆ CUSTOMER[CUSTID]
+    RECLAMATION[PRODID] ⊆ PRODUCT[PRODID]
+    ```
+
+    ```ra
+    -- CUSTID of customers who ordered on 21-DEC-2011
+    {Order(Date='21-dec-2011')}[CUSTID]
+    -- names and prices of products ordered by customer John
+    {{Customer * Order * Item * Product}(Cname='John')}[Pname, Price]
+    -- products (all attributes) not ordered yet: antijoin or difference
+    Product !<* Item
+    Product \ {Product <* Item}
+    -- customers (all attributes) with a reclamation
+    Customer <* Reclamation[Customer_ID -> Custid]
+    -- CUSTID of customers who ordered each product
+    {{Product * Item * Order}[Custid,Prodid]} ÷ Product[Prodid]
+    ```
+
+    Note the renaming in the reclamation task: the foreign key has another name (`Customer_ID`), so a natural
+    semijoin would have no common attribute. Note also that ORDER and RECLAMATION both have DATE – a natural join of
+    these two tables would join on the date too.
+  cs: |
+    MidTermTest má část z RA na jiné databázi (e-shop). Tady ji spustit nejde, ale vzory jsou stejné jako
+    v nemocnici – cvičení na konci stránky jsou jejich obdoby na databázi hospital.
+
+    ```ra
+    PRODUCT (PRODID, PNAME, PDESCRIPTION, PRICE)
+    CUSTOMER (CUSTID, CNAME, CADDRESS)
+    ORDER (ORDERID, CUSTID, DATE)
+    ITEM (ORDERID, ITEMID, PRODID, AMOUNT)
+    RECLAMATION (RECID, PRODID, Customer_ID, DATE)
+    ORDER[CUSTID] ⊆ CUSTOMER[CUSTID]
+    ITEM[ORDERID] ⊆ ORDER[ORDERID]
+    ITEM[PRODID] ⊆ PRODUCT[PRODID]
+    RECLAMATION[Customer_ID] ⊆ CUSTOMER[CUSTID]
+    RECLAMATION[PRODID] ⊆ PRODUCT[PRODID]
+    ```
+
+    ```ra
+    -- CUSTID zákazníků, kteří objednávali 21-DEC-2011
+    {Order(Date='21-dec-2011')}[CUSTID]
+    -- názvy a ceny produktů, které objednal zákazník John
+    {{Customer * Order * Item * Product}(Cname='John')}[Pname, Price]
+    -- produkty (všechny atributy), které ještě nikdo neobjednal: antispojení nebo rozdíl
+    Product !<* Item
+    Product \ {Product <* Item}
+    -- zákazníci (všechny atributy), kteří podali reklamaci
+    Customer <* Reclamation[Customer_ID -> Custid]
+    -- CUSTID zákazníků, kteří objednali každý produkt
+    {{Product * Item * Order}[Custid,Prodid]} ÷ Product[Prodid]
+    ```
+
+    Všimni si přejmenování u reklamací: cizí klíč má jiný název (`Customer_ID`), takže přirozené polospojení by
+    nemělo žádný společný atribut. Všimni si také, že ORDER i RECLAMATION mají DATE – přirozené spojení těchto
+    dvou tabulek by spojovalo i přes datum.
+
+exercises:
+  - id: ra-pr-1
+    task: {en: "Lab 3: names and IDs of all patients.", cs: "Lab 3: jména a ID všech pacientů."}
+    solution: PAT[PNA,PID]
+  - id: ra-pr-2
+    task: {en: "Lab 3: doctors (all attributes).", cs: "Lab 3: doktoři (všechny atributy)."}
+    solution: DOC
+  - id: ra-pr-3
+    task: {en: "Lab 3: visits – only DID and the date of the visit.", cs: "Lab 3: návštěvy – jen DID a datum návštěvy."}
+    solution: VIS[did,dvi]
+  - id: ra-pr-4
+    task: {en: "Lab 3: name and ID of the patient JAMES.", cs: "Lab 3: jméno a ID pacienta JAMES."}
+    solution: "PAT(PNA='JAMES')[PNA,PID]"
+  - id: ra-pr-5
+    task: {en: "Lab 3: PIDs of the patients ALLEN or MARTIN.", cs: "Lab 3: PID pacientů ALLEN nebo MARTIN."}
+    solution: "{PAT(PNA='ALLEN' ∨ PNA='MARTIN')}[PID]"
+  - id: ra-pr-6
+    task:
+      en: "Lab 3: DIDs of the visits on 06/12/1995 (MM/DD/YYYY) with diagnosis D2 or D1."
+      cs: "Lab 3: DID návštěv 06/12/1995 (MM/DD/YYYY) s diagnózou D2 nebo D1."
+    solution: "VIS(dvi='06/12/1995 00:00:00' ∧ (dia='D2' ∨ dia='D1'))[did]"
+  - id: ra-pr-7
+    task: {en: "Lab 3: patients and visits – all attributes.", cs: "Lab 3: pacienti a návštěvy – všechny atributy."}
+    solution: PAT*VIS
+  - id: ra-pr-8
+    task: {en: "Lab 3: doctors who had at least one visit.", cs: "Lab 3: doktoři, kteří měli aspoň jednu návštěvu."}
+    solution: DOC<*VIS
+  - id: ra-pr-9
+    task:
+      en: "Lab 3: names of the doctors who have had no visit yet, the column called \"LAZY MAN\"."
+      cs: "Lab 3: jména doktorů, kteří ještě neměli návštěvu, sloupec pojmenovaný „LAZY MAN“."
+    solution: "{DOC!<*VIS}[DNA->\"LAZY MAN\"]"
+  - id: ra-pr-10
+    task: {en: "Lab 4: all specializations of the doctors.", cs: "Lab 4: všechny specializace doktorů."}
+    solution: DOC[spe]
+  - id: ra-pr-11
+    task:
+      en: "Lab 4: names and addresses of the patients born before 1920 (format DD.MM.YYYY)."
+      cs: "Lab 4: jména a adresy pacientů narozených před rokem 1920 (formát DD.MM.YYYY)."
+    solution: "PAT(PDB<'01.01.1920')[PNA,PAD]"
+  - id: ra-pr-12
+    task: {en: "Lab 4: names of the internists visited by patient SCOTT.", cs: "Lab 4: jména internistů, které navštívil pacient SCOTT."}
+    solution: "{{PAT(pna='SCOTT')*VIS}*DOC(spe='internist')}[dna]"
+  - id: ra-pr-13
+    task:
+      en: "Lab 4: names and addresses of the patients visited only by doctor Jones (i.e. by no other doctor)."
+      cs: "Lab 4: jména a adresy pacientů, které ošetřil pouze doktor Jones (tj. žádný jiný doktor)."
+    solution: "{{PAT*{VIS*DOC(dna='Jones')}}[pna,pad]} \\ {{PAT*{VIS*{DOC(dna!='Jones')}}}[pna,pad]}"
+  - id: ra-pr-14
+    task: {en: "Lab 4: pairs of names of patients living at the same address.", cs: "Lab 4: dvojice jmen pacientů, kteří bydlí na stejné adrese."}
+    solution: |
+      {{PAT[pid->id1,pna->name1,pad->address1] × PAT[pid->id2,pna->name2,pad->address2]}(address1=address2 ∧ id1<id2)}[name1,name2,address1]
+  - id: ra-pr-15
+    task: {en: "Lab 4: names of the doctors who have no patients yet (use a right antijoin).", cs: "Lab 4: jména doktorů, kteří ještě nemají pacienty (použij pravé antispojení)."}
+    solution: "{VIS!*>DOC}[DNA]"
+  - id: ra-pr-16
+    task:
+      en: "Lab 4: names and addresses of the patients with diagnosis D3 or D4 – without a natural join."
+      cs: "Lab 4: jména a adresy pacientů s diagnózou D3 nebo D4 – bez přirozeného spojení."
+    solution: "{pat×vis(dia='D3' ∨ dia='D4')}(pat.pid=vis.pid)[pna,pad]"
+  - id: ra-pr-17
+    task: {en: "Lab 4: the patients who visited all doctors.", cs: "Lab 4: pacienti, kteří navštívili všechny doktory."}
+    solution: "PAT*{VIS[PID,DID] ÷ DOC[DID]}"
+  - id: ra-pr-18
+    task:
+      en: "Lab 4: the patients who did not visit each doctor, including the patients without visits (names)."
+      cs: "Lab 4: pacienti, kteří nenavštívili každého doktora, včetně pacientů bez návštěv (jména)."
+    solution: "PAT[PNA] \\ {{PAT*VIS}[PNA,DID] ÷ DOC[DID]}"
+  - id: ra-pr-19
+    task: {en: "Lab 4: the patients who did not visit any orthopedist.", cs: "Lab 4: pacienti, kteří nenavštívili žádného ortopeda."}
+    solution: "PAT!<*{VIS*DOC(SPE='orthoped')}"
+  - id: ra-pr-20
+    task:
+      en: "Lab 4: the patient (all attributes) who visited all internists, together with the doctor and the visit (all attributes)."
+      cs: "Lab 4: pacient (všechny atributy), který navštívil všechny internisty, spolu s doktorem a návštěvou (všechny atributy)."
+    solution: "{{vis[pid,did]÷{Doc(spe='internist')}[did]}*pat}*vis*doc(spe='internist')"
+  - id: ra-pr-21
+    task:
+      en: "MidTermTest analogue: PIDs of the patients who visited a doctor on 24 March 1999."
+      cs: "Obdoba MidTermTestu: PID pacientů, kteří byli u lékaře 24. 3. 1999."
+    solution: "VIS(DVI='24.3.1999')[PID]"
+  - id: ra-pr-22
+    task:
+      en: "MidTermTest analogue: names and specializations of the doctors visited by the patient named ALLEN."
+      cs: "Obdoba MidTermTestu: jména a specializace doktorů, které navštívil pacient jménem ALLEN."
+    solution: "{{PAT * VIS * DOC}(PNA='ALLEN')}[DNA, SPE]"
+  - id: ra-pr-23
+    task:
+      en: "MidTermTest analogue: patients (all attributes) who have no visit – write it in two ways."
+      cs: "Obdoba MidTermTestu: pacienti (všechny atributy), kteří nemají žádnou návštěvu – zapiš to dvěma způsoby."
+    solution: "PAT !<* VIS"
+    note: {en: "Or `PAT \\ {PAT <* VIS}`.", cs: "Nebo `PAT \\ {PAT <* VIS}`."}
+  - id: ra-pr-24
+    task:
+      en: "MidTermTest analogue: doctors (all attributes) who treated a patient with diagnosis D4; use a Θ-semijoin with the visits whose column DID is renamed to DOCTOR."
+      cs: "Obdoba MidTermTestu: doktoři (všechny atributy), kteří ošetřili pacienta s diagnózou D4; použij Θ-polospojení s návštěvami, kde je sloupec DID přejmenovaný na DOCTOR."
+    solution: "DOC<DOC.DID=DOCTOR]VIS(DIA='D4')[DID->DOCTOR]"
+  - id: ra-pr-25
+    task:
+      en: "MidTermTest analogue: PIDs of the patients who visited each dentist."
+      cs: "Obdoba MidTermTestu: PID pacientů, kteří navštívili každého zubaře (dentist)."
+    solution: "VIS[PID,DID] ÷ DOC(SPE='dentist')[DID]"

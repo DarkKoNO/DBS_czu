@@ -1,0 +1,221 @@
+id: ra-relational-model
+group: ra-intro
+title: {en: "Relational model – basic concepts", cs: "Relační model – základní pojmy"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 2–14, 38–40"
+
+overview:
+  what:
+    en: "The relational data model (E. F. Codd, 1970) describes data as **relations** – sets of n-tuples over attributes with atomic values. Relational algebra (RA) is a set of operations on relations whose result is again a relation."
+    cs: "Relační datový model (E. F. Codd, 1970) popisuje data jako **relace** – množiny n-tic nad atributy s atomickými hodnotami. Relační algebra (RA) je sada operací nad relacemi, jejichž výsledkem je opět relace."
+  why:
+    en: "RA is the theoretical basis of SQL: the SELECT statement was designed after it. Whoever can write a query in RA understands what SQL really does – and many exam questions (none, only, all) are easier to think through in RA."
+    cs: "RA je teoretický základ SQL: příkaz SELECT byl navržen podle ní. Kdo umí napsat dotaz v RA, rozumí tomu, co SQL ve skutečnosti dělá – a řadu zkouškových otázek (žádný, pouze, všechny) je snazší promyslet v RA."
+  when:
+    en: "Read this page first – it explains the concepts (relation, schema, key, foreign key) used on every other RA page."
+    cs: "Tuto stránku si přečti jako první – vysvětluje pojmy (relace, schéma, klíč, cizí klíč), které používají všechny další stránky o RA."
+
+theory:
+  en: |
+    The relational data model was proposed by **E. F. Codd in 1970**. It is a formal abstraction of
+    "text files" (tables) and it brings:
+
+    - **query tools** – the relational calculus and the **relational algebra**,
+    - a methodology for **evaluating** the quality of a relational schema,
+    - a methodology for **designing** a high-quality schema (normalization, see *Advanced topics*).
+
+    ### Relation – concepts
+
+    | Concept | Meaning |
+    |---|---|
+    | attribute names | A1, A2, …, An |
+    | domain | Di = dom(Ai) – the set of allowed values of the attribute |
+    | n-tuple | (a1, a2, …, an) – one element of the relation (≈ one row) |
+    | **relation** | a set of n-tuples, a subset of D1 × D2 × … × Dn |
+    | relation name | R |
+    | relation schema | R(A1:D1, A2:D2, …, An:Dn), shortly R(A) |
+
+    **1NF (first normal form):** the domain of every attribute contains only **atomic** (indivisible)
+    values and every attribute of an n-tuple holds a single value of that domain. A relational table cannot
+    have a multivalued attribute ("actors: Brando, Pacino").
+
+    Intuitively (but not exactly): *relation ≈ table*, *relation schema ≈ table header*.
+
+    ### Relation vs. database table
+
+    A relation is a **set**, so
+
+    - there are **no duplicate n-tuples** (a table in SQL can have the same row twice),
+    - the **order** of n-tuples (and of attributes) does not matter – rows are accessed by their
+      **content**, not by their position,
+    - the result of a query does not depend on how the data are physically stored.
+
+    The lecture asks how to store more actors of one movie. Several attributes `Actor1, Actor2` – what
+    about three actors, and empty columns otherwise? A multivalued attribute – not allowed (not in 1NF).
+    More rows for one movie (`Movie(NameM, Actor, Year)`) – redundancy and update anomalies (not in 2NF).
+    The clean solution comes in the lecture on normalization.
+
+    ### Keys and integrity constraints
+
+    Only "correct data" may get into a relation. Integrity constraints (IC) say which n-tuples are
+    acceptable:
+
+    - **IC 1 – primary key** (underlined in the schema): the values of the key identify an n-tuple. Other
+      candidate keys are *alternative keys*.
+    - **IC 2 – foreign key**: values of attributes of one relation must exist in another relation. In RA it is
+      written as an **inclusion** of two projections:
+
+    ```ra
+    Has_at_program[NameM] ⊆ Movie[NameM]
+    Has_at_program[NameC] ⊆ Cinema[NameC]
+    ```
+
+    - other (application) constraints, e.g. *at most 2 performances per week in one cinema*, *one movie in at
+      most 3 cinemas*.
+
+    The operations that change data (insert, delete, update an n-tuple) must check the declared IC.
+    Queries can be written in **relational algebra**, **relational calculus** or **SQL**.
+
+    ### Characteristics of relational algebra
+
+    - It deals **only with selecting data** – not with DML (insert/update/delete) or DDL.
+    - An expression consists of **operations and operands**; the operand is always a **whole relation** and
+      the result is again a relation, so queries can be **chained**.
+    - The result is a set – duplicates disappear by themselves. That is why every SQL translation uses
+      `SELECT DISTINCT`.
+    - RA is a "higher" (declarative) language: we say **what** the result should be, not **how** to get it
+      (unlike a 3GL such as C or Java).
+    - A query language that can express everything RA can is **relationally complete**. SQL SELECT is;
+      form languages and graphical languages are not.
+    - RA was the model for SQL SELECT, but SQL is more expressive today: aggregation (AVG, SUM …), ordering,
+      outer joins, nested queries – none of that exists in RA.
+
+    ### Minimal set of operations
+
+    `{×, selection, projection, →, ∪, \}` – every other operation (natural join, Θ-join, intersection,
+    semijoin, antijoin, division) can be expressed with these six. For example a Θ-join is a product followed
+    by a selection, a natural join is a product, a selection and a projection.
+
+    ### How RA is practised in this course
+
+    In the labs we write RA in the **RA Query editor** on the DBS portal (dbsportal.cz) – a tool developed by
+    students of FIT CTU that translates RA to SQL and runs it. This site uses **exactly the same notation**
+    and the same database *hospital*, and it also shows the SQL translation of every expression. Textbook
+    symbols (σ, π, ρ, ⋈, ⋉, ▷) are not used in the course and the tool does not accept them.
+  cs: |
+    Relační datový model navrhl **E. F. Codd v roce 1970**. Je to formální abstrakce „textových souborů“
+    (tabulek) a přináší:
+
+    - **dotazovací nástroje** – relační kalkul a **relační algebru**,
+    - metodiku pro **hodnocení** kvality relačního schématu,
+    - metodiku pro **návrh** kvalitního schématu (normalizace, viz *Pokročilé DBS*).
+
+    ### Relace – pojmy
+
+    | Pojem | Význam |
+    |---|---|
+    | jména atributů | A1, A2, …, An |
+    | doména | Di = dom(Ai) – množina povolených hodnot atributu |
+    | n-tice | (a1, a2, …, an) – jeden prvek relace (≈ jeden řádek) |
+    | **relace** | množina n-tic, podmnožina D1 × D2 × … × Dn |
+    | jméno relace | R |
+    | schéma relace | R(A1:D1, A2:D2, …, An:Dn), zkráceně R(A) |
+
+    **1NF (první normální forma):** doména každého atributu obsahuje jen **atomické** (nedělitelné)
+    hodnoty a každý atribut n-tice má jedinou hodnotu z této domény. Relační tabulka nesmí mít vícehodnotový
+    atribut („herci: Brando, Pacino“).
+
+    Intuitivně (ale ne přesně): *relace ≈ tabulka*, *schéma relace ≈ záhlaví tabulky*.
+
+    ### Relace vs. databázová tabulka
+
+    Relace je **množina**, proto
+
+    - v ní **nejsou duplicitní n-tice** (tabulka v SQL může mít stejný řádek dvakrát),
+    - **nezáleží na pořadí** n-tic (ani atributů) – k řádkům se přistupuje podle **obsahu**, ne podle pozice,
+    - výsledek dotazu nezávisí na tom, jak jsou data fyzicky uložená.
+
+    Přednáška se ptá, jak uložit více herců jednoho filmu. Několik atributů `Actor1, Actor2` – co když jsou
+    herci tři, a jinak prázdné sloupce? Vícehodnotový atribut – není dovolen (není v 1NF). Více řádků pro
+    jeden film (`Movie(NameM, Actor, Year)`) – redundance a aktualizační anomálie (není v 2NF). Čisté řešení
+    přinese přednáška o normalizaci.
+
+    ### Klíče a integritní omezení
+
+    Do relace se smí dostat jen „správná data“. Integritní omezení (IO) říkají, které n-tice jsou přípustné:
+
+    - **IO 1 – primární klíč** (ve schématu podtržený): hodnoty klíče identifikují n-tici. Další kandidátní
+      klíče jsou *alternativní klíče*.
+    - **IO 2 – cizí klíč**: hodnoty atributů jedné relace musí existovat v jiné relaci. V RA se zapisuje jako
+      **inkluze** dvou projekcí:
+
+    ```ra
+    Has_at_program[NameM] ⊆ Movie[NameM]
+    Has_at_program[NameC] ⊆ Cinema[NameC]
+    ```
+
+    - další (aplikační) omezení, např. *v kině nejvýš 2 představení týdně*, *jeden film nejvýš ve 3 kinech*.
+
+    Operace, které data mění (vložení, smazání, změna n-tice), musí deklarovaná IO kontrolovat. Dotazy lze
+    psát v **relační algebře**, v **relačním kalkulu** nebo v **SQL**.
+
+    ### Vlastnosti relační algebry
+
+    - Řeší **jen výběr dat** – ne DML (insert/update/delete) ani DDL.
+    - Výraz se skládá z **operací a operandů**; operandem je vždy **celá relace** a výsledkem je opět
+      relace, takže dotazy lze **řetězit**.
+    - Výsledek je množina – duplicity zmizí samy. Proto každý překlad do SQL používá `SELECT DISTINCT`.
+    - RA je „vyšší“ (deklarativní) jazyk: říkáme, **co** má být výsledkem, ne **jak** ho získat (na rozdíl
+      od 3GL jako C nebo Java).
+    - Dotazovací jazyk, který umí vyjádřit vše, co RA, je **relačně úplný**. SQL SELECT je; formulářové
+      a grafické jazyky nejsou.
+    - RA byla vzorem pro SQL SELECT, SQL je ale dnes silnější: agregace (AVG, SUM …), řazení, vnější
+      spojení, vnořené dotazy – nic z toho RA nemá.
+
+    ### Minimální množina operací
+
+    `{×, selekce, projekce, →, ∪, \}` – všechny ostatní operace (přirozené spojení, Θ-spojení,
+    průnik, polospojení, antispojení, dělení) lze vyjádřit pomocí těchto šesti. Například Θ-spojení je
+    součin a za ním selekce, přirozené spojení je součin, selekce a projekce.
+
+    ### Jak se RA v kurzu procvičuje
+
+    Na cvičeních píšeme RA v **RA Query editoru** na DBS portálu (dbsportal.cz) – nástroji, který vyvinuli
+    studenti FIT ČVUT a který RA překládá do SQL a spouští. Tento web používá **přesně stejnou notaci**
+    a stejnou databázi *hospital* a ke každému výrazu ukazuje i jeho překlad do SQL. Učebnicové symboly
+    (σ, π, ρ, ⋈, ⋉, ▷) se v kurzu nepoužívají a nástroj je nezná.
+
+examples:
+  - id: ra-model-1
+    title: {en: "A foreign key as an inclusion", cs: "Cizí klíč jako inkluze"}
+    task:
+      en: "Check that every patient in the visits ([[vis]]) exists in the table of patients ([[pat]]) – the foreign key `VIS[PID] ⊆ PAT[PID]`."
+      cs: "Ověřte, že každý pacient z návštěv ([[vis]]) existuje v tabulce pacientů ([[pat]]) – cizí klíč `VIS[PID] ⊆ PAT[PID]`."
+    ra: VIS[PID] ⊆ PAT[PID]
+    rows: 1
+    after:
+      en: |
+        `⊆` is not a query operation, it is a **test** whether one relation is a subset of another. The result
+        is TRUE or FALSE. The editor translates it to `NOT EXISTS (left EXCEPT right)`. `⊂` (proper subset)
+        additionally requires that the relations are not equal. Try `PAT[PID] ⊆ VIS[PID]` – it is FALSE,
+        because patient 8 (CLARK) has no visit.
+      cs: |
+        `⊆` není operace dotazu, ale **test**, zda je jedna relace podmnožinou druhé. Výsledek je TRUE nebo
+        FALSE. Editor ho překládá na `NOT EXISTS (levá EXCEPT pravá)`. `⊂` (vlastní podmnožina) navíc
+        vyžaduje, aby si relace nebyly rovny. Zkus `PAT[PID] ⊆ VIS[PID]` – vyjde FALSE, protože pacient 8
+        (CLARK) nemá žádnou návštěvu.
+    boxes:
+      - type: warning
+        text:
+          en: "The lecture uses ⊆ only to **write down** foreign keys. How (and whether) the RA Query editor on the DBS portal evaluates ⊆ and ⊂ is not described in the course materials – here it is implemented as an inclusion test. Do not use it in the test answers as a query."
+          cs: "Přednáška používá ⊆ jen k **zápisu** cizích klíčů. Jak (a zda vůbec) ⊆ a ⊂ vyhodnocuje RA Query editor na DBS portálu, materiály kurzu nepopisují – tady je implementováno jako test inkluze. V testu ho jako dotaz nepoužívej."
+
+exercises:
+  - id: ra-model-ex-1
+    task:
+      en: "Write the second foreign key of [[vis]] (to the doctors) as an inclusion and run it."
+      cs: "Zapiš druhý cizí klíč tabulky [[vis]] (na doktory) jako inkluzi a spusť ho."
+    solution: VIS[DID] ⊆ DOC[DID]
+    hint: {en: "Project both relations on DID.", cs: "Obě relace promítni na DID."}

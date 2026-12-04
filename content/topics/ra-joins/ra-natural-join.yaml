@@ -1,0 +1,172 @@
+id: ra-natural-join
+group: ra-joins
+title: {en: "Natural join R*S", cs: "Přirozené spojení R*S"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 22–24; Lab 3, Lab 4; study text 5.2"
+
+overview:
+  what:
+    en: "The natural join `R*S` pairs n-tuples that have equal values in **all attributes with the same name**. The common attribute is in the result only once."
+    cs: "Přirozené spojení `R*S` páruje n-tice, které mají stejné hodnoty ve **všech stejnojmenných atributech**. Společný atribut je ve výsledku jen jednou."
+  why:
+    en: "Information we want is often in two tables: the name of a patient in PAT, the diagnosis in VIS. To say \"what is the name of the patient with diagnosis D3\", the rows must be paired."
+    cs: "Informace, kterou chceme, často leží ve dvou tabulkách: jméno pacienta v PAT, diagnóza ve VIS. Abychom řekli „jak se jmenuje pacient s diagnózou D3“, musíme řádky spárovat."
+  when:
+    en: "When the result needs data from both relations and they are connected by attributes with the same name (a foreign key PID, DID)."
+    cs: "Když výsledek potřebuje data z obou relací a ty jsou propojené stejnojmennými atributy (cizí klíč PID, DID)."
+
+theory:
+  en: |
+    `PAT*VIS` attaches to every patient his visits (equal PID), `VIS*DOC` attaches to every visit its doctor
+    (equal DID).
+
+    ```ra
+    R * S                        -- SQL: NATURAL JOIN
+    R * S = {R × S}(R.B = S.B)[A, B, C]     -- product + selection on equality + projection
+    ```
+
+    R(A, B) and S(B, C) have the common attribute B:
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- *
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R * S: A, B, C
+    a1, b1, c1
+    a1, b1, c2
+    a3, b1, c1
+    a3, b1, c2
+    ```
+
+    a1 has B = b1 and S has two rows with b1 → a1 is in the result twice (with c1 and c2). The same for a3.
+    a2 has b2, which is not in S → a2 disappears. The row (b3, c3) of S has no partner in R → it disappears too.
+
+    Consequences: **whoever has no partner disappears** from the result (on both sides). **Whoever has more
+    partners appears more times.**
+  cs: |
+    `PAT*VIS` ke každému pacientovi „přilepí“ jeho návštěvy (shoda v PID), `VIS*DOC` ke každé návštěvě jejího
+    doktora (shoda v DID).
+
+    ```ra
+    R * S                        -- SQL: NATURAL JOIN
+    R * S = {R × S}(R.B = S.B)[A, B, C]     -- součin + selekce na rovnost + projekce
+    ```
+
+    R(A, B) a S(B, C) mají společný atribut B:
+
+    ```rel
+    R: A, B
+    a1, b1
+    a2, b2
+    a3, b1
+    --- *
+    S: B, C
+    b1, c1
+    b1, c2
+    b3, c3
+    --- =
+    R * S: A, B, C
+    a1, b1, c1
+    a1, b1, c2
+    a3, b1, c1
+    a3, b1, c2
+    ```
+
+    a1 má B = b1 a v S jsou dva řádky s b1 → a1 je ve výsledku dvakrát (s c1 i c2). Totéž a3. a2 má b2,
+    které v S není → a2 zmizí. Řádek (b3, c3) ze S nemá partnera v R → také zmizí.
+
+    Důsledky: **kdo nemá partnera, z výsledku zmizí** (na obou stranách). **Kdo má víc partnerů, objeví se
+    víckrát.**
+
+boxes:
+  - type: warning
+    title: {en: "All attributes with the same name", cs: "Všechny stejnojmenné atributy"}
+    text:
+      en: "A natural join joins on **all** attributes with the same name. In the hospital database it is fine (PAT–VIS only PID, VIS–DOC only DID). If two tables had an attribute of the same name \"by chance\" (e.g. DATE or NAME), the join would require equality also there and would silently return fewer rows. Project such attributes away or rename them first."
+      cs: "Přirozené spojení spojuje přes **všechny** stejnojmenné atributy. V databázi hospital je to v pořádku (PAT–VIS jen PID, VIS–DOC jen DID). Kdyby ale dvě tabulky měly atribut stejného jména „náhodou“ (např. DATE nebo NAME), spojení by vyžadovalo shodu i v něm a tiše by vrátilo méně řádků. Takové atributy předem odprojektuj nebo přejmenuj."
+
+examples:
+  - id: ra-nat-1
+    title: {en: "Patients and their visits", cs: "Pacienti a jejich návštěvy"}
+    task:
+      en: "For each of the patients WARD, JAMES and CLARK list his visits: PID, name, doctor (DID) and diagnosis."
+      cs: "Ke každému z pacientů WARD, JAMES a CLARK vypište jeho návštěvy: PID, jméno, doktora (DID) a diagnózu."
+    intro:
+      en: "**Reasoning:** rows \"patient + his visit\" with data of both tables → [[pat]] (PID, PNA) and [[vis]] (PID, DID, DIA), the common column is PID → two cut-outs and the natural join `*`. The cut-out of visits deliberately contains a visit of patient 6 (ADAMS), who is not among the patients."
+      cs: "**Úvaha:** řádky „pacient + jeho návštěva“ s údaji z obou tabulek → [[pat]] (PID, PNA) a [[vis]] (PID, DID, DIA), společný sloupec je PID → dva výřezy a přirozené spojení `*`. Ve výřezu návštěv je schválně i návštěva pacienta 6 (ADAMS), který mezi pacienty není."
+    ra: |
+      P := PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA]
+      V := VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]
+      P * V
+    rows: 4
+    variants:
+      - ra: "PAT(PID=2 ∨ PID=7 ∨ PID=8)[PID,PNA] * VIS(PID=2 ∨ PID=6 ∨ PID=7)[PID,DID,DIA]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: |
+        1. WARD (PID 2): V has one row with PID 2 → one row of the result.
+        2. JAMES (PID 7): V has three of his visits → JAMES is in the result three times.
+        3. CLARK (PID 8): nothing in V → CLARK is not in the result. Likewise the visit of patient 6 – it has no
+           partner in P.
+
+        If we wanted CLARK too, a natural join is not enough (RA has no outer join).
+      cs: |
+        1. WARD (PID 2): ve V je jeden řádek s PID 2 → jeden řádek výsledku.
+        2. JAMES (PID 7): ve V jsou tři jeho návštěvy → JAMES je ve výsledku třikrát.
+        3. CLARK (PID 8): ve V nic → CLARK ve výsledku není. Stejně tak návštěva pacienta 6 – v P nemá partnera.
+
+        Kdybychom chtěli i CLARKa, přirozené spojení nestačí (RA nemá vnější spojení).
+  - id: ra-nat-2
+    title: {en: "PAT and VIS (Lab 3)", cs: "PAT a VIS (Lab 3)"}
+    task: {en: "Patients and visits – all attributes.", cs: "Pacienti a návštěvy – všechny atributy."}
+    ra: PAT*VIS
+    rows: 24
+  - id: ra-nat-3
+    title: {en: "Doctors of patient SCOTT (Lab 4)", cs: "Doktoři pacienta SCOTT (Lab 4)"}
+    task: {en: "DIDs of the doctors visited by patient SCOTT.", cs: "DID doktorů, které navštívil pacient SCOTT."}
+    ra: "{PAT(pna='SCOTT')*VIS}[did]"
+    rows: 3
+  - id: ra-nat-4
+    title: {en: "Internists of patient SCOTT (Lab 4)", cs: "Internisté pacienta SCOTT (Lab 4)"}
+    task: {en: "Names of the internists visited by patient SCOTT.", cs: "Jména internistů, které navštívil pacient SCOTT."}
+    ra: "{{PAT(pna='SCOTT')*VIS}*DOC(spe='internist')}[dna]"
+    rows: 1
+    after:
+      en: "Result: Smith. `PAT(pna='SCOTT')*VIS` gives 4 visits of SCOTT (doctors 2, 4, 5); the join with `DOC(spe='internist')` (doctors 3 and 4) keeps only the visits at doctor 4 = Smith."
+      cs: "Výsledek: Smith. `PAT(pna='SCOTT')*VIS` dá 4 návštěvy SCOTTa (doktoři 2, 4, 5); spojení s `DOC(spe='internist')` (doktoři 3 a 4) nechá jen návštěvy u doktora 4 = Smith."
+  - id: ra-nat-5
+    title: {en: "Patients of doctor Jones (Lab 4)", cs: "Pacienti doktora Jonese (Lab 4)"}
+    task: {en: "Names and addresses of the patients visited by doctor Jones.", cs: "Jména a adresy pacientů doktora Jonese."}
+    ra: "{PAT*{VIS*DOC(dna='Jones')}}[pna,pad]"
+    rows: 3
+  - id: ra-nat-6
+    title: {en: "Doctors who already had patients (Lab 4)", cs: "Doktoři, kteří už měli pacienty (Lab 4)"}
+    task: {en: "Names of the doctors who already had patients.", cs: "Jména doktorů, kteří už měli pacienty."}
+    ra: "{VIS*DOC}[DNA]"
+    rows: 5
+
+exercises:
+  - id: ra-nat-ex-1
+    task:
+      en: "Names of the patients who had diagnosis D3."
+      cs: "Jména pacientů, kteří měli diagnózu D3."
+    solution: "{PAT*VIS(DIA='D3')}[PNA]"
+  - id: ra-nat-ex-2
+    task:
+      en: "Specializations of the doctors visited by patient ALLEN."
+      cs: "Specializace doktorů, které navštívil pacient ALLEN."
+    solution: "{PAT(PNA='ALLEN')*VIS*DOC}[SPE]"
+  - id: ra-nat-ex-3
+    task:
+      en: "Pairs (patient name, doctor name) of all visits with diagnosis D1."
+      cs: "Dvojice (jméno pacienta, jméno doktora) všech návštěv s diagnózou D1."
+    solution: "{PAT*VIS(DIA='D1')*DOC}[PNA,DNA]"

@@ -1,0 +1,130 @@
+id: ra-cheat-sheet
+group: ra-summary
+title: {en: "Summary and cheat sheet", cs: "Shrnutí a tahák"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slide 40; study text 10"
+
+overview:
+  what:
+    en: "Everything about relational algebra on one page: what to remember, the notation, the patterns of questions and the SQL equivalents."
+    cs: "Všechno o relační algebře na jedné stránce: co si zapamatovat, notace, vzory otázek a ekvivalenty v SQL."
+  why:
+    en: "Before the midterm and the exam it is useful to see all operations and patterns side by side – most mistakes come from confusing similar patterns (none × some … not × all)."
+    cs: "Před midtermem a zkouškou se hodí vidět všechny operace a vzory vedle sebe – většina chyb vzniká záměnou podobných vzorů (žádný × některý ne × všechny)."
+  when:
+    en: "For revision and as a reference while solving the practice queries."
+    cs: "Na opakování a jako přehled při řešení procvičovacích dotazů."
+
+theory:
+  en: |
+    ### What to remember (lecture, slide 40)
+
+    - A **relation is a set** of n-tuples; attributes are atomic (1NF); a foreign key is written `R[A] ⊆ S[B]`.
+    - Integrity constraints: keys (primary, alternative) and foreign keys.
+    - **Selection** `R(…)` chooses rows, **projection** `R[…]` columns, **renaming** `R[A->B]` renames inside a
+      projection.
+    - Selection and projection bind only to the operand right before them; apply them to the result of a binary
+      operation through `{ }`.
+    - **Set operations** `∪ ∩ \` need compatible schemas → project first; `×` creates the universe.
+    - **Semijoin** `<*` = "those who have something" (∃); **antijoin** `!<*` = "those who have nothing" (¬∃),
+      `R!<*S = R\{R<*S}`.
+    - Make a **negation** by a difference or an antijoin, not by a condition `!=`. Distinguish ¬∃ (none) and ∃¬
+      (some … not) and whether entities without a relationship belong to the result.
+    - **∀** (all) = division `÷` or a double negation; in a division project both sides, the result has only the
+      "extra" attributes.
+    - RA is only a query language (not DML/DDL), it has no aggregation, ordering or outer joins.
+
+    ### Notation
+
+    | | | | |
+    |---|---|---|---|
+    | `R(p)` selection | `R[A,B]` projection | `R[A->X]` renaming | `{ }` grouping |
+    | `R*S` natural join | `R<*S` `R*>S` semijoin | `R!<*S` `R!*>S` antijoin | `R×S` product |
+    | `R[p]S` Θ-join | `R<p]S` `R[p>S` Θ-semijoin | `R!<p]S` `R![p>S` Θ-antijoin | `R÷S` division |
+    | `R∪S` union | `R∩S` intersection | `R\S` difference | `X := …` step |
+    | `∧ ∨ ¬` | `= != < > <= >=` | `'text'`, `'1.1.1920'` | `"TWO WORDS"` |
+
+    ### Patterns of questions
+
+    | Question | Pattern | Hospital |
+    |---|---|---|
+    | at least one (∃) | join + projection / semijoin | `{VIS*DOC(SPE='orthoped')}[PID]` |
+    | none (¬∃), incl. without a relationship | all minus ∃ / antijoin | `PAT!<*{VIS*DOC(SPE='orthoped')}` |
+    | none, only with a relationship | `VIS[key]` minus ∃ | `VIS[PID] \ {VIS*DOC(SPE='orthoped')}[PID]` |
+    | some … not (∃¬) | (universe minus reality)[key] | `{PAT[PID] × DOC(SPE='orthoped')[DID] \ VIS[PID,DID]}[PID]` |
+    | only | have X minus have other than X | `VIS[PID] \ {VIS[PID,DID] !<* DOC(DNA='Jones')[DID]}[PID]` |
+    | all (∀) | division / double negation | `VIS[PID,DID] ÷ DOC(SPE='orthoped')[DID]` |
+    | not all | all minus division | `PAT[PID] \ {VIS[PID,DID] ÷ DOC[DID]}` |
+
+    ### RA → SQL
+
+    | RA | SQL |
+    |---|---|
+    | every result | `SELECT DISTINCT` |
+    | `R(p)` | `WHERE p` |
+    | `R[A->X]` | `SELECT A AS X` |
+    | `R*S` | `NATURAL JOIN` (or `JOIN … USING`) |
+    | `R[p]S`, `R×S` | `JOIN … ON p`, `CROSS JOIN` |
+    | `R<*S`, `R!<*S` | `WHERE EXISTS (…)`, `WHERE NOT EXISTS (…)` |
+    | `∪ ∩ \` | `UNION`, `INTERSECT`, `EXCEPT` (Oracle `MINUS`) |
+    | `R÷S` | double `NOT EXISTS` |
+    | `X := …` | `WITH X AS (…)` |
+
+    More on the translation: the page *Relational algebra → SQL* in the section SQL.
+  cs: |
+    ### Co si zapamatovat (přednáška, slajd 40)
+
+    - **Relace je množina** n-tic; atributy jsou atomické (1NF); cizí klíč zapisujeme `R[A] ⊆ S[B]`.
+    - Integritní omezení: klíče (primární, alternativní) a cizí klíče.
+    - **Selekce** `R(…)` vybírá řádky, **projekce** `R[…]` sloupce, **přejmenování** `R[A->B]` přejmenovává
+      uvnitř projekce.
+    - Selekce a projekce se vážou jen k operandu před nimi; na výsledek binární operace je aplikuj přes `{ }`.
+    - **Množinové operace** `∪ ∩ \` vyžadují kompatibilní schémata → nejdřív promítnout; `×` vytváří
+      universum.
+    - **Polospojení** `<*` = „ti, kteří něco mají“ (∃); **antispojení** `!<*` = „ti, kteří nic nemají“ (¬∃),
+      `R!<*S = R\{R<*S}`.
+    - **Negaci** dělej rozdílem nebo antispojením, ne podmínkou `!=`. Rozlišuj ¬∃ (žádný) a ∃¬ (některý ne)
+      a zda patří do výsledku entity bez vztahu.
+    - **∀** (všechny) = dělení `÷` nebo dvojitá negace; u dělení obě strany promítni, výsledek má jen
+      „přebývající“ atributy.
+    - RA je jen dotazovací jazyk (ne DML/DDL), nemá agregace, řazení ani vnější spojení.
+
+    ### Notace
+
+    | | | | |
+    |---|---|---|---|
+    | `R(p)` selekce | `R[A,B]` projekce | `R[A->X]` přejmenování | `{ }` seskupení |
+    | `R*S` přirozené spojení | `R<*S` `R*>S` polospojení | `R!<*S` `R!*>S` antispojení | `R×S` součin |
+    | `R[p]S` Θ-spojení | `R<p]S` `R[p>S` Θ-polospojení | `R!<p]S` `R![p>S` Θ-antispojení | `R÷S` dělení |
+    | `R∪S` sjednocení | `R∩S` průnik | `R\S` rozdíl | `X := …` krok |
+    | `∧ ∨ ¬` | `= != < > <= >=` | `'text'`, `'1.1.1920'` | `"DVĚ SLOVA"` |
+
+    ### Vzory otázek
+
+    | Otázka | Vzor | Hospital |
+    |---|---|---|
+    | aspoň jeden (∃) | spojení + projekce / polospojení | `{VIS*DOC(SPE='orthoped')}[PID]` |
+    | žádný (¬∃), i bez vztahu | všichni minus ∃ / antispojení | `PAT!<*{VIS*DOC(SPE='orthoped')}` |
+    | žádný, jen se vztahem | `VIS[klíč]` minus ∃ | `VIS[PID] \ {VIS*DOC(SPE='orthoped')}[PID]` |
+    | některý ne (∃¬) | (universum minus realita)[klíč] | `{PAT[PID] × DOC(SPE='orthoped')[DID] \ VIS[PID,DID]}[PID]` |
+    | pouze | mají X minus mají jiné než X | `VIS[PID] \ {VIS[PID,DID] !<* DOC(DNA='Jones')[DID]}[PID]` |
+    | všechny (∀) | dělení / dvojitá negace | `VIS[PID,DID] ÷ DOC(SPE='orthoped')[DID]` |
+    | ne všechny | všichni minus dělení | `PAT[PID] \ {VIS[PID,DID] ÷ DOC[DID]}` |
+
+    ### RA → SQL
+
+    | RA | SQL |
+    |---|---|
+    | každý výsledek | `SELECT DISTINCT` |
+    | `R(p)` | `WHERE p` |
+    | `R[A->X]` | `SELECT A AS X` |
+    | `R*S` | `NATURAL JOIN` (nebo `JOIN … USING`) |
+    | `R[p]S`, `R×S` | `JOIN … ON p`, `CROSS JOIN` |
+    | `R<*S`, `R!<*S` | `WHERE EXISTS (…)`, `WHERE NOT EXISTS (…)` |
+    | `∪ ∩ \` | `UNION`, `INTERSECT`, `EXCEPT` (Oracle `MINUS`) |
+    | `R÷S` | dvojité `NOT EXISTS` |
+    | `X := …` | `WITH X AS (…)` |
+
+    Více o překladu: stránka *Relační algebra → SQL* v sekci SQL.

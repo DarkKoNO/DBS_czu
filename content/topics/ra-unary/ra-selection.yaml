@@ -1,0 +1,153 @@
+id: ra-selection
+group: ra-unary
+title: {en: "Selection R(condition)", cs: "Selekce R(podmínka)"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slide 20; Lab 3, Lab 4; study text 4.2"
+
+overview:
+  what:
+    en: "Selection (restriction) `R(condition)` keeps only the n-tuples that satisfy the condition; all attributes stay."
+    cs: "Selekce (restrikce) `R(podmínka)` ponechá jen n-tice, které splňují podmínku; všechny atributy zůstanou."
+  why:
+    en: "It is the WHERE of relational algebra – it chooses which rows we are interested in (orthopedists, visits with diagnosis D1, patients born before 1920)."
+    cs: "Je to WHERE relační algebry – vybírá, které řádky nás zajímají (ortopedi, návštěvy s diagnózou D1, pacienti narození před rokem 1920)."
+  when:
+    en: "Whenever a condition concerns a single row. Conditions about more rows at once (\"had D1 and D2\", \"never had D1\") need set operations, not a selection."
+    cs: "Kdykoli se podmínka týká jednoho řádku. Podmínky o více řádcích najednou („měl D1 i D2“, „nikdy neměl D1“) potřebují množinové operace, ne selekci."
+
+theory:
+  en: |
+    The condition compares an attribute with a constant or with another attribute (`= != < > <= >=`) and
+    conditions can be combined with `∧` (and), `∨` (or), `¬` (not).
+
+    ```ra
+    R(condition)                 -- SQL: SELECT DISTINCT * FROM R WHERE condition
+    R(φ) =def {u | u ∈ R ∧ φ(u)}
+    ```
+
+    Selection is typically combined with projection – first the selection (which rows), then the projection
+    (which columns): `R(condition)[A,B]`.
+
+    ```rel
+    R: A, B, C
+    a1, b1, c1
+    a2, b1, c2
+    a3, b2, c1
+    ---
+    R(B='b1'): A, B, C
+    a1, b1, c1
+    a2, b1, c2
+    ---
+    R(B='b1' ∧ C='c1'): A, B, C
+    a1, b1, c1
+    ```
+
+    **Important:** the condition is evaluated for **every row separately**. A selection can never find out
+    anything about "more rows at once" – e.g. "the patient had D1 and also D2" or "the patient never had D1".
+    `VIS(DIA='D1' ∧ DIA='D2')` is always empty (one row cannot have two diagnoses) and `VIS(DIA!='D1')` is not
+    "never had D1". That is what set operations are for (pages *Intersection* and *Negation and quantifiers*).
+  cs: |
+    Podmínka porovnává atribut s konstantou nebo s jiným atributem (`= != < > <= >=`) a podmínky lze
+    kombinovat spojkami `∧` (a), `∨` (nebo), `¬` (ne).
+
+    ```ra
+    R(podmínka)                  -- SQL: SELECT DISTINCT * FROM R WHERE podmínka
+    R(φ) =def {u | u ∈ R ∧ φ(u)}
+    ```
+
+    Selekci typicky kombinujeme s projekcí – nejprve selekce (které řádky), pak projekce (které sloupce):
+    `R(podmínka)[A,B]`.
+
+    ```rel
+    R: A, B, C
+    a1, b1, c1
+    a2, b1, c2
+    a3, b2, c1
+    ---
+    R(B='b1'): A, B, C
+    a1, b1, c1
+    a2, b1, c2
+    ---
+    R(B='b1' ∧ C='c1'): A, B, C
+    a1, b1, c1
+    ```
+
+    **Důležité:** podmínka se vyhodnocuje **pro každý řádek zvlášť**. Selekce tedy nikdy nezjistí nic
+    o „více řádcích najednou“ – např. „pacient měl D1 i D2“ nebo „pacient nikdy neměl D1“.
+    `VIS(DIA='D1' ∧ DIA='D2')` je vždy prázdná (jeden řádek nemůže mít dvě diagnózy) a `VIS(DIA!='D1')` není
+    „nikdy neměl D1“. Na to jsou množinové operace (stránky *Průnik* a *Negace a kvantifikátory*).
+
+examples:
+  - id: ra-sel-1
+    title: {en: "Names of orthopedists", cs: "Jména ortopedů"}
+    task: {en: "List the names of the orthopedists.", cs: "Vypište jména ortopedů."}
+    intro:
+      en: "**Reasoning:** names of doctors with specialization orthoped → table [[doc]], SPE for the condition, DNA for the result → selection `(SPE='orthoped')`, then projection `[DNA]`."
+      cs: "**Úvaha:** jména doktorů se specializací orthoped → tabulka [[doc]], SPE pro podmínku, DNA do výsledku → selekce `(SPE='orthoped')`, potom projekce `[DNA]`."
+    ra: |
+      O := DOC(SPE='orthoped')
+      O[DNA]
+    rows: 2
+    variants:
+      - ra: "{DOC(SPE='orthoped')}[DNA]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "DOC(SPE='orthoped')[DNA]"
+        note: {en: "the brackets are not needed – the selection is applied first", cs: "závorky nejsou nutné – selekce se provede dřív"}
+    after:
+      en: "The selection keeps 2 rows of 6, the projection takes only the name: Blake, King. The value `'orthoped'` must be written exactly as it is stored (lower case, in apostrophes)."
+      cs: "Selekce nechá 2 řádky ze 6, projekce z nich vezme jen jméno: Blake, King. Hodnota `'orthoped'` musí být napsaná přesně tak, jak je uložena (malými písmeny, v apostrofech)."
+  - id: ra-sel-2
+    title: {en: "Patient JAMES (Lab 3)", cs: "Pacient JAMES (Lab 3)"}
+    task: {en: "Name and ID of the patient JAMES.", cs: "Jméno a ID pacienta JAMES."}
+    ra: "PAT(PNA='JAMES')[PNA,PID]"
+    rows: 1
+  - id: ra-sel-3
+    title: {en: "Doctors named King (Lab 3)", cs: "Doktoři jménem King (Lab 3)"}
+    task: {en: "All doctors named King (all attributes).", cs: "Všichni doktoři se jménem King (všechny atributy)."}
+    ra: "DOC(DNA='King')"
+    rows: 1
+  - id: ra-sel-4
+    title: {en: "OR in a condition (Lab 3)", cs: "NEBO v podmínce (Lab 3)"}
+    task: {en: "PIDs of the patients ALLEN or MARTIN.", cs: "PID pacientů ALLEN nebo MARTIN."}
+    ra: "{PAT(PNA='ALLEN' ∨ PNA='MARTIN')}[PID]"
+    rows: 2
+  - id: ra-sel-5
+    title: {en: "Date and brackets in a condition (Lab 3)", cs: "Datum a závorky v podmínce (Lab 3)"}
+    task:
+      en: "DIDs from the visits on 06/12/1995 with diagnosis D2 or D1."
+      cs: "DID z návštěv 06/12/1995 s diagnózou D2 nebo D1."
+    ra: "VIS(dvi='06/12/1995 00:00:00' ∧ (dia='D2' ∨ dia='D1'))[did]"
+    rows: 1
+    after:
+      en: "Result: doctor 3 (the visit of TURNER at Ford on 1995-06-12, diagnosis D2). The date `'06/12/1995 00:00:00'` is month/day/year. The round brackets around `dia='D2' ∨ dia='D1'` are necessary – ∧ binds more strongly than ∨."
+      cs: "Výsledek: doktor 3 (návštěva TURNERa u Forda 1995-06-12, diagnóza D2). Datum `'06/12/1995 00:00:00'` je ve tvaru měsíc/den/rok. Kulaté závorky kolem `dia='D2' ∨ dia='D1'` jsou nutné – ∧ váže silněji než ∨."
+  - id: ra-sel-6
+    title: {en: "Comparing dates (Lab 4)", cs: "Porovnání dat (Lab 4)"}
+    task:
+      en: "Names and addresses of the patients born before 1920 (date format DD.MM.YYYY)."
+      cs: "Jména a adresy pacientů narozených před rokem 1920 (formát data DD.MM.YYYY)."
+    ra: "PAT(PDB<'01.01.1920')[PNA,PAD]"
+    rows: 1
+
+exercises:
+  - id: ra-sel-ex-1
+    task: {en: "Names of the internists.", cs: "Jména internistů."}
+    solution: "DOC(SPE='internist')[DNA]"
+  - id: ra-sel-ex-2
+    task:
+      en: "PIDs and dates of the visits with diagnosis D3."
+      cs: "PID a data návštěv s diagnózou D3."
+    solution: "VIS(DIA='D3')[PID,DVI]"
+  - id: ra-sel-ex-3
+    task:
+      en: "Names of the patients who live at Wall Street 56 or Wall Street 112."
+      cs: "Jména pacientů, kteří bydlí na adrese Wall Street 56 nebo Wall Street 112."
+    solution: "PAT(PAD='Wall Street 56' ∨ PAD='Wall Street 112')[PNA]"
+  - id: ra-sel-ex-4
+    task:
+      en: "Visits (PID, DID, DVI) of doctor 1 after 1 January 1995."
+      cs: "Návštěvy (PID, DID, DVI) u doktora 1 po 1. 1. 1995."
+    solution: "VIS(DID=1 ∧ DVI>'01.01.1995')[PID,DID,DVI]"
+    hint: {en: "Write the date as '01.01.1995'.", cs: "Datum zapiš jako '01.01.1995'."}

@@ -1,0 +1,114 @@
+id: ra-theta-semijoin
+group: ra-semijoins
+title: {en: "Θ-semijoin and Θ-antijoin", cs: "Θ-polospojení a Θ-antispojení"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 26–29; MidTermTest; study text 7.3, 7.4"
+
+overview:
+  what:
+    en: "The same as the natural semijoin and antijoin, only the partner is found by our own condition p instead of equal attributes with the same name: `R<p]S`, `R[p>S`, `R!<p]S`, `R![p>S`."
+    cs: "Totéž jako přirozené polospojení a antispojení, jen partnera hledáme podle vlastní podmínky p místo shody stejnojmenných atributů: `R<p]S`, `R[p>S`, `R!<p]S`, `R![p>S`."
+  why:
+    en: "When the joining attributes have different names or the condition is not an equality, a natural semijoin cannot be used."
+    cs: "Když se spojovací atributy jmenují různě nebo podmínka není rovnost, přirozené polospojení použít nelze."
+  when:
+    en: "Typically with a foreign key of a different name (MidTermTest: RECLAMATION.Customer_ID vs. CUSTOMER.CUSTID) – or rename the key and use `<*`."
+    cs: "Typicky u cizího klíče s jiným názvem (MidTermTest: RECLAMATION.Customer_ID vs. CUSTOMER.CUSTID) – případně klíč přejmenuj a použij `<*`."
+
+theory:
+  en: |
+    ```ra
+    R <p] S  =def {R[p]S}[A]     -- left Θ-semijoin (A = attributes of R)
+    R [p> S  =def {R[p]S}[B]     -- right Θ-semijoin (B = attributes of S)
+    R !<p] S                     -- left Θ-antijoin
+    R ![p> S                     -- right Θ-antijoin
+    ```
+
+    The bracket shows the side whose rows we want: `<` on the left = rows of R, `>` on the right = rows of S.
+    The exclamation mark = rows **without** a partner. The toolbar buttons `<]`, `[>`, `!<]`, `![>` insert the
+    brackets and put the cursor where the condition belongs.
+
+    The condition uses qualified names of the tables (`DOC.did`, `VIS.did`), so the query is written in one
+    command directly over the tables.
+
+    For the database of the MidTermTest (not the hospital) the lecture shows two equivalent notations:
+
+    ```ra
+    Customer <Customer.CUSTID=Reclamation.Customer_ID] Reclamation
+    Customer <* Reclamation[Customer_ID->Custid]
+    ```
+  cs: |
+    ```ra
+    R <p] S  =def {R[p]S}[A]     -- levé Θ-polospojení (A = atributy R)
+    R [p> S  =def {R[p]S}[B]     -- pravé Θ-polospojení (B = atributy S)
+    R !<p] S                     -- levé Θ-antispojení
+    R ![p> S                     -- pravé Θ-antispojení
+    ```
+
+    Závorka ukazuje stranu, jejíž řádky chceme: `<` vlevo = řádky R, `>` vpravo = řádky S. Vykřičník = řádky
+    **bez** partnera. Tlačítka `<]`, `[>`, `!<]`, `![>` na liště vloží závorky a dají kurzor tam, kam patří
+    podmínka.
+
+    Podmínka používá kvalifikovaná jména tabulek (`DOC.did`, `VIS.did`), proto dotaz píšeme jedním příkazem
+    přímo nad tabulkami.
+
+    Pro databázi z MidTermTestu (ne hospital) existují dva ekvivalentní zápisy:
+
+    ```ra
+    Customer <Customer.CUSTID=Reclamation.Customer_ID] Reclamation
+    Customer <* Reclamation[Customer_ID->Custid]
+    ```
+
+examples:
+  - id: ra-tsemi-1
+    title: {en: "Θ-semijoin", cs: "Θ-polospojení"}
+    task:
+      en: "Which doctors had at least one visit? Solve it with a Θ-semijoin."
+      cs: "Kteří doktoři měli aspoň jednu návštěvu? Vyřešte Θ-polospojením."
+    source: {ra: DOC}
+    ra: "DOC<DOC.did=VIS.did]VIS"
+    layout: side-by-side
+    rows: 5
+    variants:
+      - ra: "DOC<*VIS"
+        note: {en: "natural semijoin", cs: "přirozené polospojení"}
+      - ra: "VIS[VIS.did=DOC.did>DOC"
+        note: {en: "right Θ-semijoin – the rows of DOC", cs: "pravé Θ-polospojení – řádky DOC"}
+  - id: ra-tsemi-2
+    title: {en: "Θ-antijoin", cs: "Θ-antispojení"}
+    task:
+      en: "Which doctors had no visit? Solve it with a Θ-antijoin."
+      cs: "Kteří doktoři neměli žádnou návštěvu? Vyřešte Θ-antispojením."
+    source: {ra: DOC}
+    ra: "DOC!<DOC.did=VIS.did]VIS"
+    layout: side-by-side
+    rows: 1
+    variants:
+      - ra: "DOC!<*VIS"
+        note: {en: "natural antijoin", cs: "přirozené antispojení"}
+      - ra: "VIS![VIS.did=DOC.did>DOC"
+        note: {en: "right Θ-antijoin", cs: "pravé Θ-antispojení"}
+  - id: ra-tsemi-3
+    title: {en: "A condition other than equality", cs: "Jiná podmínka než rovnost"}
+    task:
+      en: "Patients (all attributes) who have a visit before 1 January 1990."
+      cs: "Pacienti (všechny atributy), kteří mají návštěvu před 1. 1. 1990."
+    ra: "PAT<PAT.pid=VIS.pid ∧ VIS.dvi<'01.01.1990']VIS"
+    rows: 4
+    after:
+      en: "The condition of a Θ-semijoin can contain anything a selection can. The same result: `PAT<*VIS(DVI<'01.01.1990')`."
+      cs: "Podmínka Θ-polospojení může obsahovat cokoli, co selekce. Stejný výsledek: `PAT<*VIS(DVI<'01.01.1990')`."
+
+exercises:
+  - id: ra-tsemi-ex-1
+    task:
+      en: "Patients (all attributes) who visited doctor 3. Use a left Θ-semijoin."
+      cs: "Pacienti (všechny atributy), kteří navštívili doktora 3. Použij levé Θ-polospojení."
+    solution: "PAT<PAT.pid=VIS.pid ∧ VIS.did=3]VIS"
+  - id: ra-tsemi-ex-2
+    task:
+      en: "Patients (all attributes) who were never at doctor 1. Use a left Θ-antijoin."
+      cs: "Pacienti (všechny atributy), kteří nikdy nebyli u doktora 1. Použij levé Θ-antispojení."
+    solution: "PAT!<PAT.pid=VIS.pid ∧ VIS.did=1]VIS"

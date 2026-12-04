@@ -1,0 +1,141 @@
+id: ra-projection
+group: ra-unary
+title: {en: "Projection R[A]", cs: "Projekce R[A]"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slide 21; Lab 3; study text 4.1"
+
+overview:
+  what:
+    en: "Projection `R[A1,…,Ak]` keeps only the listed attributes (columns) of a relation and drops the others. Duplicate n-tuples that appear after dropping columns disappear."
+    cs: "Projekce `R[A1,…,Ak]` ponechá z relace jen uvedené atributy (sloupce), ostatní zahodí. Duplicitní n-tice, které po zahození sloupců vzniknou, zmizí."
+  why:
+    en: "Almost every query ends with a projection – we want only some data (name, address). Projection also prepares relations for set operations and division, which need exactly given columns."
+    cs: "Skoro každý dotaz končí projekcí – chceme jen některé údaje (jméno, adresu). Projekce také připravuje relace pro množinové operace a dělení, které vyžadují přesně dané sloupce."
+  when:
+    en: "Whenever the result should have only some columns, and before ∪, ∩, \\, ÷ to make both sides compatible."
+    cs: "Kdykoli má mít výsledek jen některé sloupce a před ∪, ∩, \\, ÷, aby byly obě strany kompatibilní."
+
+theory:
+  en: |
+    Projection corresponds to the column list of SQL `SELECT`. Because the result is again a **set**, duplicate
+    rows disappear – if two rows become equal after the columns are dropped, only one remains. That is why the
+    SQL translation always uses `SELECT DISTINCT`.
+
+    ```ra
+    R[A1, A2, …]                 -- SQL: SELECT DISTINCT A1, A2, … FROM R
+    R[C] =def {u[C] | u ∈ R}
+    ```
+
+    General example (these are placeholder relations, not tables of the database):
+
+    ```rel
+    R: A, B, C
+    a1, b1, c1
+    a2, b1, c2
+    a3, b2, c1
+    ---
+    R[B]: B
+    b1
+    b2
+    ---
+    R[A,C]: A, C
+    a1, c1
+    a2, c2
+    a3, c1
+    ```
+
+    `R[B]`: three rows give the values b1, b1, b2 – b1 is there twice, so the result has only 2 rows. `R[A,C]`
+    has 3 rows, because the pairs (A, C) do not repeat.
+
+    A projection binds only to the operand right before it: `PAT*VIS[PID]` projects VIS, not the join. To
+    project a result, put it into curly brackets: `{PAT*VIS}[PNA]`.
+  cs: |
+    Projekce odpovídá seznamu sloupců v SQL `SELECT`. Protože výsledek je opět **množina**, duplicitní řádky
+    zmizí – když po zahození sloupců vyjdou dva řádky stejně, zůstane jen jeden. Proto SQL překlad vždy
+    používá `SELECT DISTINCT`.
+
+    ```ra
+    R[A1, A2, …]                 -- SQL: SELECT DISTINCT A1, A2, … FROM R
+    R[C] =def {u[C] | u ∈ R}
+    ```
+
+    Obecný příklad (zástupné relace, ne tabulky databáze):
+
+    ```rel
+    R: A, B, C
+    a1, b1, c1
+    a2, b1, c2
+    a3, b2, c1
+    ---
+    R[B]: B
+    b1
+    b2
+    ---
+    R[A,C]: A, C
+    a1, c1
+    a2, c2
+    a3, c1
+    ```
+
+    `R[B]`: ze tří řádků zbudou hodnoty b1, b1, b2 – b1 je tam dvakrát, takže výsledek má jen 2 řádky.
+    `R[A,C]` má 3 řádky, protože dvojice (A, C) se neopakují.
+
+    Projekce se váže jen k operandu bezprostředně před ní: `PAT*VIS[PID]` promítá VIS, ne spojení. Chceš-li
+    promítnout výsledek, dej ho do složených závorek: `{PAT*VIS}[PNA]`.
+
+examples:
+  - id: ra-proj-1
+    title: {en: "Specializations of doctors", cs: "Specializace doktorů"}
+    task: {en: "List all specializations of the doctors.", cs: "Vypište všechny specializace doktorů."}
+    intro:
+      en: "**Reasoning:** a list of specializations, each only once → table [[doc]], column SPE only → projection `DOC[SPE]`; duplicates are removed by the set nature of the result."
+      cs: "**Úvaha:** seznam specializací, každou jen jednou → tabulka [[doc]], jen sloupec SPE → projekce `DOC[SPE]`; duplicity odstraní sama množinová povaha výsledku."
+    source: {ra: DOC}
+    ra: DOC[SPE]
+    layout: side-by-side
+    rows: 4
+    after:
+      en: "There are six doctors, but orthoped and internist appear twice. After the projection 4 different values remain: dentist, face-lifter, internist, orthoped."
+      cs: "Doktorů je šest, ale orthoped i internist jsou tam dvakrát. Po projekci zbudou 4 různé hodnoty: dentist, face-lifter, internist, orthoped."
+  - id: ra-proj-2
+    title: {en: "Names and IDs of patients (Lab 3)", cs: "Jména a ID pacientů (Lab 3)"}
+    task: {en: "Names and IDs of all patients.", cs: "Jména a ID všech pacientů."}
+    ra: PAT[PNA,PID]
+    rows: 9
+    after:
+      en: "The order of attributes in the result is the order in the brackets. SQL: `SELECT DISTINCT PNA, PID FROM PAT`."
+      cs: "Pořadí atributů ve výsledku je pořadí v závorce. SQL: `SELECT DISTINCT PNA, PID FROM PAT`."
+  - id: ra-proj-3
+    title: {en: "All attributes listed (Lab 3)", cs: "Všechny atributy vyjmenované (Lab 3)"}
+    task: {en: "Patients – all attributes listed in the projection.", cs: "Pacienti – všechny atributy vyjmenované v projekci."}
+    ra: PAT[pid,pna,pad,pte,pdb]
+    rows: 9
+    variants:
+      - ra: PAT
+        note: {en: "the whole relation", cs: "celá relace"}
+  - id: ra-proj-4
+    title: {en: "Doctor and date of visits (Lab 3)", cs: "Doktor a datum návštěv (Lab 3)"}
+    task: {en: "Visits – only DID and the date of the visit.", cs: "Návštěvy – jen DID a datum návštěvy."}
+    ra: VIS[did,dvi]
+    rows: 24
+    after:
+      en: "24 n-tuples – no two visits of one doctor on the same day, so no duplicates disappear. Compare with `VIS[did]` (5 rows)."
+      cs: "24 n-tic – žádný doktor nemá dvě návštěvy ve stejný den, takže žádná duplicita nezmizí. Porovnej s `VIS[did]` (5 řádků)."
+
+exercises:
+  - id: ra-proj-ex-1
+    task: {en: "Which diagnoses occur in the visits?", cs: "Které diagnózy se vyskytují v návštěvách?"}
+    solution: VIS[DIA]
+  - id: ra-proj-ex-2
+    task: {en: "Names and addresses of all patients.", cs: "Jména a adresy všech pacientů."}
+    solution: PAT[PNA,PAD]
+  - id: ra-proj-ex-3
+    task:
+      en: "Which pairs (patient ID, doctor ID) occur in the visits? How many are there compared with the number of visits?"
+      cs: "Které dvojice (ID pacienta, ID doktora) se vyskytují v návštěvách? Kolik jich je ve srovnání s počtem návštěv?"
+    solution: VIS[PID,DID]
+    note:
+      en: "18 pairs from 24 visits – some patients visited the same doctor more times."
+      cs: "18 dvojic z 24 návštěv – někteří pacienti byli u stejného doktora vícekrát."

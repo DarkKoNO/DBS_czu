@@ -1,0 +1,246 @@
+id: ra-divide
+group: ra-division
+title: {en: "Relational division R÷S", cs: "Relační dělení R÷S"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 3, 33–37; Lab 4; study text 9"
+
+overview:
+  what:
+    en: "Division `R ÷ S` gets pairs (x, y) in R and a list of values y in S and returns those x that are paired in R with **every** y of S."
+    cs: "Dělení `R ÷ S` dostane dvojice (x, y) v R a seznam hodnot y v S a vrátí ta x, která jsou v R spárovaná s **každým** y ze S."
+  why:
+    en: "It answers \"… all / each …\" questions in one operation. It is a shortcut of the double negation (universe, difference, difference)."
+    cs: "Odpovídá na otázky „… všechny / každý …“ jednou operací. Je to zkratka za dvojitou negaci (universum, rozdíl, rozdíl)."
+  when:
+    en: "Patients who visited all orthopedists, cinemas that show all movies with Brando, students who passed all exams."
+    cs: "Pacienti, kteří navštívili všechny ortopedy, kina, která promítají všechny filmy s Brandem, studenti, kteří složili všechny zkoušky."
+
+theory:
+  en: |
+    Imagine: every x has a card with the list S and ticks off the y it is paired with in R. Only an x with
+    everything ticked off gets into the result. That x is paired in R with other y (outside S) too does not matter.
+
+    ```ra
+    R ÷ S                        -- R(x, y) = dividend, S(y) = divisor, the result has the attributes x
+    R ÷ S =def R[x] \ {{R[x] × S} \ R}[x]
+    ```
+
+    The definition step by step: `R[x]` = all x; `R[x] × S` = what should be (the universe); minus R = what is
+    missing; `[x]` = who misses something; these x are subtracted from all x.
+
+    ```rel
+    R(X, Y): X, Y
+    x1, y1
+    x1, y2
+    x1, y3
+    x2, y1
+    x3, y2
+    --- ÷
+    S(Y): Y
+    y1
+    y2
+    --- =
+    R ÷ S: X
+    x1
+    ```
+
+    x1 is in R with y1 and y2 (also with y3, that does not matter) → in the result. x2 has only y1, y2 is missing →
+    no. x3 has only y2, y1 is missing → no.
+
+    The lecture example: `performance1[name_c,name_m] ÷ {movie1(director='Woody Allen')[name_m]}` – cinemas that
+    show all movies of Woody Allen.
+
+    ### Rules for division
+
+    - **Project both sides first.** The divisor S may have only the attributes y, the dividend R only x and y.
+      Write `VIS[PID,DID] ÷ DOC[DID]`, never `VIS ÷ DOC`. Without a projection DVI, DIA … would get into x – "x" would
+      be a triple (patient, date, diagnosis …) and the result nonsense.
+    - **The result has only the attributes x.** For the name and the address join the result:
+      `PAT*{VIS[PID,DID] ÷ DOC[DID]}`.
+    - **The restriction of the divisor = the restriction of the question.** "All orthopedists" →
+      `DOC(SPE='orthoped')[DID]`; "all doctors" → `DOC[DID]`; "all doctors who treated somebody" → `VIS[DID]`.
+    - **An empty divisor** → the result is all x of the dividend (each "fulfilled" an empty list).
+    - **The complement of a division** ("not all") is a difference: `PAT[PID] \ {VIS[PID,DID] ÷ DOC[DID]}`.
+    - SQL has no division – it is written by a double `NOT EXISTS` (see the translation below every example).
+  cs: |
+    Představa: každé x má kartičku se seznamem S a odškrtává si y, se kterými je v R. Do výsledku se dostane
+    jen x, které má odškrtnuté všechno. Že je x v R spárované i s dalšími y (mimo S), nevadí.
+
+    ```ra
+    R ÷ S                        -- R(x, y) = dělenec, S(y) = dělitel, výsledek má atributy x
+    R ÷ S =def R[x] \ {{R[x] × S} \ R}[x]
+    ```
+
+    Definice čtená po krocích: `R[x]` = všechna x; `R[x] × S` = co by mělo být (universum); minus R = co
+    chybí; `[x]` = komu něco chybí; tato x odečteme od všech x.
+
+    ```rel
+    R(X, Y): X, Y
+    x1, y1
+    x1, y2
+    x1, y3
+    x2, y1
+    x3, y2
+    --- ÷
+    S(Y): Y
+    y1
+    y2
+    --- =
+    R ÷ S: X
+    x1
+    ```
+
+    x1 je v R s y1 i y2 (navíc s y3, to nevadí) → ve výsledku. x2 má jen y1, chybí y2 → ne. x3 má jen y2,
+    chybí y1 → ne.
+
+    Příklad z přednášky: `performance1[name_c,name_m] ÷ {movie1(director='Woody Allen')[name_m]}` – kina, která
+    promítají všechny filmy Woodyho Allena.
+
+    ### Pravidla pro dělení
+
+    - **Obě strany nejdřív promítni.** Dělitel S smí obsahovat jen atributy y, dělenec R jen x a y. Píšeme
+      `VIS[PID,DID] ÷ DOC[DID]`, nikdy `VIS ÷ DOC`. Bez projekce by se do x dostaly i DVI, DIA … – „x“ by pak byla
+      trojice (pacient, datum, diagnóza …) a výsledek nesmyslný.
+    - **Výsledek má jen atributy x.** Chceme-li jméno a adresu, výsledek spojíme: `PAT*{VIS[PID,DID] ÷ DOC[DID]}`.
+    - **Omezení dělitele = omezení otázky.** „Všechny ortopedy“ → `DOC(SPE='orthoped')[DID]`; „všechny doktory“
+      → `DOC[DID]`; „všechny doktory, kteří někoho ošetřili“ → `VIS[DID]`.
+    - **Prázdný dělitel** → výsledkem jsou všechna x z dělence (každé „splnilo“ prázdný seznam).
+    - **Doplněk dělení** („ne všechny“) je rozdíl: `PAT[PID] \ {VIS[PID,DID] ÷ DOC[DID]}`.
+    - SQL dělení přímo nemá – píše se dvojitým `NOT EXISTS` (viz překlad pod každým příkladem).
+
+examples:
+  - id: ra-div-1
+    title: {en: "Division by the operator ÷", cs: "Dělení operátorem ÷"}
+    task:
+      en: "Which of the patients WARD, SCOTT, JAMES and CLARK visited all orthopedists? (The same task as on the page *All*.)"
+      cs: "Kteří z pacientů WARD, SCOTT, JAMES a CLARK navštívili všechny ortopedy? (Totéž zadání jako na stránce *Všechny*.)"
+    intro:
+      en: "**Reasoning:** patients who have all orthopedists \"ticked off\" → [[vis]] (PID, DID) as the dividend, [[doc]] for the divisor; whoever has no visit is not in the dividend at all → ∀ → projection of the dividend on PID and DID, of the divisor on DID, division ÷."
+      cs: "**Úvaha:** pacienti, kteří mají „odškrtnuté“ všechny ortopedy → [[vis]] (PID, DID) jako dělenec, [[doc]] pro dělitele; kdo nemá návštěvu, v dělenci vůbec není → ∀ → projekce dělence na PID a DID, dělitele na DID, dělení ÷."
+    ra: |
+      R := VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID]
+      S := DOC(SPE='orthoped')[DID]
+      R ÷ S
+    rows: 1
+    variants:
+      - ra: "VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID] ÷ DOC(SPE='orthoped')[DID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: |
+        The result has only the column PID (x) – the column DID (y) "was divided out". That SCOTT was at Jones and
+        Smith too does not matter. CLARK is not in the dividend at all (no visit), so he cannot be in the result.
+
+        | Patient (x) | Was at doctors (y of R) | King (1)? | Blake (5)? | In the result? |
+        |---|---|---|---|---|
+        | 2 WARD | 2 | ✘ | ✘ | no |
+        | 4 SCOTT | 2, 4, 5 | ✘ | ✔ | no |
+        | 7 JAMES | 1, 5 | ✔ | ✔ | **YES** |
+        | 8 CLARK | – | ✘ | ✘ | no (no visit, not in R at all) |
+      cs: |
+        Výsledek má jen sloupec PID (x) – sloupec DID (y) „se vydělil“. Že SCOTT byl navíc u Jonese a Smithe,
+        nevadí. CLARK v dělenci vůbec není (nemá návštěvu), proto nemůže být ani ve výsledku.
+
+        | Pacient (x) | Byl u doktorů (y z R) | King (1)? | Blake (5)? | Ve výsledku? |
+        |---|---|---|---|---|
+        | 2 WARD | 2 | ✘ | ✘ | ne |
+        | 4 SCOTT | 2, 4, 5 | ✘ | ✔ | ne |
+        | 7 JAMES | 1, 5 | ✔ | ✔ | **ANO** |
+        | 8 CLARK | – | ✘ | ✘ | ne (nemá návštěvu, v R vůbec není) |
+  - id: ra-div-2
+    title: {en: "By the definition, without ÷", cs: "Podle definice, bez ÷"}
+    task:
+      en: "The same task without the operator ÷ – written exactly by the definition of division."
+      cs: "Totéž zadání bez operátoru ÷ – rozepsané přesně podle definice dělení."
+    ra: |
+      R := VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID]
+      S := DOC(SPE='orthoped')[DID]
+      X := R[PID]
+      U := X × S
+      M := U \ R
+      MX := M[PID]
+      X \ MX
+    rows: 1
+    variants:
+      - ra: "VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID] \\ {VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID] × DOC(SPE='orthoped')[DID] \\ VIS[PID,DID]}[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: "The steps follow the definition: X = R[x], U = R[x] × S, M = U \\ R, MX = M[x], result = X \\ MX. Result: JAMES – the same as with ÷."
+      cs: "Kroky odpovídají definici: X = R[x], U = R[x] × S, M = U \\ R, MX = M[x], výsledek = X \\ MX. Výsledek: JAMES – stejně jako operátorem ÷."
+  - id: ra-div-3
+    title: {en: "All doctors (Lab 4)", cs: "Všichni doktoři (Lab 4)"}
+    task: {en: "Patients (all attributes) who visited all doctors.", cs: "Pacienti (všechny atributy), kteří navštívili všechny doktory."}
+    ra: "PAT*{VIS[PID,DID] ÷ DOC[DID]}"
+    rows: 0
+    after:
+      en: "An empty relation – nobody visited doctor Simon, so nobody can have \"all\" doctors ticked off."
+      cs: "Prázdná relace – doktora Simona nenavštívil nikdo, takže nikdo nemůže mít odškrtnuté „všechny“ doktory."
+  - id: ra-div-4
+    title: {en: "All doctors who treated somebody", cs: "Všichni doktoři, kteří někoho ošetřili"}
+    task:
+      en: "Patients who visited all doctors who have already treated somebody (the divisor from VIS)."
+      cs: "Pacienti, kteří navštívili všechny doktory, kteří už někoho ošetřili (dělitel z VIS)."
+    ra: "VIS[PID,DID] ÷ VIS[DID]"
+    rows: 1
+    after:
+      en: "Result: 1 (ALLEN – he was at King, Jones, Ford, Smith and Blake)."
+      cs: "Výsledek: 1 (ALLEN – byl u Kinga, Jonese, Forda, Smithe i Blakea)."
+  - id: ra-div-5
+    title: {en: "Not each doctor (Lab 4)", cs: "Ne každého doktora (Lab 4)"}
+    task:
+      en: "Patients who did not visit each doctor – including patients without visits (the complement of division)."
+      cs: "Pacienti, kteří nenavštívili každého doktora – včetně pacientů bez návštěv (doplněk dělení)."
+    ra: "PAT[PNA] \\ {{PAT*VIS}[PNA,DID] ÷ DOC[DID]}"
+    rows: 9
+    after:
+      en: "All nine patients – the division is empty (see above)."
+      cs: "Všech devět pacientů – dělení je prázdné (viz výše)."
+  - id: ra-div-6
+    title: {en: "Every orthopedist from one address (Lab 4)", cs: "Každý ortoped z jedné adresy (Lab 4)"}
+    task:
+      en: "Patients from the address Wall Street 112 who visited every orthopedist."
+      cs: "Pacienti z adresy Wall Street 112, kteří navštívili každého ortopeda."
+    ra: "{PAT(PAD='Wall Street 112')*{VIS*DOC(SPE='orthoped')}}[PNA,DID] ÷ DOC(SPE='orthoped')[DID]"
+    rows: 1
+    after:
+      en: "Result: ALLEN (he was at King and Blake); MILLER lives at the same address, but he was only at King. In Lab 4 the task is for the address 'Pardubice' – nobody lives there, the dividend is empty and so is the result (0 n-tuples)."
+      cs: "Výsledek: ALLEN (byl u Kinga i Blakea); MILLER bydlí na stejné adrese, ale byl jen u Kinga. V Lab 4 je úloha pro adresu 'Pardubice' – tam nikdo nebydlí, dělenec je prázdný a výsledek také (0 n-tic)."
+  - id: ra-div-7
+    title: {en: "All internists with the details (Lab 4)", cs: "Všichni internisté s podrobnostmi (Lab 4)"}
+    task:
+      en: "The patient (all attributes) who visited all internists, together with the data of the doctor and of the visit."
+      cs: "Pacient (všechny atributy), který navštívil všechny internisty, spolu s údaji o doktorovi a návštěvě."
+    ra: "{{VIS[PID,DID] ÷ {DOC(SPE='internist')}[DID]}*PAT}*VIS*DOC(SPE='internist')"
+    rows: 2
+    after:
+      en: "ALLEN joined with his two visits at internists – Ford (1993-01-01, D1) and Smith (1993-01-18, D2)."
+      cs: "ALLEN spojený se svými dvěma návštěvami u internistů – Ford (1993-01-01, D1) a Smith (1993-01-18, D2)."
+
+exercises:
+  - id: ra-div-ex-1
+    task:
+      en: "Names of the patients who visited all internists."
+      cs: "Jména pacientů, kteří navštívili všechny internisty."
+    solution: "{PAT*{VIS[PID,DID] ÷ DOC(SPE='internist')[DID]}}[PNA]"
+  - id: ra-div-ex-2
+    task:
+      en: "PIDs of the patients who had all diagnoses that occur in the visits."
+      cs: "PID pacientů, kteří měli všechny diagnózy, které se v návštěvách vyskytují."
+    solution: "VIS[PID,DIA] ÷ VIS[DIA]"
+    note: {en: "Nobody – D1, D2, D3, D4 occur; ALLEN has D1, D2, D4, but not D3.", cs: "Nikdo – vyskytují se D1, D2, D3, D4; ALLEN má D1, D2, D4, ale ne D3."}
+  - id: ra-div-ex-3
+    task:
+      en: "PIDs of the patients who had diagnoses D1 and D2 – write it as a division by a list of two diagnoses."
+      cs: "PID pacientů, kteří měli diagnózy D1 i D2 – zapiš to jako dělení seznamem dvou diagnóz."
+    solution: "VIS[PID,DIA] ÷ VIS(DIA='D1' ∨ DIA='D2')[DIA]"
+    note: {en: "1, 7, 9 – the same as the intersection on the page Intersection.", cs: "1, 7, 9 – totéž co průnik na stránce Průnik."}
+  - id: ra-div-ex-4
+    task:
+      en: "DIDs of the doctors who treated all patients who had diagnosis D4."
+      cs: "DID doktorů, kteří ošetřili všechny pacienty, kteří měli diagnózu D4."
+    solution: "VIS[DID,PID] ÷ VIS(DIA='D4')[PID]"
+    hint:
+      en: "Now the doctors are x and the patients y – the dividend is VIS[DID,PID]."
+      cs: "Teď jsou doktoři x a pacienti y – dělenec je VIS[DID,PID]."
+    note: {en: "D4 had ALLEN and JAMES; both were at King (1) and Blake (5).", cs: "D4 měli ALLEN a JAMES; oba byli u Kinga (1) i Blakea (5)."}

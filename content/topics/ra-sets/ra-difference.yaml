@@ -1,0 +1,113 @@
+id: ra-difference
+group: ra-sets
+title: {en: 'Difference R\S', cs: 'Rozdíl R\S'}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 3, 17; Lab 3; study text 6.3"
+
+overview:
+  what:
+    en: "The difference `R\\S` keeps the rows that are in R, but not in S. The order matters: `R\\S` and `S\\R` are different relations."
+    cs: "Rozdíl `R\\S` nechá řádky, které jsou v R, ale nejsou v S. Na pořadí záleží: `R\\S` a `S\\R` jsou různé relace."
+  why:
+    en: "The difference is the main tool of RA for \"not\": patients who do not have…, who never had…, doctors without patients. Negation, quantifiers and division are all built on it."
+    cs: "Rozdíl je hlavní nástroj RA pro „ne“: pacienti, kteří nemají…, nikdy neměli…, doktoři bez pacientů. Negace, kvantifikátory i dělení jsou postavené na něm."
+  when:
+    en: "For \"except\", \"but not\", \"never\", \"none\". It corresponds to SQL EXCEPT (Oracle MINUS)."
+    cs: "Pro „kromě“, „ale ne“, „nikdy“, „žádný“. Odpovídá SQL EXCEPT (Oracle MINUS)."
+
+theory:
+  en: |
+    ```ra
+    R \ S                        -- SQL: EXCEPT / MINUS
+    ```
+
+    In the tool the difference is written with a backslash `\` (in the lecture also with a minus `-`, which the
+    tool accepts too). Both relations must be compatible.
+
+    A negation "the patient never had D1" concerns **all visits** of the patient, therefore it is a difference of
+    two sets of patients, **not** a condition `DIA!='D1'` (that one looks at each visit separately – see the
+    page *Negation and quantifiers*).
+  cs: |
+    ```ra
+    R \ S                        -- SQL: EXCEPT / MINUS
+    ```
+
+    V nástroji se rozdíl píše zpětným lomítkem `\` (v přednášce i mínusem `-`, který nástroj také přijme). Obě
+    relace musí být kompatibilní.
+
+    Negace „pacient nikdy neměl D1“ se týká **všech návštěv** pacienta, proto je to rozdíl dvou množin
+    pacientů, **ne** podmínka `DIA!='D1'` (ta se dívá na každou návštěvu zvlášť – viz stránka *Negace
+    a kvantifikátory*).
+
+examples:
+  - id: ra-diff-1
+    title: {en: "D1, but never D2", cs: "D1, ale nikdy D2"}
+    task:
+      en: "PIDs of the patients who had diagnosis D1, but never had D2."
+      cs: "Vypište PID pacientů, kteří měli diagnózu D1, ale nikdy neměli D2."
+    intro:
+      en: "**Reasoning:** \"but not\" = a difference of two sets. The negation concerns all visits of a patient, therefore not `DIA!='D2'`. The order matters: A \\ B."
+      cs: "**Úvaha:** „ale ne“ = rozdíl dvou množin. Negace se týká všech návštěv pacienta, proto ne `DIA!='D2'`. Na pořadí záleží: A \\ B."
+    ra: |
+      A := VIS(DIA='D1')[PID]
+      B := VIS(DIA='D2')[PID]
+      A \ B
+    rows: 3
+    variants:
+      - ra: "VIS(DIA='D1')[PID] \\ VIS(DIA='D2')[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "VIS(DIA='D1')[PID] - VIS(DIA='D2')[PID]"
+        note: {en: "with a minus as in the lecture", cs: "mínusem jako v přednášce"}
+    after:
+      en: "Result: 2, 3, 4 (WARD, MARTIN, SCOTT). The opposite difference B \\ A would return 5, 6 (had D2, never D1) – a different result."
+      cs: "Výsledek: 2, 3, 4 (WARD, MARTIN, SCOTT). Opačný rozdíl B \\ A by vrátil 5, 6 (měli D2, nikdy D1) – jiný výsledek."
+  - id: ra-diff-2
+    title: {en: "Difference as a negation", cs: "Rozdíl jako negace"}
+    task: {en: "PIDs of the patients who have no visit.", cs: "Vypište PID pacientů, kteří nemají žádnou návštěvu."}
+    intro:
+      en: "**Reasoning:** patients whose PID does not occur in [[vis]]; they are the answer, so we start from all patients in [[pat]] → all minus those who have a visit."
+      cs: "**Úvaha:** pacienti, jejichž PID se ve [[vis]] nevyskytuje; právě o ně jde, proto začínám od všech pacientů v [[pat]] → všichni minus ti, kteří návštěvu mají."
+    ra: |
+      A := PAT[PID]
+      B := VIS[PID]
+      A \ B
+    rows: 1
+    variants:
+      - ra: "PAT[PID] \\ VIS[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: "Result: 8 (CLARK). On the left 9 patients, on the right 8 PIDs that occur in VIS (each only once, even if the patient has more visits)."
+      cs: "Výsledek: 8 (CLARK). Vlevo 9 pacientů, vpravo 8 PID, která se ve VIS vyskytují (každé jen jednou, i když má pacient návštěv víc)."
+  - id: ra-diff-3
+    title: {en: "Doctors without visits (Lab 3)", cs: "Doktoři bez návštěv (Lab 3)"}
+    task:
+      en: "Names of the doctors who have no visit yet; the column is called LAZY_MAN."
+      cs: "Jména doktorů, kteří ještě neměli návštěvu; sloupec se jmenuje LAZY_MAN."
+    ra: "{DOC\\{DOC<*VIS}}[DNA->LAZY_MAN]"
+    rows: 1
+    after:
+      en: "`DOC<*VIS` are the doctors who have a visit (semijoin); all doctors minus them = Simon."
+      cs: "`DOC<*VIS` jsou doktoři, kteří návštěvu mají (polospojení); všichni doktoři minus oni = Simon."
+
+exercises:
+  - id: ra-diff-ex-1
+    task:
+      en: "DIDs of the doctors who treated nobody."
+      cs: "DID doktorů, kteří nikoho neošetřili."
+    solution: "DOC[DID] \\ VIS[DID]"
+  - id: ra-diff-ex-2
+    task:
+      en: "Names of the patients who had diagnosis D2, but never D1."
+      cs: "Jména pacientů, kteří měli diagnózu D2, ale nikdy D1."
+    solution: "{PAT * {VIS(DIA='D2')[PID] \\ VIS(DIA='D1')[PID]}}[PNA]"
+    hint:
+      en: "Make the difference on PID, then join the names."
+      cs: "Rozdíl udělej na PID, jména připoj až potom."
+  - id: ra-diff-ex-3
+    task:
+      en: "Specializations that no patient born before 1950 visited."
+      cs: "Specializace, které nenavštívil žádný pacient narozený před rokem 1950."
+    solution: "DOC[SPE] \\ {PAT(PDB<'01.01.1950')*VIS*DOC}[SPE]"
+    note: {en: "dentist was visited by ALLEN, WARD, SCOTT – so only face-lifter remains.", cs: "U zubaře byli ALLEN, WARD, SCOTT – zbude jen face-lifter."}

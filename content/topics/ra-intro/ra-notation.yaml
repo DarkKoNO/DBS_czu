@@ -1,0 +1,217 @@
+id: ra-notation
+group: ra-intro
+title: {en: "Notation, brackets and priorities", cs: "Notace, závorky a priority"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 15–25; Lab 3"
+
+overview:
+  what:
+    en: "The notation of the RA Query editor: how selection, projection, joins and set operations are written, how conditions and constants look, which brackets change the priority, and how to split a query into steps `X := …`."
+    cs: "Notace RA Query editoru: jak se zapisuje selekce, projekce, spojení a množinové operace, jak vypadají podmínky a konstanty, které závorky mění prioritu a jak rozdělit dotaz do kroků `X := …`."
+  why:
+    en: "Most mistakes in RA are not logical but syntactic: a projection bound to the wrong operand, round brackets instead of curly ones, typographic quotes. Knowing the priorities saves a lot of points."
+    cs: "Většina chyb v RA není logická, ale syntaktická: projekce navázaná na špatný operand, kulaté závorky místo složených, typografické uvozovky. Znalost priorit ušetří hodně bodů."
+  when:
+    en: "Before writing your first query and whenever the editor reports an error you do not understand."
+    cs: "Před prvním dotazem a vždy, když editor hlásí chybu, které nerozumíš."
+
+theory:
+  en: |
+    | Notation | Operation | Example | SQL equivalent |
+    |---|---|---|---|
+    | `R` | whole relation | `DOC` | `SELECT DISTINCT * FROM DOC` |
+    | `R(condition)` | selection (restriction) | `DOC(DNA='King')` | `… WHERE DNA='King'` |
+    | `R[A,B]` | projection | `PAT[PNA,PID]` | `SELECT DISTINCT PNA, PID` |
+    | `R[A->B]`, `R[A→B]` | renaming | `DOC[DNA->Doctor]` | `DNA AS Doctor` |
+    | `R*S` | natural join | `PAT*VIS` | `NATURAL JOIN` |
+    | `R<*S`, `R*>S` | left / right natural semijoin | `DOC<*VIS` | `EXISTS` |
+    | `R!<*S`, `R!*>S` | left / right antijoin | `DOC!<*VIS` | `NOT EXISTS` |
+    | `R[p]S` | Θ-join | `PAT[PAT.pid=VIS.pid]VIS` | `JOIN … ON` |
+    | `R<p]S`, `R[p>S` | left / right Θ-semijoin | `DOC<DOC.did=VIS.did]VIS` | `EXISTS` |
+    | `R!<p]S`, `R![p>S` | left / right Θ-antijoin | `DOC!<DOC.did=VIS.did]VIS` | `NOT EXISTS` |
+    | `R∪S`, `R∩S`, `R\S` | union, intersection, difference | `PAT[PID] \ VIS[PID]` | `UNION / INTERSECT / EXCEPT` |
+    | `R×S` | Cartesian product | `PAT×DOC` | `CROSS JOIN` |
+    | `R÷S` | division | `VIS[PID,DID] ÷ DOC[DID]` | no direct equivalent |
+
+    The difference can also be written with a minus `-` (as in the lecture). Above the editor there is a
+    toolbar with the same symbols as on the DBS portal – a click inserts the symbol at the cursor. Hover over
+    a button to see what it means.
+
+    ### Conditions and constants
+
+    - Comparison `=  !=  <>  <  >  <=  >=`, logical connectives `∧` (and), `∨` (or), `¬` (not); round brackets
+      can be used inside a condition. **∧ binds more strongly than ∨**, so `dia='D2' ∨ dia='D1'` combined with
+      another condition must be in brackets.
+    - Arithmetic `+ - * /` can be used in conditions (`PRI*2 > 100`).
+    - Strings and dates in plain apostrophes: `'JAMES'`, `'01.01.1920'`. Typographic quotes `’ ‘` (they appear
+      when you copy from Word or PowerPoint) are not accepted.
+    - Dates: `'D.M.YYYY'` (as in the labs: `'01.01.1920'`), `'MM/DD/YYYY hh:mm:ss'` (Lab 3:
+      `'06/12/1995 00:00:00'` = 12 June 1995) or ISO `'1995-06-12'`. The toolbar button **18.3.2012** inserts a
+      date template.
+    - **Values are case-sensitive** as they are stored: `'SCOTT'`, `'Jones'`, `'orthoped'`. Names of relations and
+      attributes are not (`PAT` = `pat`).
+    - A qualified name `relation.attribute` (`PAT.PID`) is needed where both operands have the same attribute
+      (Θ-join, Cartesian product). A name with spaces is written in double quotes: `[DNA->"LAZY MAN"]`.
+
+    ### Priority and brackets
+
+    1. An expression is evaluated **from left to right**; all binary operations have the same priority.
+    2. **Selection `( )` and projection `[ ]` take precedence** over binary operations and bind **only to the
+       operand right before them**.
+    3. Priority is changed with **curly brackets `{ }`** – not with round ones (those are for conditions).
+
+    ```ra
+    PAT*VIS(DIA='D3')          -- = PAT * {VIS(DIA='D3')}: the selection is applied to VIS only
+    {PAT*VIS}(DIA='D3')        -- the selection is applied to the result of the join
+    {PAT<*VIS}[PNA,PID]        -- correct: projection of the result of the semijoin
+    PAT<*VIS[PNA,PID]          -- WRONG: the projection is applied to VIS (which has no PNA)
+    ```
+
+    (The comments after `--` are only explanations here – the editor does not accept comments.)
+
+    ### Intermediate steps – assignment
+
+    A longer query can be split into steps `X := expression` (as in the lecture). Each assignment is on its own
+    line, the last line is the result. This site shows the table of every step, so you can see what each step
+    produced.
+
+    ```ra
+    X := DOC(SPE='orthoped')
+    X[DNA]
+    ```
+
+    A variable has priority over a table of the same name. Every example on this site starts from scratch – it
+    does not use variables of other examples, so any block can be pasted into the editor on its own.
+  cs: |
+    | Zápis | Operace | Příklad | SQL ekvivalent |
+    |---|---|---|---|
+    | `R` | celá relace | `DOC` | `SELECT DISTINCT * FROM DOC` |
+    | `R(podmínka)` | selekce (restrikce) | `DOC(DNA='King')` | `… WHERE DNA='King'` |
+    | `R[A,B]` | projekce | `PAT[PNA,PID]` | `SELECT DISTINCT PNA, PID` |
+    | `R[A->B]`, `R[A→B]` | přejmenování | `DOC[DNA->Doktor]` | `DNA AS Doktor` |
+    | `R*S` | přirozené spojení | `PAT*VIS` | `NATURAL JOIN` |
+    | `R<*S`, `R*>S` | levé / pravé přirozené polospojení | `DOC<*VIS` | `EXISTS` |
+    | `R!<*S`, `R!*>S` | levé / pravé antispojení | `DOC!<*VIS` | `NOT EXISTS` |
+    | `R[p]S` | Θ-spojení | `PAT[PAT.pid=VIS.pid]VIS` | `JOIN … ON` |
+    | `R<p]S`, `R[p>S` | levé / pravé Θ-polospojení | `DOC<DOC.did=VIS.did]VIS` | `EXISTS` |
+    | `R!<p]S`, `R![p>S` | levé / pravé Θ-antispojení | `DOC!<DOC.did=VIS.did]VIS` | `NOT EXISTS` |
+    | `R∪S`, `R∩S`, `R\S` | sjednocení, průnik, rozdíl | `PAT[PID] \ VIS[PID]` | `UNION / INTERSECT / EXCEPT` |
+    | `R×S` | kartézský součin | `PAT×DOC` | `CROSS JOIN` |
+    | `R÷S` | dělení | `VIS[PID,DID] ÷ DOC[DID]` | nemá přímý ekvivalent |
+
+    Rozdíl lze psát i mínusem `-` (jako v přednášce). Nad editorem je lišta se stejnými symboly jako na DBS
+    portálu – kliknutí vloží symbol na pozici kurzoru. Po najetí myší na tlačítko uvidíš, co znamená.
+
+    ### Podmínky a konstanty
+
+    - Porovnání `=  !=  <>  <  >  <=  >=`, logické spojky `∧` (a), `∨` (nebo), `¬` (ne); uvnitř podmínky lze
+      použít kulaté závorky. **∧ váže silněji než ∨**, proto `dia='D2' ∨ dia='D1'` spojené s další podmínkou
+      musí být v závorkách.
+    - V podmínkách lze počítat `+ - * /` (`PRI*2 > 100`).
+    - Řetězce a data v obyčejných apostrofech: `'JAMES'`, `'01.01.1920'`. Typografické uvozovky `’ ‘` (vzniknou
+      při kopírování z Wordu nebo PowerPointu) nástroj nebere.
+    - Data: `'D.M.YYYY'` (jako na cvičení: `'01.01.1920'`), `'MM/DD/YYYY hh:mm:ss'` (Lab 3:
+      `'06/12/1995 00:00:00'` = 12. června 1995) nebo ISO `'1995-06-12'`. Tlačítko **18.3.2012** na liště vloží
+      šablonu data.
+    - **Hodnoty rozlišují velikost písmen** podle uložení: `'SCOTT'`, `'Jones'`, `'orthoped'`. Názvy relací
+      a atributů ne (`PAT` = `pat`).
+    - Kvalifikované jméno `relace.atribut` (`PAT.PID`) je nutné tam, kde mají stejný atribut oba operandy
+      (Θ-spojení, kartézský součin). Jméno s mezerou se píše v dvojitých uvozovkách: `[DNA->"LAZY MAN"]`.
+
+    ### Priorita a závorky
+
+    1. Výraz se vyhodnocuje **zleva doprava**; všechny binární operace mají stejnou prioritu.
+    2. **Selekce `( )` a projekce `[ ]` mají přednost** před binárními operacemi a vážou se **jen k operandu
+       bezprostředně před nimi**.
+    3. Prioritu měníme **složenými závorkami `{ }`** – ne kulatými (ty jsou pro podmínky).
+
+    ```ra
+    PAT*VIS(DIA='D3')          -- = PAT * {VIS(DIA='D3')}: selekce jen na VIS
+    {PAT*VIS}(DIA='D3')        -- selekce až na výsledku spojení
+    {PAT<*VIS}[PNA,PID]        -- správně: projekce výsledku polospojení
+    PAT<*VIS[PNA,PID]          -- ŠPATNĚ: projekce se použije na VIS (a ta PNA nemá)
+    ```
+
+    (Komentáře za `--` jsou tu jen pro vysvětlení – editor komentáře nepřijímá.)
+
+    ### Mezikroky – přiřazení
+
+    Delší dotaz lze rozepsat do kroků `X := výraz` (jako v přednášce). Každé přiřazení je na vlastním řádku,
+    poslední řádek je výsledek. Tento web ukáže tabulku každého kroku, takže vidíš, co který krok vytvořil.
+
+    ```ra
+    X := DOC(SPE='orthoped')
+    X[DNA]
+    ```
+
+    Proměnná má přednost před tabulkou stejného jména. Každý příklad na tomto webu začíná od začátku –
+    nepoužívá proměnné jiných příkladů, takže každý blok lze vložit do editoru samostatně.
+
+examples:
+  - id: ra-not-1
+    title: {en: "Three equivalent notations", cs: "Tři ekvivalentní zápisy"}
+    task:
+      en: "Names of the doctors who gave diagnosis D3 (analogy of \"stars of the movies at cinema Mír\" from the lecture). The column is called Doctor."
+      cs: "Jména doktorů, kteří stanovili diagnózu D3 (obdoba příkladu „hvězdy z filmů kina Mír“ z přednášky). Sloupec se jmenuje Doktor."
+    ra: "{{VIS(DIA='D3')[PID,DID]} * DOC}[DNA->Doktor]"
+    rows: 3
+    variants:
+      - ra: "{VIS(DIA='D3') * DOC}[DNA->Doktor]"
+        note: {en: "the selection binds to VIS anyway", cs: "selekce se váže k VIS i bez závorek"}
+      - ra: "{VIS * DOC}(DIA='D3')[DNA->Doktor]"
+        note: {en: "selection on the result of the join", cs: "selekce až na výsledku spojení"}
+    after:
+      en: |
+        All three return the same relation with one attribute Doktor: Blake, King, Smith. The lecture shows the
+        same on the cinema database (stars of the movies shown at cinema Mír):
+
+        ```ra
+        {{Has_at_program(NameC='Mir')[NameM, Date]} * Movie}[Actor → Star]
+        {Has_at_program(NameC='Mir') * Movie}[Actor → Star]
+        {Has_at_program * Movie}(NameC='Mir')[Actor → Star]
+        ```
+      cs: |
+        Všechny tři vrátí stejnou relaci s jediným atributem Doktor: Blake, King, Smith. Přednáška totéž
+        ukazuje na databázi kin (hvězdy filmů promítaných v kině Mír):
+
+        ```ra
+        {{Has_at_program(NameC='Mir')[NameM, Date]} * Movie}[Actor → Star]
+        {Has_at_program(NameC='Mir') * Movie}[Actor → Star]
+        {Has_at_program * Movie}(NameC='Mir')[Actor → Star]
+        ```
+  - id: ra-not-2
+    title: {en: "Where does a selection bind?", cs: "Kam se váže selekce?"}
+    task:
+      en: "Patients joined with their visits with diagnosis D3. The selection right after `VIS` restricts the visits before the join."
+      cs: "Pacienti spojení s jejich návštěvami s diagnózou D3. Selekce hned za `VIS` omezí návštěvy ještě před spojením."
+    ra: "PAT*VIS(DIA='D3')"
+    rows: 3
+    variants:
+      - ra: "{PAT*VIS}(DIA='D3')"
+        note: {en: "selection after the join – the same rows here", cs: "selekce po spojení – zde stejné řádky"}
+  - id: ra-not-3
+    title: {en: "Steps with variables", cs: "Kroky s proměnnými"}
+    task: {en: "Names of the orthopedists, in two steps.", cs: "Jména ortopedů ve dvou krocích."}
+    ra: |
+      X := DOC(SPE='orthoped')
+      X[DNA]
+    rows: 2
+    variants:
+      - ra: "DOC(SPE='orthoped')[DNA]"
+        note: {en: "one command", cs: "jedním příkazem"}
+
+exercises:
+  - id: ra-not-ex-1
+    task:
+      en: "Correct the query `PAT<*VIS[PNA,PID]` so that it returns names and IDs of patients who have a visit."
+      cs: "Oprav dotaz `PAT<*VIS[PNA,PID]` tak, aby vrátil jména a ID pacientů, kteří mají návštěvu."
+    solution: "{PAT<*VIS}[PNA,PID]"
+    hint: {en: "Put the semijoin into curly brackets.", cs: "Polospojení dej do složených závorek."}
+  - id: ra-not-ex-2
+    task:
+      en: "DIDs of the doctors of visits on 12 June 1995 with diagnosis D1 or D2. Write the date as `'12.6.1995'`."
+      cs: "DID doktorů z návštěv 12. 6. 1995 s diagnózou D1 nebo D2. Datum zapiš jako `'12.6.1995'`."
+    solution: "VIS(DVI='12.6.1995' ∧ (DIA='D1' ∨ DIA='D2'))[DID]"
+    hint: {en: "∧ binds more strongly than ∨ – use round brackets.", cs: "∧ váže silněji než ∨ – použij kulaté závorky."}

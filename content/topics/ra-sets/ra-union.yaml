@@ -1,0 +1,161 @@
+id: ra-union
+group: ra-sets
+title: {en: "Union R∪S", cs: "Sjednocení R∪S"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 3, 17; study text 6, 6.1"
+
+overview:
+  what:
+    en: "A relation is a set of rows, so we can do with it what we did with sets at school. The union `R∪S` contains every row that is in R or in S (or in both); a row in both is there only once."
+    cs: "Relace je množina řádků, takže s ní můžeme dělat totéž co s množinami ve škole. Sjednocení `R∪S` obsahuje každý řádek, který je v R nebo v S (nebo v obou); řádek z obou je tam jen jednou."
+  why:
+    en: "It corresponds to \"or\" between two sets and to SQL UNION – e.g. names of all persons (patients and doctors) in one list."
+    cs: "Odpovídá spojce „nebo“ mezi dvěma množinami a SQL UNION – např. jména všech osob (pacientů i doktorů) v jednom seznamu."
+  when:
+    en: "When the result is made of rows of two different queries. Both relations must be compatible – project (and rename) them to the same attributes first."
+    cs: "Když se výsledek skládá z řádků dvou různých dotazů. Obě relace musí být kompatibilní – nejdřív je promítni (a přejmenuj) na stejné atributy."
+
+theory:
+  en: |
+    | Operation | Notation | Meaning | SQL |
+    |---|---|---|---|
+    | union | `R∪S` | is in R or in S (or in both) | `UNION` |
+    | intersection | `R∩S` | is in R and in S | `INTERSECT` |
+    | difference | `R\S` | is in R, but not in S | `EXCEPT` / `MINUS` |
+
+    Rows are compared **as a whole** – the same row = the same values in all attributes.
+
+    **Condition:** both relations must have the same attributes (the same number, names and domains) – they
+    must be **compatible**. We cannot unite a list of patients with a list of doctors, but we can unite two lists
+    of PIDs. That is why both sides are almost always projected (and renamed) first.
+
+    ```rel
+    R: A
+    1
+    2
+    3
+    ---
+    S: A
+    2
+    3
+    4
+    ---
+    R ∪ S: A
+    1
+    2
+    3
+    4
+    ---
+    R ∩ S: A
+    2
+    3
+    ---
+    R \ S: A
+    1
+    ---
+    S \ R: A
+    4
+    ```
+
+    The union takes everything (2 and 3 only once – the result is a set). The intersection only 2 and 3.
+    `R \ S` keeps from R what is not in S (1); `S \ R` is something else (4) – the difference is not commutative.
+  cs: |
+    | Operace | Zápis | Význam | SQL |
+    |---|---|---|---|
+    | sjednocení | `R∪S` | je v R nebo v S (nebo v obou) | `UNION` |
+    | průnik | `R∩S` | je v R i v S | `INTERSECT` |
+    | rozdíl | `R\S` | je v R, ale není v S | `EXCEPT` / `MINUS` |
+
+    Řádky se porovnávají **jako celek** – stejný řádek = stejné hodnoty ve všech atributech.
+
+    **Podmínka:** obě relace musí mít stejné atributy (stejný počet, názvy a domény) – musí být
+    **kompatibilní**. Nemůžeme sjednotit seznam pacientů se seznamem doktorů, ale můžeme sjednotit dva seznamy
+    PID. Proto se obě strany téměř vždy nejdřív promítnou (a přejmenují).
+
+    ```rel
+    R: A
+    1
+    2
+    3
+    ---
+    S: A
+    2
+    3
+    4
+    ---
+    R ∪ S: A
+    1
+    2
+    3
+    4
+    ---
+    R ∩ S: A
+    2
+    3
+    ---
+    R \ S: A
+    1
+    ---
+    S \ R: A
+    4
+    ```
+
+    Sjednocení vezme vše (2 a 3 jen jednou – výsledek je množina). Průnik jen 2 a 3. `R \ S` nechá z R to, co
+    v S není (1); `S \ R` je něco jiného (4) – rozdíl není komutativní.
+
+examples:
+  - id: ra-union-1
+    title: {en: "Patients with D1 or D2", cs: "Pacienti s D1 nebo D2"}
+    task:
+      en: "PIDs of the patients who ever had diagnosis D1 or D2."
+      cs: "Vypište PID pacientů, kteří někdy měli diagnózu D1 nebo D2."
+    intro:
+      en: "**Reasoning:** patients with at least one of two diagnoses → only [[vis]] (DIA for the condition, PID for the result) → two selections with a projection on PID (compatible sets) and the union ∪."
+      cs: "**Úvaha:** pacienti, kteří mají aspoň jednu ze dvou diagnóz → jen [[vis]] (DIA pro podmínku, PID do výsledku) → dvě selekce s projekcí na PID (kompatibilní množiny) a sjednocení ∪."
+    ra: |
+      A := VIS(DIA='D1')[PID]
+      B := VIS(DIA='D2')[PID]
+      A ∪ B
+    rows: 8
+    variants:
+      - ra: "VIS(DIA='D1')[PID] ∪ VIS(DIA='D2')[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "VIS(DIA='D1' ∨ DIA='D2')[PID]"
+        note: {en: "one selection with ∨ – here the same", cs: "jedna selekce s ∨ – zde totéž"}
+    after:
+      en: "Result: 1, 2, 3, 4, 5, 6, 7, 9 – everybody except CLARK (8), who has no visit. PIDs in both sets are in the result only once."
+      cs: "Výsledek: 1, 2, 3, 4, 5, 6, 7, 9 – všichni kromě CLARKa (8), který nemá návštěvu. PID, která jsou v obou množinách, jsou ve výsledku jen jednou."
+  - id: ra-union-2
+    title: {en: "Union and renaming", cs: "Sjednocení a přejmenování"}
+    task:
+      en: "Names of all persons in the database (patients and doctors) in one column NAME."
+      cs: "Jména všech osob v databázi (pacientů i doktorů) v jednom sloupci NAME."
+    ra: "PAT[PNA->NAME] ∪ DOC[DNA->NAME]"
+    rows: 15
+    after:
+      en: "`PAT[PNA] ∪ DOC[DNA]` does not work – the columns have different names; we rename them to a common one. Also `VIS(DIA='D1')[PID] ∪ VIS(DIA='D2')[PID,DID]` is incompatible – one column on the left, two on the right; the editor reports an error."
+      cs: "`PAT[PNA] ∪ DOC[DNA]` nefunguje – sloupce se jmenují jinak; přejmenujeme je na společný název. Nekompatibilní je i `VIS(DIA='D1')[PID] ∪ VIS(DIA='D2')[PID,DID]` – vlevo jeden sloupec, vpravo dva; editor nahlásí chybu."
+  - id: ra-union-3
+    title: {en: "Actors of two cast lists (lecture)", cs: "Herci dvou obsazení (přednáška)"}
+    task:
+      en: "The lecture example on the cinema schema: actors who played in 2012 or in 1990 (`cast12`, `cast90`). Here the analogy: patients treated by doctor 1 or by doctor 5."
+      cs: "Příklad z přednášky na schématu kin: herci, kteří hráli v roce 2012 nebo 1990 (`cast12`, `cast90`). Zde obdoba: pacienti ošetření doktorem 1 nebo doktorem 5."
+    ra: "VIS(DID=1)[PID] ∪ VIS(DID=5)[PID]"
+    rows: 6
+    after:
+      en: "The lecture writes `cast12[actor] ∪ cast90[actor]` – the projection makes both sides compatible."
+      cs: "Přednáška píše `cast12[actor] ∪ cast90[actor]` – projekce udělá obě strany kompatibilní."
+
+exercises:
+  - id: ra-union-ex-1
+    task:
+      en: "DIDs of the doctors who are orthopedists or who treated patient WARD (PID 2)."
+      cs: "DID doktorů, kteří jsou ortopedi nebo ošetřili pacienta WARD (PID 2)."
+    solution: "DOC(SPE='orthoped')[DID] ∪ VIS(PID=2)[DID]"
+  - id: ra-union-ex-2
+    task:
+      en: "All dates in the database: the dates of birth of patients and the dates of visits, in one column DAY."
+      cs: "Všechna data v databázi: data narození pacientů a data návštěv, v jednom sloupci DAY."
+    solution: "PAT[PDB->DAY] ∪ VIS[DVI->DAY]"

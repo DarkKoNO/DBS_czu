@@ -1,0 +1,232 @@
+id: ra-only
+group: ra-quantifiers
+title: {en: "“Some … not” and “only”", cs: "„Některý ne“ a „pouze“"}
+language: ra
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lecture 3 and 4, slides 32, 35; Lab 4; study text 8.3–8.5"
+
+overview:
+  what:
+    en: "Three related patterns: the trap of a negation by `!=`, ∃¬ \"did not visit some orthopedist\" (universe × minus reality) and \"only Jones\" (was at Jones and at nobody else)."
+    cs: "Tři související vzory: past negace podmínkou `!=`, ∃¬ „nenavštívil některého ortopeda“ (universum × minus realita) a „pouze Jones“ (byl u Jonese a u nikoho jiného)."
+  why:
+    en: "These questions look like ∃ or ¬∃, but give different results. \"Only\" is category C of the semester work, ∃¬ is the first half of \"all\"."
+    cs: "Tyto otázky vypadají jako ∃ nebo ¬∃, ale dávají jiné výsledky. „Pouze“ je kategorie C semestrální práce, ∃¬ je první polovina „všech“."
+  when:
+    en: "\"Never had D1\" (a negation of the whole entity), \"some … not / not each\", \"only / just\"."
+    cs: "„Nikdy neměl D1“ (negace celé entity), „některý ne / ne každý“, „pouze / jen“."
+
+theory:
+  en: |
+    ### The trap: a negation by `!=`
+
+    A tempting but wrong idea: "patients who never had D1" = "visits where the diagnosis is not D1". A selection
+    looks at **every row separately**, not at the patient as a whole. A patient who had D1 and also another
+    diagnosis satisfies `!=` at the other visit – and gets into the result.
+
+    `VIS(DIA!='D1')[PID]` returns the patients who have at least one visit with another diagnosis than D1 – a
+    completely different set. The right way is a difference: find those who had D1 (`VIS(DIA='D1')[PID]`) and
+    subtract them – from `VIS[PID]` (only patients with a visit), from `PAT[PID]` or by the antijoin
+    `PAT!<*VIS(DIA='D1')` (also patients without visits).
+
+    The condition `!=` is fine only where **one row = one entity** – one row of DOC is one doctor, so
+    `DOC(DNA!='Jones')` really means "doctors except Jones" (used for "only").
+
+    ### ∃¬ "some … not"
+
+    "Did not visit some orthopedist" = there is at least one orthopedist he was not at. It differs from "visited
+    no orthopedist" (¬∃): SCOTT was at Blake, but not at King → not in ¬∃, but in ∃¬.
+
+    The pattern in one sentence: **"what could be, minus what is, and who misses something"**. First create the
+    **universe** – all patient–orthopedist pairs that could exist, by the product
+    `PAT[PID] × DOC(SPE='orthoped')[DID]`. Subtract the **reality** – pairs really in VIS (`VIS[PID,DID]`, it must
+    have exactly the same columns as the universe). What remains are the **missing pairs**, and their projection
+    on PID gives the patients who miss something.
+
+    Build the universe from `PAT[PID]` (a patient without visits misses everything and is in the result – the
+    usual reading), or from `VIS[PID]` (only patients with a visit). "None" (¬∃) is a special case of "some …
+    not": whoever was at no orthopedist misses all pairs.
+
+    ### "Only"
+
+    "Only Jones" hides two conditions: (a) was at Jones **and** (b) was at nobody else. (a) is a join, (b) a
+    difference: from those who were at Jones subtract those who were also at somebody else.
+
+    - **difference of two ∃** – `{VIS*DOC(DNA='Jones')}[PID] \ {VIS*DOC(DNA!='Jones')}[PID]`: the most readable;
+      `!=` is fine, because in DOC one row = one doctor,
+    - **with an antijoin** – `VIS[PID] \ {VIS[PID,DID] !<* DOC(DNA='Jones')[DID]}[PID]`: the antijoin finds the
+      visits that are not at Jones; their patients are subtracted from all patients with a visit. More general –
+      the target set can be any expression and we need not be able to write its complement.
+
+    Both return only patients who have some visit: a patient without visits did not visit "only Jones", because
+    he was not at Jones at all.
+  cs: |
+    ### Past: negace podmínkou `!=`
+
+    Lákavá, ale špatná úvaha: „pacienti, kteří nikdy neměli D1“ = „návštěvy, kde diagnóza není D1“. Selekce se
+    dívá na **každý řádek zvlášť**, ne na pacienta jako celek. Pacient, který měl D1 a k tomu ještě jinou
+    diagnózu, podmínku `!=` u té jiné návštěvy splní – a dostane se do výsledku.
+
+    `VIS(DIA!='D1')[PID]` vrátí pacienty, kteří mají aspoň jednu návštěvu s jinou diagnózou než D1 – úplně
+    jinou množinu. Správně se to dělá rozdílem: najdeme ty, kdo D1 měli (`VIS(DIA='D1')[PID]`), a odečteme je –
+    od `VIS[PID]` (jen pacienti s návštěvou), od `PAT[PID]` nebo antispojením `PAT!<*VIS(DIA='D1')` (i pacienti
+    bez návštěv).
+
+    Podmínka `!=` je v pořádku jen tam, kde **jeden řádek = jedna entita** – jeden řádek DOC je jeden doktor,
+    takže `DOC(DNA!='Jones')` opravdu znamená „doktoři kromě Jonese“ (využito u „pouze“).
+
+    ### ∃¬ „některý ne“
+
+    „Nenavštívil některého ortopeda“ = existuje aspoň jeden ortoped, u kterého nebyl. To je něco jiného než
+    „nenavštívil žádného“ (¬∃): SCOTT byl u Blakea, ale ne u Kinga → do ¬∃ nepatří, do ∃¬ ano.
+
+    Vzor jednou větou: **„co by mohlo být, minus co je, a komu něco chybí“**. Nejdřív vyrobíme **universum** –
+    všechny dvojice pacient–ortoped, které by mohly existovat, součinem `PAT[PID] × DOC(SPE='orthoped')[DID]`.
+    Odečteme **realitu** – dvojice, které ve VIS opravdu jsou (`VIS[PID,DID]`, musí mít přesně stejné sloupce
+    jako universum). Co zbude, jsou **chybějící dvojice**, a jejich projekce na PID dá pacienty, kterým něco
+    chybí.
+
+    Universum stavíme z `PAT[PID]` (pacient bez návštěv vynechal všechno a je ve výsledku – běžné čtení), nebo
+    z `VIS[PID]` (jen pacienti s návštěvou). „Žádný“ (¬∃) je zvláštní případ „některý ne“: kdo nebyl u žádného
+    ortopeda, tomu chybí všechny dvojice.
+
+    ### „Pouze“
+
+    „Pouze Jones“ skrývá dvě podmínky: (a) byl u Jonese **a** (b) nebyl u nikoho jiného. (a) je spojení, (b)
+    rozdíl: od těch, kdo byli u Jonese, odečtu ty, kdo byli i u někoho jiného.
+
+    - **rozdíl dvou ∃** – `{VIS*DOC(DNA='Jones')}[PID] \ {VIS*DOC(DNA!='Jones')}[PID]`: nejčitelnější; `!=` je
+      v pořádku, protože v DOC je jeden řádek = jeden doktor,
+    - **s antispojením** – `VIS[PID] \ {VIS[PID,DID] !<* DOC(DNA='Jones')[DID]}[PID]`: antispojení najde
+      návštěvy, které nejsou u Jonese; jejich pacienty odečteme od všech pacientů s návštěvou. Obecnější –
+      cílová množina může být libovolný výraz a nemusíme umět napsat její doplněk.
+
+    Obě varianty vracejí jen pacienty, kteří nějakou návštěvu mají: pacient bez návštěv „pouze Jonese“
+    nenavštívil, protože u Jonese vůbec nebyl.
+
+examples:
+  - id: ra-only-1
+    title: {en: "The trap: wrong solution with !=", cs: "Past: chybné řešení s !="}
+    task:
+      en: "Is the patient SCOTT among the patients who never had diagnosis D1? Show what the wrong solution with `!=` returns."
+      cs: "Patří pacient SCOTT mezi pacienty, kteří nikdy neměli diagnózu D1? Ukažte, co vrátí chybné řešení s `!=`."
+    ra: |
+      S := VIS(PID=4)[PID,DID,DIA]
+      W := S(DIA!='D1')
+      W[PID]
+    rows: 1
+    variants:
+      - ra: "VIS(PID=4 ∧ DIA!='D1')[PID]"
+        note: {en: "one command – still wrong", cs: "jedním příkazem – stále špatně"}
+    after:
+      en: "SCOTT had D1 twice, but he also has two visits with D3. They satisfy `DIA!='D1'` and SCOTT is in the result – although he had D1."
+      cs: "SCOTT měl D1 dvakrát, ale má i dvě návštěvy s D3. Ty podmínku `DIA!='D1'` splní a SCOTT je ve výsledku – přestože D1 měl."
+  - id: ra-only-2
+    title: {en: "The trap: right solution", cs: "Past: správné řešení"}
+    task:
+      en: "The same correctly: is SCOTT among the patients who never had diagnosis D1?"
+      cs: "Totéž správně: patří SCOTT mezi pacienty, kteří nikdy neměli diagnózu D1?"
+    ra: |
+      S := VIS(PID=4)[PID,DID,DIA]
+      A := S[PID]
+      B := S(DIA='D1')[PID]
+      A \ B
+    rows: 0
+    variants:
+      - ra: "VIS(PID=4)[PID] \\ VIS(PID=4 ∧ DIA='D1')[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: "An empty relation – SCOTT had D1, so he is not among the patients \"never D1\". On the whole database: `VIS[PID] \\ VIS(DIA='D1')[PID]` returns 5, 6 (TURNER, ADAMS); the wrong `VIS(DIA!='D1')[PID]` returns 1, 3, 4, 5, 6, 7, 9."
+      cs: "Prázdná relace – SCOTT D1 měl, takže mezi pacienty „nikdy D1“ nepatří. Na celé databázi: `VIS[PID] \\ VIS(DIA='D1')[PID]` vrátí 5, 6 (TURNER, ADAMS); chybné `VIS(DIA!='D1')[PID]` vrátí 1, 3, 4, 5, 6, 7, 9."
+  - id: ra-only-3
+    title: {en: "∃¬ – missed some orthopedist", cs: "∃¬ – vynechali některého ortopeda"}
+    task:
+      en: "Which of the patients WARD, SCOTT, JAMES and CLARK did not visit some of the orthopedists (missed at least one of them)?"
+      cs: "Kteří z pacientů WARD, SCOTT, JAMES a CLARK nenavštívili některého z ortopedů (aspoň jednoho z nich vynechali)?"
+    intro:
+      en: "**Reasoning:** patients for whom at least one orthopedist exists that they were not at; a patient without visits missed all orthopedists, so the universe is built from all patients (P4) → universe by the product ×, difference with the reality \\, projection on PID."
+      cs: "**Úvaha:** pacienti, ke kterým existuje aspoň jeden ortoped, u kterého nebyli; pacient bez návštěv vynechal všechny ortopedy, proto universum stavím ze všech pacientů (P4) → universum součinem ×, rozdíl s realitou \\, projekce na PID."
+    ra: |
+      P4 := PAT(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID]
+      O := DOC(SPE='orthoped')[DID]
+      V4 := VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID]
+      U := P4 × O
+      N := U \ V4
+      N[PID]
+    rows: 3
+    variants:
+      - ra: "{PAT(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID] × DOC(SPE='orthoped')[DID] \\ VIS[PID,DID]}[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+    after:
+      en: "U has 4 × 2 = 8 pairs. We subtract those that are in VIS: (4,5) SCOTT–Blake, (7,1) and (7,5) JAMES. The other pairs of V4 (e.g. (2,2) WARD–Jones) are not in U at all, so the difference ignores them. Result: WARD, SCOTT, CLARK. JAMES is missing – he was at both orthopedists."
+      cs: "U má 4 × 2 = 8 dvojic. Odečteme ty, které ve VIS jsou: (4,5) SCOTT–Blake, (7,1) a (7,5) JAMES. Ostatní dvojice z V4 (např. (2,2) WARD–Jones) v U vůbec nejsou, takže na ně rozdíl nemá vliv. Výsledek: WARD, SCOTT, CLARK. JAMES chybí – byl u obou ortopedů."
+  - id: ra-only-4
+    title: {en: "∃¬ on the whole database", cs: "∃¬ na celé databázi"}
+    task:
+      en: "Patients who did not visit some orthopedist – the whole table."
+      cs: "Pacienti, kteří nenavštívili některého ortopeda – celá tabulka."
+    ra: |
+      U := PAT[PID] × DOC(SPE='orthoped')[DID]
+      R := VIS[PID,DID]
+      N := U \ R
+      N[PID]
+    rows: 7
+    variants:
+      - ra: "{{PAT[PID] × DOC(SPE='orthoped')[DID]} \\ VIS[PID,DID]}[PID]"
+        note: {en: "one expression", cs: "jediným výrazem"}
+    after:
+      en: "Result: WARD, MARTIN, SCOTT, TURNER, ADAMS, CLARK, MILLER (everybody except ALLEN and JAMES). Also those who were at no orthopedist are in the result – \"none\" is a special case of \"some … not\"."
+      cs: "Výsledek: WARD, MARTIN, SCOTT, TURNER, ADAMS, CLARK, MILLER (všichni kromě ALLENa a JAMESe). Ve výsledku jsou i ti, kdo nebyli u žádného ortopeda – „žádný“ je zvláštní případ „některý ne“."
+  - id: ra-only-5
+    title: {en: "Only Jones", cs: "Pouze Jones"}
+    task:
+      en: "Which of the patients WARD, SCOTT, JAMES and CLARK were treated only by doctor Jones?"
+      cs: "Kteří z pacientů WARD, SCOTT, JAMES a CLARK byli ošetřeni pouze doktorem Jonesem?"
+    intro:
+      en: "**Reasoning:** patients who were at Jones and at nobody else; \"only Jones\" assumes he was at Jones, so CLARK does not belong to the result → \"only\" = ∃ (at Jones) ∧ ¬∃ (at another) → two joins with a projection on PID and a difference."
+      cs: "**Úvaha:** pacienti, kteří byli u Jonese a u nikoho jiného; „pouze Jones“ předpokládá, že u Jonese byl, CLARK proto do výsledku nepatří → „pouze“ = ∃ (u Jonese) ∧ ¬∃ (u jiného) → dvě spojení s projekcí na PID a rozdíl."
+    ra: |
+      V4 := VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID]
+      J := DOC(DNA='Jones')[DID]
+      X := DOC(DNA!='Jones')[DID]
+      A := {V4 * J}[PID]
+      B := {V4 * X}[PID]
+      A \ B
+    rows: 1
+    variants:
+      - ra: "{VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID] * DOC(DNA='Jones')[DID]}[PID] \\ {VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID] * DOC(DNA!='Jones')[DID]}[PID]"
+        note: {en: "one command", cs: "jedním příkazem"}
+      - ra: "VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID] \\ {VIS(PID=2 ∨ PID=4 ∨ PID=7 ∨ PID=8)[PID,DID] !<* DOC(DNA='Jones')[DID]}[PID]"
+        note: {en: "with an antijoin", cs: "s antispojením"}
+    after:
+      en: "At Jones were WARD and SCOTT. At another doctor were SCOTT (Smith, Blake) and JAMES. The difference leaves WARD. CLARK was not at Jones, so he is not in A at all."
+      cs: "U Jonese byli WARD a SCOTT. U jiného doktora byli SCOTT (Smith, Blake) a JAMES. Odečtením zbude WARD. CLARK nebyl u Jonese, takže v A vůbec není."
+  - id: ra-only-6
+    title: {en: "Only Jones – the whole database (Lab 4)", cs: "Pouze Jones – celá databáze (Lab 4)"}
+    task:
+      en: "Names and addresses of the patients treated only by doctor Jones. Rephrased: patients treated by Jones, EXCEPT those who were treated by somebody else too."
+      cs: "Jména a adresy pacientů, které ošetřil pouze doktor Jones. Přeformulováno: pacienti, které ošetřil Jones, KROMĚ těch, které ošetřil i někdo jiný."
+    ra: "{{PAT*{VIS*DOC(dna='Jones')}}[pna,pad]} \\ {{PAT*{VIS*{DOC(dna!='Jones')}}}[pna,pad]}"
+    rows: 1
+    after:
+      en: "Result: (WARD, Baker Street 62). ALLEN and SCOTT were at Jones too, but also at other doctors. The more general variant with an antijoin: `VIS[PID] \\ {VIS[PID,DID] !<* DOC(dna='Jones')[DID]}[PID]` → 2 (WARD)."
+      cs: "Výsledek: (WARD, Baker Street 62). ALLEN a SCOTT byli u Jonese také, ale i u jiných doktorů. Obecnější varianta s antispojením: `VIS[PID] \\ {VIS[PID,DID] !<* DOC(dna='Jones')[DID]}[PID]` → 2 (WARD)."
+
+exercises:
+  - id: ra-only-ex-1
+    task:
+      en: "PIDs of the patients who were never at doctor Jones – only patients with a visit."
+      cs: "PID pacientů, kteří nikdy nebyli u doktora Jonese – jen pacienti s návštěvou."
+    solution: "VIS[PID] \\ {VIS*DOC(DNA='Jones')}[PID]"
+  - id: ra-only-ex-2
+    task:
+      en: "PIDs of the patients who did not visit some internist (including patients without visits)."
+      cs: "PID pacientů, kteří nenavštívili některého internistu (včetně pacientů bez návštěv)."
+    solution: "{{PAT[PID] × DOC(SPE='internist')[DID]} \\ VIS[PID,DID]}[PID]"
+  - id: ra-only-ex-3
+    task:
+      en: "Names of the patients who visited only orthopedists (and at least one)."
+      cs: "Jména pacientů, kteří navštívili pouze ortopedy (a aspoň jednoho)."
+    solution: "{PAT * {{VIS*DOC(SPE='orthoped')}[PID] \\ {VIS*DOC(SPE!='orthoped')}[PID]}}[PNA]"
+    note: {en: "JAMES – he was only at King and Blake.", cs: "JAMES – byl jen u Kinga a Blakea."}
