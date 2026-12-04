@@ -179,5 +179,8 @@ def test_erd_svg(engine, sandbox):
     svg = erd_svg(only_dataset(engine.tables(sandbox), "cinema"), {"movie"})
     assert svg.count('class="erd-table"') == 11          # 10 sample tables + my_table, not the hospital ones
     assert only_dataset(engine.tables(sandbox), "hospital")[0].name in ("doc", "my_table", "pat", "vis")
-    assert "emitEvent('table_click', 'my_table')" in svg
+    # the header icon opens the table window, a click on a name inserts it into the editor
+    assert 'emitEvent(&quot;table_click&quot;, &quot;my_table&quot;)' in svg
+    assert 'stErdInsert(&quot;my_table&quot;, &quot;&quot;)' in svg
+    assert 'stErdInsert(&quot;my_table&quot;, &quot;movie&quot;)' in svg
     assert len(re.findall(r"<path d=", svg)) >= 11
