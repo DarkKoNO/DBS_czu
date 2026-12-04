@@ -103,7 +103,8 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
         ctx.header_slot = ui.row().classes("items-center gap-2")   # page-specific buttons (e.g. data model)
         ui.space()
         search = ui.input(placeholder=ctx.t("search.placeholder")).props(
-            "dense dark standout clearable input-class=text-white").classes("w-48 gt-xs")
+            # standout's focused background must stay dark: the default (white) hid the white text
+            'dense dark standout="bg-secondary text-white" clearable input-class=text-white').classes("w-48 gt-xs")
         search.on("keydown.enter", lambda: ui.navigate.to(f"/search?q={quote(search.value or '')}"))
         langs = {lang: lang.upper() for lang in i18n.languages()}
 

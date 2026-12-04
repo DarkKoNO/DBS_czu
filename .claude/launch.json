@@ -3,16 +3,30 @@
   "configurations": [
     {
       "name": "sql-trainer",
-      "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "app.main"],
-      "env": {"SQLTRAINER_SERVER_OPEN_BROWSER": "false", "SQLTRAINER_SERVER_PORT": "8090", "PYTHONIOENCODING": "utf-8"},
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "start.py"
+      ],
+      "env": {
+        "SQLTRAINER_SERVER_OPEN_BROWSER": "false",
+        "SQLTRAINER_SERVER_PORT": "8090",
+        "PYTHONIOENCODING": "utf-8"
+      },
       "port": 8090
     },
     {
       "name": "sql-trainer-alt",
-      "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "app.main"],
-      "env": {"SQLTRAINER_SERVER_OPEN_BROWSER": "false", "SQLTRAINER_SERVER_PORT": "8091", "PYTHONIOENCODING": "utf-8"},
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "start.py"
+      ],
+      "env": {
+        "SQLTRAINER_SERVER_OPEN_BROWSER": "false",
+        "SQLTRAINER_SERVER_PORT": "8091",
+        "PYTHONIOENCODING": "utf-8"
+      },
       "port": 8091
     }
   ]
