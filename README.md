@@ -8,6 +8,8 @@ Interaktivní web pro výuku SQL (předmět Databáze, PEF ČZU) · Interactive 
 1. Nainstaluj **Python 3.11 nebo novější** z <https://www.python.org/downloads/> (na Windows zaškrtni *Add python.exe to PATH*).
 2. **Windows:** dvojklik na `start.bat`. **Linux / macOS:** `./start.sh`.
 3. Při prvním spuštění se vytvoří `.venv` a nainstalují balíčky (cca minuta). Pak se otevře prohlížeč na <http://localhost:8080>.
+   - `start.bat` najde Python přes `py`, `python` v PATH, nebo Python z ArcGIS Pro.
+   - Je-li složka synchronizovaná (OneDrive) a `.venv` vytvořil jiný počítač, použije se místo něj prostředí v `%LOCALAPPDATA%\SQLTrainerenv`; `.venv` zůstane beze změny.
 
 Data (ukázková databáze `data/cinema.db`, tvůj sandbox, pokrok `data/progress.json`) jsou ve složce `data/`.
 Vše se dá obnovit v **Nastavení → Obnova dat**.

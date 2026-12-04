@@ -1,24 +1,44 @@
 """Bootstrap for SQL Trainer (standard library only).
 
 1. checks the Python version,
-2. creates the virtual environment .venv (if missing),
+2. finds a working virtual environment or creates one,
 3. installs requirements.txt into it (if missing or changed),
-4. starts the application with the interpreter from .venv.
+4. starts the application with the interpreter from the environment.
 The application itself opens the browser in local mode.
+
+Where the environment lives:
+- .venv next to this file, if it works on this computer;
+- otherwise a per-computer environment outside the project folder
+  (Windows: %LOCALAPPDATA%/SQLTrainer/venv). A .venv synced through OneDrive / a network drive
+  points to the Python of the computer that created it and does not work elsewhere; it is left
+  untouched, so it keeps working on that computer.
+SQLTRAINER_VENV overrides the location.
 """
 from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 MIN_VERSION = (3, 11)
 ROOT = Path(__file__).resolve().parent
-VENV = Path(os.environ.get("SQLTRAINER_VENV", ROOT / ".venv"))
 REQUIREMENTS = ROOT / "requirements.txt"
-STAMP = VENV / ".requirements.sha256"
+PROJECT_VENV = ROOT / ".venv"
+
+
+def local_venv() -> Path:
+    """A per-computer environment outside the (possibly synced) project folder."""
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / "SQLTrainer" / "venv"
+
+
+VENV = PROJECT_VENV          # chosen in main()
 
 
 def fail(message: str) -> None:
@@ -29,10 +49,36 @@ def fail(message: str) -> None:
     sys.exit(1)
 
 
-def venv_python() -> Path:
+def venv_python(venv: Path | None = None) -> Path:
+    venv = venv or VENV
     if os.name == "nt":
-        return VENV / "Scripts" / "python.exe"
-    return VENV / "bin" / "python"
+        return venv / "Scripts" / "python.exe"
+    return venv / "bin" / "python"
+
+
+def venv_works(venv: Path) -> bool:
+    """True when the environment's interpreter really starts here (and is new enough)."""
+    py = venv_python(venv)
+    if not py.exists():
+        return False
+    try:
+        out = subprocess.run([str(py), "-c", "import sys; print(sys.version_info >= %r)" % (MIN_VERSION,)],
+                             capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and out.stdout.strip() == "True"
+
+
+def choose_venv() -> Path:
+    if os.environ.get("SQLTRAINER_VENV"):
+        return Path(os.environ["SQLTRAINER_VENV"])
+    if venv_works(PROJECT_VENV):
+        return PROJECT_VENV
+    if not PROJECT_VENV.exists():
+        return PROJECT_VENV      # first start on a computer: create .venv in the project as usual
+    local = local_venv()
+    print(f"The environment {PROJECT_VENV} was created on another computer - using {local} instead.")
+    return local
 
 
 def requirements_hash() -> str:
@@ -40,9 +86,11 @@ def requirements_hash() -> str:
 
 
 def ensure_venv() -> None:
-    if venv_python().exists():
+    if venv_works(VENV):
         return
-    print(f"Creating virtual environment in {VENV} ...")
+    if VENV.exists() and VENV != PROJECT_VENV:
+        shutil.rmtree(VENV, ignore_errors=True)       # our own per-computer environment, broken: rebuild
+    print(f"Creating virtual environment in {VENV} (Python {sys.version.split()[0]}: {sys.executable}) ...")
     try:
         subprocess.run([sys.executable, "-m", "venv", str(VENV)], check=True)
     except subprocess.CalledProcessError:
@@ -51,8 +99,9 @@ def ensure_venv() -> None:
 
 
 def ensure_packages() -> None:
+    stamp = VENV / ".requirements.sha256"
     wanted = requirements_hash()
-    if STAMP.exists() and STAMP.read_text(encoding="ascii").strip() == wanted:
+    if stamp.exists() and stamp.read_text(encoding="ascii").strip() == wanted:
         return
     print("Installing required packages (first start takes a minute) ...")
     py = str(venv_python())
@@ -61,7 +110,7 @@ def ensure_packages() -> None:
                         "-r", str(REQUIREMENTS)], check=True)
     except subprocess.CalledProcessError:
         fail("Installing packages failed. Check your internet connection and run start again.")
-    STAMP.write_text(wanted, encoding="ascii")
+    stamp.write_text(wanted, encoding="ascii")
 
 
 def main() -> None:
@@ -71,6 +120,9 @@ def main() -> None:
              "Download a current version from https://www.python.org/downloads/ "
              "(on Windows tick 'Add python.exe to PATH').")
     os.chdir(ROOT)
+    global VENV
+    VENV = choose_venv()
+    VENV.parent.mkdir(parents=True, exist_ok=True)
     ensure_venv()
     ensure_packages()
     print("Starting SQL Trainer ... (close this window to stop it)")
