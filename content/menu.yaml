@@ -176,8 +176,7 @@ sections:
       - id: playground
         title: {en: Playground, cs: Playground}
         topics:
-          - {id: playground, title: {en: SQL playground, cs: SQL playground}}
-          - {id: ra-playground, title: {en: RA playground, cs: RA playground}}
+          - {id: playground, title: {en: Playground (SQL and RA), cs: Playground (SQL a RA)}}
       - id: settings
         title: {en: Settings, cs: Nastavení}
         topics:
