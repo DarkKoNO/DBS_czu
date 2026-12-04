@@ -100,7 +100,10 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
         ui.link(app_title, "/").classes("text-white text-lg font-bold no-underline whitespace-nowrap")
         if crumbs:
             ui.label(" › ".join(crumbs)).classes("text-white opacity-80 text-sm gt-xs ellipsis")
-        ctx.header_slot = ui.row().classes("items-center gap-2")   # page-specific buttons (e.g. data model)
+        ui.button(ctx.t("erd.show"), icon="schema", on_click=lambda: ctx.windows.open_erd()) \
+            .props("outline no-caps dense color=white").classes("px-2 erd-btn") \
+            .tooltip(ctx.t("erd.show_tooltip"))
+        ctx.header_slot = ui.row().classes("items-center gap-2")   # page-specific buttons
         ui.space()
         search = ui.input(placeholder=ctx.t("search.placeholder")).props(
             # standout's focused background must stay dark: the default (white) hid the white text
@@ -115,10 +118,8 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
 
         ui.toggle(langs, value=ctx.lang, on_change=set_lang).props(
             "dense flat toggle-color=white text-color=grey-4 color=transparent size=sm")
-        with ui.button(ctx.t("nav.playground"), icon="terminal").props("flat dense color=white no-caps"):
-            with ui.menu():
-                ui.menu_item(ctx.t("nav.playground_sql"), on_click=lambda: ui.navigate.to("/playground"))
-                ui.menu_item(ctx.t("nav.playground_ra"), on_click=lambda: ui.navigate.to("/playground?lang=ra"))
+        ui.button(ctx.t("nav.playground"), icon="terminal", on_click=lambda: ui.navigate.to("/playground")) \
+            .props("flat dense color=white no-caps")
         ui.button(icon="settings", on_click=lambda: ui.navigate.to("/settings")).props("flat round dense color=white") \
             .tooltip(ctx.t("nav.settings"))
 

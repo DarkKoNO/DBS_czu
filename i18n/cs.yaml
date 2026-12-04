@@ -102,7 +102,6 @@ window.missing: "Tabulka {table} ve tvé databázi neexistuje."
 
 playground.title: Playground
 playground.info: Volná SQL konzole. Vše běží ve tvé vlastní kopii databáze; v Nastavení ji můžeš obnovit. Ctrl+Enter spustí SQL, více příkazů oddělených ; se spustí postupně.
-playground.tables: "Tabulky:"
 
 settings.title: Nastavení
 settings.language: Jazyk
@@ -208,10 +207,7 @@ practice.which_topic: Ke kterému tématu patří?
 app.title: Databázové systémy PEF ČZU
 menu.filter: Filtrovat menu…
 menu.no_match: Žádná stránka neodpovídá.
-nav.playground_sql: SQL playground
-nav.playground_ra: RA playground (relační algebra)
 
-playground.ra_title: RA playground
 playground.ra_info: "Volná konzole pro relační algebru v notaci RA Query editoru (DBS portál). Výraz se přeloží do SQL a spustí na tvé kopii databáze. Ctrl+Enter spustí, mezikroky piš jako X := výraz (každý na vlastní řádek)."
 playground.mode_sql: SQL
 playground.mode_ra: Relační algebra
@@ -222,7 +218,7 @@ ra.sql_title: Překlad do SQL
 ra.steps_title: Mezikroky
 ra.step_result: "{name}"
 ra.result: Výsledek
-ra.copy_sql: Otevřít v SQL playgroundu
+ra.copy_sql: Otevřít v SQL editoru
 ra.variant: Jiný zápis téhož
 ra.placeholder: "Napiš výraz relační algebry, např. PAT(PNA='JAMES')[PNA,PID]"
 ra.toolbar_hint: Kliknutím vložíš symbol na pozici kurzoru.
@@ -275,3 +271,8 @@ ra.err.duplicate_attr: "Atribut {name} je ve výsledku projekce dvakrát – jed
 ra.err.incompatible: "Operace {op} potřebuje relace se stejnými atributy (jsou kompatibilní). Vlevo: ({left}), vpravo: ({right}). Obě strany nejdřív promítni, případně přejmenuj."
 ra.err.division_schema: "Dělení R÷S: všechny atributy dělitele S musí být i v dělenci R. Vlevo: ({left}), vpravo: ({right}), chybí: {missing}."
 ra.err.division_empty: "Dělení R÷S: dělenec R musí mít kromě atributů dělitele ještě nějaký další atribut – ten tvoří výsledek. R má jen ({left})."
+schema.hint: "Klik na sloupec vloží jeho jméno do editoru (Shift+klik: tabulka.sloupec). ⤵ vloží jméno tabulky, ▦ zobrazí data."
+schema.insert_col: "klik vloží do editoru"
+schema.insert_table: "Vložit jméno tabulky do editoru"
+schema.open_table: "Zobrazit data tabulky"
+schema.own_tables: "Moje tabulky"

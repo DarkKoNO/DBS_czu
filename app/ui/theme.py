@@ -200,6 +200,36 @@ body.body--dark .ra-var { color: #9cc3ea; }
 .erd svg { width: 100%; height: auto; max-height: 520px; }
 .erd .erd-table { cursor: pointer; }
 .erd .erd-table:hover rect.erd-box { stroke: #C00000; }
+.tw-body .erd-float svg { max-height: none; }
+
+/* playground: schema panel + editors */
+.pg-schema { width: 250px; flex: 0 0 250px; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; }
+.pg-main { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 900px) { .pg-layout { flex-wrap: wrap !important; } .pg-schema { width: 100%; flex-basis: 100%; position: static; max-height: 260px; } }
+.schema-panel { font-size: .86em; border: 1px solid rgba(127,127,127,.3); border-radius: 6px; padding: 4px 6px; }
+.schema-panel .sp-hint { font-size: .85em; opacity: .7; margin-bottom: 4px; }
+.schema-panel summary { cursor: pointer; user-select: none; }
+.schema-panel .sp-group > summary { font-weight: 700; color: #1F4E79; margin: 2px 0; }
+.body--dark .schema-panel .sp-group > summary { color: #9cc3ea; }
+.schema-panel .sp-table { margin-left: 6px; }
+.schema-panel .sp-table > summary { display: flex; align-items: center; gap: 4px; padding: 1px 2px; border-radius: 4px; }
+.schema-panel .sp-table > summary::before { content: '▸'; opacity: .6; width: .8em; }
+.schema-panel .sp-table[open] > summary::before { content: '▾'; }
+.schema-panel .sp-table > summary::-webkit-details-marker { display: none; }
+.schema-panel .sp-table > summary { list-style: none; }
+.schema-panel .sp-table > summary:hover { background: rgba(46,117,182,.12); }
+.schema-panel .sp-tname { font-family: monospace; font-weight: 600; flex: 1 1 auto; }
+.schema-panel .sp-count { font-size: .8em; opacity: .6; }
+.schema-panel .sp-view { font-size: .75em; opacity: .7; font-style: italic; }
+.schema-panel .sp-btn { border: none; background: transparent; cursor: pointer; padding: 0 3px; font-size: 1em;
+  color: inherit; opacity: .65; border-radius: 3px; }
+.schema-panel .sp-btn:hover { opacity: 1; background: rgba(46,117,182,.2); }
+.schema-panel ul { list-style: none; margin: 0 0 3px 1.1em; padding: 0; }
+.schema-panel .sp-col { display: flex; justify-content: space-between; gap: 6px; cursor: pointer; padding: 0 4px;
+  border-radius: 3px; font-family: monospace; }
+.schema-panel .sp-col:hover { background: rgba(46,117,182,.15); }
+.schema-panel .sp-pk { text-decoration: underline; font-weight: 600; }
+.schema-panel .sp-ctype { opacity: .6; font-size: .85em; white-space: nowrap; }
 
 /* floating table windows */
 .tw-layer { position: fixed; inset: 0; pointer-events: none; z-index: 3000; }
@@ -232,10 +262,19 @@ table.tx-timeline pre.tx-sql { margin:0; padding:.15em .4em; white-space:pre-wra
 JS = r"""
 <script>
 (function () {
-  let drag = null, z = 3001;
+  // floating windows: drag by the header, resize by the corner of the body; the final geometry is sent to
+  // the server (tw_moved), which keeps it, so that a re-render does not move the window back
+  let drag = null, active = null;
+  function topZ() {
+    let z = 3000;
+    document.querySelectorAll('.tw-window').forEach(function (w) { z = Math.max(z, parseInt(w.style.zIndex) || 0); });
+    return z;
+  }
   document.addEventListener('pointerdown', function (e) {
     const win = e.target.closest('.tw-window');
-    if (win) { win.style.zIndex = ++z; }
+    active = win;
+    if (!win) return;
+    if (parseInt(win.style.zIndex) < topZ()) win.style.zIndex = topZ() + 1;
     const head = e.target.closest('.tw-header');
     if (!head || e.target.closest('button')) return;
     const r = win.getBoundingClientRect();
@@ -248,7 +287,17 @@ JS = r"""
     const y = Math.max(0, Math.min(window.innerHeight - 30, e.clientY - drag.dy));
     drag.win.style.left = x + 'px'; drag.win.style.top = y + 'px';
   });
-  document.addEventListener('pointerup', function () { drag = null; });
+  document.addEventListener('pointerup', function () {
+    const win = active;
+    drag = null; active = null;
+    if (!win || !win.isConnected) return;
+    const body = win.querySelector('.tw-body');
+    const visible = body && body.offsetParent !== null;
+    emitEvent('tw_moved', { id: win.id, x: parseInt(win.style.left) || 0, y: parseInt(win.style.top) || 0,
+      z: parseInt(win.style.zIndex) || 0,
+      w: visible ? Math.round(body.getBoundingClientRect().width) : 0,
+      h: visible ? Math.round(body.getBoundingClientRect().height) : 0 });
+  });
   window.sqlTrainerScale = function (s) { document.documentElement.style.setProperty('--font-scale', s); };
 
   // ---------------------------------------------------------------- menu: open state + filter
@@ -302,6 +351,21 @@ JS = r"""
   };
 
   // ---------------------------------------------------------------- RA editor: insert a symbol at the cursor
+  // the editor the user worked in last (a click in the schema panel inserts there)
+  let lastEditor = null;
+  document.addEventListener('focusin', function (e) {
+    const cm = e.target.closest && e.target.closest('.nicegui-codemirror');
+    if (cm) lastEditor = cm;
+  });
+  window.stInsertName = function (table, column) {
+    const visible = function (el) { return el && el.isConnected && el.offsetParent !== null; };
+    let host = visible(lastEditor) ? lastEditor : null;
+    if (!host) host = [...document.querySelectorAll('.pg-main .nicegui-codemirror, .nicegui-codemirror')].find(visible);
+    if (!host) return;
+    const ev = window.event;
+    const text = column ? ((ev && ev.shiftKey) ? table + '.' + column : column) : table;
+    raInsert(parseInt(host.id.replace(/\D/g, '')), text, -1);
+  };
   window.raInsert = function (id, text, caret) {
     const comp = getElement(id);
     const view = comp && comp.editor;

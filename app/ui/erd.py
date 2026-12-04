@@ -140,33 +140,3 @@ def render_erd(ctx: PageContext, highlighted: list[str] | None = None, *, expand
 
     ui.timer(0, draw, once=True)
     ctx.on_change(lambda: background_tasks.create(draw()))
-
-
-def render_erd_button(ctx: PageContext, highlighted: list[str] | None = None,
-                      dataset: str | None = "cinema") -> None:
-    """Button in the top bar (always visible while scrolling) that shows the ERD in a dialog."""
-    hl = set(highlighted or [])
-    with ui.dialog() as dialog, ui.card().classes("erd-dialog"):
-        with ui.row().classes("w-full items-center no-wrap"):
-            title = ctx.t("erd.title")
-            if hl:
-                title += " – " + ctx.t("erd.used", tables=", ".join(sorted(hl)))
-            ui.label(title).classes("text-base font-medium")
-            ui.space()
-            ui.button(icon="close", on_click=dialog.close).props("flat round dense")
-        holder = ui.column().classes("w-full erd")
-        ui.label(ctx.t("erd.hint")).classes("text-xs text-grey-7")
-
-    async def show() -> None:
-        dialog.open()
-        tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.sandbox), dataset)
-        holder.clear()
-        with holder:
-            ui.html(erd_svg(tables, hl), sanitize=False).classes("w-full")
-
-    # a table window opens below the modal dialog, so the dialog closes first
-    ui.on("table_click", lambda _: dialog.close())
-    with ctx.header_slot:
-        ui.button(ctx.t("erd.show"), icon="schema", on_click=show) \
-            .props("outline no-caps dense color=white").classes("px-2") \
-            .tooltip(ctx.t("erd.show_tooltip"))

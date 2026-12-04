@@ -66,11 +66,15 @@ def step_tables(ctx: PageContext, steps: list[tuple[ra.Step, TableData]]) -> Non
                                        truncated_text=ctx.t("result.truncated", n=len(data.rows))), sanitize=False)
 
 
-def sql_panel(ctx: PageContext, sql: str, *, opened: bool = False) -> None:
+def sql_panel(ctx: PageContext, sql: str, *, opened: bool = False,
+              open_sql: Callable[[str], None] | None = None) -> None:
     with ui.expansion(ctx.t("ra.sql_title"), icon="translate", value=opened).classes("w-full ra-sql").props("dense"):
         ui.html(markdown.sql_block(sql), sanitize=False).classes("w-full")
 
         def to_playground() -> None:
+            if open_sql is not None:            # on the playground page: switch to its SQL editor
+                open_sql(sql)
+                return
             ctx.storage["playground_sql"] = sql + ";"
             ui.navigate.to("/playground")
 
@@ -100,6 +104,7 @@ class RaEditor:
             ui.button(ctx.t("ra.translate"), icon="translate", on_click=self.translate_only).props("dense outline")
         self.output = ui.column().classes("w-full gap-1")
         self.after_run: Callable[[list[StatementResult] | None, Exception | None], Awaitable[None] | None] | None = None
+        self.open_sql: Callable[[str], None] | None = None      # "Open in SQL" handler (playground)
 
     @property
     def value(self) -> str:
@@ -127,7 +132,7 @@ class RaEditor:
         tr = await self._translate()
         if tr is not None:
             with self.output:
-                sql_panel(self.ctx, tr.sql, opened=True)
+                sql_panel(self.ctx, tr.sql, opened=True, open_sql=self.open_sql)
 
     async def run(self) -> None:
         tr = await self._translate()
@@ -149,7 +154,7 @@ class RaEditor:
         except SQLError as e:
             error = e
         with self.output:
-            sql_panel(self.ctx, tr.sql)
+            sql_panel(self.ctx, tr.sql, open_sql=self.open_sql)
             if steps:
                 ui.label(self.ctx.t("ra.steps_title")).classes("text-xs text-grey-7")
                 step_tables(self.ctx, steps)

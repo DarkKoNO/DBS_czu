@@ -9,7 +9,7 @@ from .. import tables
 from ..content import markdown
 from ..state import AppState
 from .boxes import render_boxes, render_markdown
-from .erd import render_erd, render_erd_button
+from .erd import render_erd
 from .example_card import render_example
 from .exercise_card import render_exercise
 from .layout import frame
@@ -42,9 +42,10 @@ async def topic_page(state: AppState, topic_id: str) -> None:
             return
         if topic.lecture:
             ui.label(ctx.t("topic.lecture", ref=topic.lecture)).classes("page-subtitle")
+        ctx.erd_dataset = topic.dataset
+        ctx.erd_highlight = list(topic.tables or [])
         if topic.show_erd:
             render_erd(ctx, topic.tables, expanded=topic.erd_expanded, dataset=topic.dataset)
-            render_erd_button(ctx, topic.tables, dataset=topic.dataset)
         if topic.overview:
             render_overview(ctx, topic.overview)
         if topic.theory:

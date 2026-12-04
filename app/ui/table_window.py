@@ -1,4 +1,10 @@
-"""Floating, draggable windows with the current data of a sandbox table (several at once)."""
+"""Floating, draggable, resizable windows: tables with their current data, and the data model (ERD).
+
+Several windows can be open at once. The browser moves and resizes them (theme.JS) and reports the new
+geometry back (event 'tw_moved'), so that the server's copy of the style stays the same as the page.
+Without that, opening another window re-rendered the layer and every window jumped back to the place
+where it had first opened.
+"""
 from __future__ import annotations
 
 import re
@@ -11,38 +17,84 @@ from .context import PageContext
 from .result_table import error_html, table_html
 
 MAX_WINDOWS = 8
+ERD_KEY = "@erd"
 
 
-class TableWindow:
-    def __init__(self, manager: "TableWindows", name: str, x: int, y: int):
+class FloatWindow:
+    """A window frame: header (icon, title, meta, buttons) and a resizable body."""
+
+    icon = "web_asset"
+    body_width = 520
+
+    def __init__(self, manager: "TableWindows", key: str, title: str, x: int, y: int):
         self.manager = manager
-        self.name = name
+        self.key = key
         ctx = manager.ctx
+        self.x, self.y, self.z = x, y, manager.next_z()
+        self.w: int | None = None
+        self.h: int | None = None
         with manager.layer:
-            self.card = ui.card().classes("tw-window").style(f"left:{x}px; top:{y}px; z-index:{3001 + len(manager.windows)}")
+            self.card = ui.card().classes("tw-window")
+        self._apply_style()
         with self.card:
-            with ui.row().classes("tw-header w-full items-center gap-1"):
-                ui.icon("table_chart").classes("text-base")
-                ui.label(name).classes("font-bold font-mono")
-                self.meta = ui.label("").classes("text-xs opacity-80")
+            with ui.row().classes("tw-header w-full items-center gap-1 no-wrap"):
+                ui.icon(self.icon).classes("text-base")
+                self.title = ui.label(title).classes("font-bold font-mono ellipsis")
+                self.meta = ui.label("").classes("text-xs opacity-80 whitespace-nowrap")
                 ui.space()
                 ui.button(icon="refresh", on_click=self.refresh).props("flat dense round size=sm color=white") \
                     .tooltip(ctx.t("window.refresh"))
-                self.min_btn = ui.button(icon="minimize", on_click=self.toggle).props("flat dense round size=sm color=white")
+                self.min_btn = ui.button(icon="minimize", on_click=self.toggle) \
+                    .props("flat dense round size=sm color=white")
                 self.min_btn.tooltip(ctx.t("window.minimize"))
                 ui.button(icon="close", on_click=self.close).props("flat dense round size=sm color=white") \
                     .tooltip(ctx.t("window.close"))
             self.body = ui.column().classes("tw-body gap-1")
+        self._apply_body_style()
         self.minimized = False
 
+    # ------------------------------------------------------------------ geometry (kept in sync with the page)
+    def _apply_style(self) -> None:
+        self.card.style(replace=f"left:{self.x}px; top:{self.y}px; z-index:{self.z}")
+
+    def _apply_body_style(self) -> None:
+        # a fresh window never overflows a small screen; a resized one keeps the size the user chose
+        size = f"width:{self.w}px;" if self.w else f"width:min({self.body_width}px, calc(100vw - 60px));"
+        if self.h:
+            size += f" height:{self.h}px; max-height:none;"
+        self.body.style(replace=size)
+
+    def moved(self, x: int, y: int, z: int, w: int | None, h: int | None) -> None:
+        self.x, self.y, self.z = x, y, z
+        self._apply_style()
+        if w and h and (w, h) != (self.w, self.h):
+            self.w, self.h = w, h
+            self._apply_body_style()
+
+    def front(self) -> None:
+        self.z = self.manager.next_z()
+        self._apply_style()
+
+    # ------------------------------------------------------------------ actions
     def toggle(self) -> None:
         self.minimized = not self.minimized
         self.body.set_visibility(not self.minimized)
         self.min_btn.props(f"icon={'open_in_full' if self.minimized else 'minimize'}")
 
     def close(self) -> None:
-        self.manager.windows.pop(self.name, None)
+        self.manager.windows.pop(self.key, None)
         self.card.delete()
+
+    async def refresh(self) -> None:          # filled in by subclasses
+        pass
+
+
+class TableWindow(FloatWindow):
+    icon = "table_chart"
+
+    def __init__(self, manager: "TableWindows", name: str, x: int, y: int):
+        self.name = name
+        super().__init__(manager, name, name, x, y)
 
     async def refresh(self) -> None:
         ctx = self.manager.ctx
@@ -69,6 +121,27 @@ class TableWindow:
                     sanitize=False)
 
 
+class ErdWindow(FloatWindow):
+    """The data model of the page's dataset; a click on a table opens its table window."""
+
+    icon = "schema"
+    body_width = 760
+
+    def __init__(self, manager: "TableWindows", x: int, y: int):
+        super().__init__(manager, ERD_KEY, manager.ctx.t("erd.title"), x, y)
+
+    async def refresh(self) -> None:
+        from .erd import erd_svg, only_dataset          # erd imports this module's PageContext users
+        ctx = self.manager.ctx
+        hl = set(ctx.erd_highlight or [])
+        self.meta.text = ctx.t("erd.used", tables=", ".join(sorted(hl))) if hl else ""
+        tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.sandbox), ctx.erd_dataset)
+        self.body.clear()
+        with self.body:
+            ui.html(erd_svg(tables, hl), sanitize=False).classes("w-full erd erd-float")
+            ui.label(ctx.t("erd.hint")).classes("text-xs text-grey-7")
+
+
 def _column_header(info: TableInfo, col: str) -> str:
     c = next((x for x in info.columns if x.name == col), None)
     if c is None:
@@ -91,22 +164,67 @@ class TableWindows:
     def __init__(self, ctx: PageContext):
         self.ctx = ctx
         self.layer = ui.element("div").classes("tw-layer")
-        self.windows: dict[str, TableWindow] = {}
+        self.windows: dict[str, FloatWindow] = {}
+        self._z = 3000
+        ui.on("tw_moved", self._on_moved)
+
+    def next_z(self) -> int:
+        self._z += 1
+        return self._z
+
+    def _on_moved(self, e) -> None:
+        a = e.args[0] if isinstance(e.args, list) and e.args else e.args
+        if not isinstance(a, dict):
+            return
+        win = next((w for w in self.windows.values() if w.card.html_id == a.get("id")), None)
+        if win is None:
+            return
+        try:
+            z = int(a.get("z") or win.z)
+            self._z = max(self._z, z)
+            win.moved(int(a["x"]), int(a["y"]), z, int(a.get("w") or 0) or None, int(a.get("h") or 0) or None)
+        except (KeyError, TypeError, ValueError):
+            pass
+
+    def _place(self) -> tuple[int, int]:
+        n = len(self.windows)
+        return 340 + 36 * (n % 8), 110 + 36 * (n % 8)
+
+    def _make_room(self) -> None:
+        if len(self.windows) >= MAX_WINDOWS:
+            oldest = next(iter(self.windows.values()))
+            oldest.close()
 
     async def open(self, name: str) -> None:
         name = str(name).strip()
         if not name:
             return
         if name in self.windows:
-            await self.windows[name].refresh()
+            win = self.windows[name]
+            win.front()
+            await win.refresh()
             return
-        if len(self.windows) >= MAX_WINDOWS:
-            oldest = next(iter(self.windows.values()))
-            oldest.close()
-        n = len(self.windows)
-        win = TableWindow(self, name, 340 + 36 * n, 110 + 36 * n)
+        self._make_room()
+        win = TableWindow(self, name, *self._place())
         self.windows[name] = win
         await win.refresh()
+
+    async def open_erd(self) -> None:
+        if ERD_KEY in self.windows:
+            win = self.windows[ERD_KEY]
+            win.front()
+            if win.minimized:
+                win.toggle()
+            await win.refresh()
+            return
+        self._make_room()
+        win = ErdWindow(self, 40, 60)
+        self.windows[ERD_KEY] = win
+        await win.refresh()
+
+    def refresh_erd(self) -> None:
+        if ERD_KEY in self.windows:
+            background_tasks.create(self.windows[ERD_KEY].refresh())
 
     def refresh_all(self) -> None:
         for win in list(self.windows.values()):

@@ -102,7 +102,6 @@ window.missing: "Table {table} does not exist in your database."
 
 playground.title: Playground
 playground.info: A free SQL console. Everything runs in your own copy of the database; you can restore it in Settings. Ctrl+Enter runs the SQL; several commands separated by ; run one after another.
-playground.tables: "Tables:"
 
 settings.title: Settings
 settings.language: Language
@@ -208,10 +207,7 @@ practice.which_topic: Which topic does it belong to?
 app.title: Database systems PEF CZU
 menu.filter: Filter the menu…
 menu.no_match: No page matches.
-nav.playground_sql: SQL playground
-nav.playground_ra: RA playground (relational algebra)
 
-playground.ra_title: RA playground
 playground.ra_info: "A free console for relational algebra in the notation of the RA Query editor (DBS portal). The expression is translated to SQL and runs on your own copy of the database. Ctrl+Enter runs it; write intermediate steps as X := expression (each on its own line)."
 playground.mode_sql: SQL
 playground.mode_ra: Relational algebra
@@ -222,7 +218,7 @@ ra.sql_title: Translation to SQL
 ra.steps_title: Intermediate steps
 ra.step_result: "{name}"
 ra.result: Result
-ra.copy_sql: Open in the SQL playground
+ra.copy_sql: Open in the SQL editor
 ra.variant: The same query written differently
 ra.placeholder: "Write a relational algebra expression, e.g. PAT(PNA='JAMES')[PNA,PID]"
 ra.toolbar_hint: Click to insert the symbol at the cursor.
@@ -275,3 +271,8 @@ ra.err.duplicate_attr: "Attribute {name} is twice in the result of the projectio
 ra.err.incompatible: "Operation {op} needs relations with the same attributes (compatible). Left: ({left}), right: ({right}). Project (and rename) both sides first."
 ra.err.division_schema: "Division R÷S: all attributes of the divisor S must also be in R. Left: ({left}), right: ({right}), missing: {missing}."
 ra.err.division_empty: "Division R÷S: R needs at least one attribute besides those of S – it makes the result. R has only ({left})."
+schema.hint: "Click a column to insert its name into the editor (Shift+click: table.column). ⤵ inserts the table name, ▦ shows the data."
+schema.insert_col: "click to insert into the editor"
+schema.insert_table: "Insert the table name into the editor"
+schema.open_table: "Show the table data"
+schema.own_tables: "My tables"
