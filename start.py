@@ -1,9 +1,10 @@
 """Bootstrap for SQL Trainer (standard library only).
 
 1. checks the Python version,
-2. finds a working virtual environment or creates one,
-3. installs requirements.txt into it (if missing or changed),
-4. starts the application with the interpreter from the environment.
+2. checks GitHub for a newer version and offers to update (updater.py, [update] in config.toml),
+3. finds a working virtual environment or creates one,
+4. installs requirements.txt into it (if missing or changed),
+5. starts the application with the interpreter from the environment.
 The application itself opens the browser in local mode.
 
 Where the environment lives:
@@ -13,6 +14,9 @@ Where the environment lives:
   points to the Python of the computer that created it and does not work elsewhere; it is left
   untouched, so it keeps working on that computer.
 SQLTRAINER_VENV overrides the location.
+
+Options (also for start.bat / start.sh): --update  update without asking · --no-update  skip the check.
+Every other argument is passed to the application.
 """
 from __future__ import annotations
 
@@ -103,14 +107,72 @@ def ensure_packages() -> None:
     wanted = requirements_hash()
     if stamp.exists() and stamp.read_text(encoding="ascii").strip() == wanted:
         return
-    print("Installing required packages (first start takes a minute) ...")
+    print("Installing required packages - the first start takes a few minutes, please wait ...")
+    print("Instaluji potřebné balíčky - první spuštění trvá několik minut, vydržte ...")
     py = str(venv_python())
     try:
-        subprocess.run([py, "-m", "pip", "install", "--disable-pip-version-check", "-q",
+        # no -q: the student sees the progress (downloads), so a slow start does not look frozen
+        subprocess.run([py, "-m", "pip", "install", "--disable-pip-version-check", "--progress-bar", "on",
                         "-r", str(REQUIREMENTS)], check=True)
-    except subprocess.CalledProcessError:
-        fail("Installing packages failed. Check your internet connection and run start again.")
+    except (subprocess.CalledProcessError, OSError):
+        fail("Installing packages failed. Check your internet connection and run start again.
+"
+             "Instalace balíčků selhala. Zkontrolujte připojení k internetu a spusťte start znovu.")
     stamp.write_text(wanted, encoding="ascii")
+
+
+def yes(prompt: str) -> bool:
+    try:
+        answer = input(prompt).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        return False
+    return answer in ("", "y", "yes", "a", "ano")
+
+
+def check_for_update(args: list[str]) -> list[str]:
+    """Offer the latest version from GitHub. Returns the arguments for the application (own flags removed).
+    After an update start.py runs again (it may have changed itself)."""
+    force = "--update" in args
+    skip = "--no-update" in args or os.environ.get("SQLTRAINER_SKIP_UPDATE") == "1"
+    app_args = [a for a in args if a not in ("--update", "--no-update")]
+    try:
+        import updater
+    except Exception:                       # an incomplete copy must still start
+        return app_args
+    settings = updater.load_settings(ROOT)
+    if skip or not (force or (settings["check"] and settings["mode"] != "off")):
+        return app_args
+    print("Checking for updates / Kontroluji aktualizace ...", flush=True)
+    try:
+        info = updater.check(ROOT, settings)
+    except updater.UpdateError as e:
+        print(f"  Update check not possible / kontrola aktualizací nejde: {e}")
+        return app_args
+    if not info.available:
+        print("  Up to date / Aktuální verze.")
+        return app_args
+    print()
+    print(f"  A new version is available / Je k dispozici nová verze: {info.remote}  {info.message}")
+    if info.method == "zip":
+        print(f"  Files to update / souborů ke stažení: {len(info.changed)}, to remove / ke smazání: {len(info.removed)}")
+    if info.note:
+        print(f"  {info.note}")
+        return app_args
+    interactive = sys.stdin is not None and sys.stdin.isatty()
+    if not force and settings["mode"] != "auto":
+        if not interactive:
+            print("  Run start with --update to install it / pro instalaci spusťte start s --update.")
+            return app_args
+        if not yes("  Update now? / Aktualizovat teď? [A/n] "):
+            return app_args
+    try:
+        updater.apply(ROOT, settings, info)
+    except updater.UpdateError as e:
+        print(f"  Update failed, starting the current version / aktualizace selhala, spouštím stávající verzi: {e}")
+        return app_args
+    print("  Updated / Aktualizováno. Restarting / Spouštím znovu ...")
+    env = {**os.environ, "SQLTRAINER_SKIP_UPDATE": "1"}
+    sys.exit(subprocess.call([sys.executable, str(ROOT / "start.py"), *app_args], cwd=ROOT, env=env))
 
 
 def main() -> None:
@@ -120,6 +182,7 @@ def main() -> None:
              "Download a current version from https://www.python.org/downloads/ "
              "(on Windows tick 'Add python.exe to PATH').")
     os.chdir(ROOT)
+    app_args = check_for_update(sys.argv[1:])
     global VENV
     VENV = choose_venv()
     VENV.parent.mkdir(parents=True, exist_ok=True)
@@ -127,7 +190,7 @@ def main() -> None:
     ensure_packages()
     print("Starting SQL Trainer ... (close this window to stop it)")
     try:
-        code = subprocess.call([str(venv_python()), "-m", "app.main", *sys.argv[1:]], cwd=ROOT)
+        code = subprocess.call([str(venv_python()), "-m", "app.main", *app_args], cwd=ROOT)
     except KeyboardInterrupt:
         code = 0
     sys.exit(code)

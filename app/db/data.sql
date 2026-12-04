@@ -1,5 +1,5 @@
 -- Data of the sample database "cinema" (common for PostgreSQL and SQLite).
--- Source: podklady/cinema_sample_db.sql. The data is invented for practice.
+-- Source: cinema_sample_db.sql (copy in tests/fixtures/). The data is invented for practice.
 
 INSERT INTO cinema VALUES
   ('Mir',      'Praha 2, Francouzská 4', 'Novák J.'),

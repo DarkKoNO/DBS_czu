@@ -32,3 +32,9 @@ sandbox_max_age_days = 30 # web: sandboxes not used for this long are deleted at
 [auth]                    # web only; step 1 = interface only
 provider = "none"         # "none" | later "password" | "oidc" ...
 admins = []
+
+[update]                  # local mode: start.bat / start.sh check GitHub for a newer version
+check = true
+mode = "ask"              # "ask" (Y/n question) | "auto" (update without asking) | "off"
+repo = "DarkKoNO/DBS_czu"
+branch = "master"

@@ -22,4 +22,4 @@ Interaktivní webová aplikace (Python + NiceGUI) pro výuku SQL v předmětu Da
 ## Nesahat
 - `Lecture 6 - SQL I.pptx`, `Lecture 7- SQL II.pptx`, `Lecture 8-SQL Language - DML, DCL, TCL.pptx`: originální přednášky, neměnit.
 - `SQL_Lectures_6-8_Study_Material.docx`: hotový dokument, jen číst.
-- `podklady/`: jen číst (zdroj obsahu).
+- `podklady/`: jen číst (zdroj obsahu). Je jen lokálně, není v gitu; testy používají kopie v `tests/fixtures/`.

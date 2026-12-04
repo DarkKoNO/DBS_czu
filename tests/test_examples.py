@@ -1,5 +1,5 @@
 """Every example and every exercise solution really runs (SQLite; PostgreSQL if configured),
-and the results (including colours) match the study document (podklady/docx_generator/content.json).
+and the results (including colours) match the study document (tests/fixtures/study_material.json, a copy of podklady/docx_generator/content.json).
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from app.content.loader import load_content
 from app.db.engine import format_value, strip_marks
 
 ROOT = Path(__file__).resolve().parent.parent
-DOC_JSON = ROOT / "podklady" / "docx_generator" / "content.json"
+DOC_JSON = ROOT / "tests" / "fixtures" / "study_material.json"
 CONTENT = load_content()
 EXAMPLES = [(t, ex) for t in CONTENT.topics.values() for ex in t.examples]
 EXERCISES = [(t, ex) for t in CONTENT.topics.values() for ex in t.exercises]

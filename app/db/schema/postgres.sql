@@ -1,5 +1,5 @@
 -- Structure of the sample database "cinema" (PostgreSQL).
--- Source: podklady/cinema_sample_db.sql.
+-- Source: cinema_sample_db.sql (copy in tests/fixtures/).
 -- Text columns use the Czech collation "cs" (ICU cs-CZ), which the engine creates in the same schema.
 -- When ICU is not available, the engine removes "COLLATE cs" before running this script.
 

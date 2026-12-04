@@ -14,9 +14,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_data_matches_source_file():
-    src = (ROOT / "podklady" / "cinema_sample_db.sql")
+    src = (ROOT / "tests" / "fixtures" / "cinema_sample_db.sql")
     if not src.exists():
-        pytest.skip("podklady not available")
+        pytest.skip("fixture not available")
     s = src.read_text(encoding="utf-8")
     data = (ROOT / "app" / "db" / "data.sql").read_text(encoding="utf-8")
     cinema = data[data.index("INSERT INTO"):data.index("INSERT INTO pat")]
