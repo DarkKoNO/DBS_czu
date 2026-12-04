@@ -5,11 +5,25 @@ Interaktivní web pro výuku SQL (předmět Databáze, PEF ČZU) · Interactive 
 ## Čeština
 
 ### Spuštění na vlastním počítači (režim local)
-1. Nainstaluj **Python 3.11 nebo novější** z <https://www.python.org/downloads/> (na Windows zaškrtni *Add python.exe to PATH*).
+1. Stáhni projekt: `git clone https://github.com/DarkKoNO/DBS_czu.git` (doporučeno, aktualizace pak jdou přes git),
+   nebo ZIP z GitHubu (*Code → Download ZIP*) a rozbal ho.
 2. **Windows:** dvojklik na `start.bat`. **Linux / macOS:** `./start.sh`.
-3. Při prvním spuštění se vytvoří `.venv` a nainstalují balíčky (cca minuta). Pak se otevře prohlížeč na <http://localhost:8080>.
    - `start.bat` najde Python přes `py`, `python` v PATH, nebo Python z ArcGIS Pro.
-   - Je-li složka synchronizovaná (OneDrive) a `.venv` vytvořil jiný počítač, použije se místo něj prostředí v `%LOCALAPPDATA%\SQLTrainerenv`; `.venv` zůstane beze změny.
+     Když žádný není, nabídne instalaci Pythonu 3.12 přes `winget`; jinak napíše, odkud ho stáhnout
+     (<https://www.python.org/downloads/>, zaškrtnout *Add python.exe to PATH*). Potřeba je **Python 3.11+**.
+3. Při prvním spuštění se vytvoří `.venv` a stáhnou balíčky (několik minut, průběh je vidět v okně).
+   Pak se otevře prohlížeč na <http://localhost:8080>. Další spuštění trvá pár sekund.
+   - Je-li složka synchronizovaná (OneDrive) a `.venv` vytvořil jiný počítač, použije se místo něj prostředí
+     v `%LOCALAPPDATA%\SQLTrainer\venv`; `.venv` zůstane beze změny.
+
+### Aktualizace
+Při každém spuštění se `start` podívá na GitHub, jestli je novější verze, a zeptá se *Aktualizovat teď? [A/n]*.
+- Složka z `git clone`: aktualizuje se přes `git` (fast-forward). Funguje i se soukromým repozitářem, když je na
+  počítači uložené přihlášení ke GitHubu. Vlastní změny v souborech git nepřepíše (aktualizace pak nejde a napíše proč).
+- Složka ze ZIPu: porovnají se soubory s poslední verzí na GitHubu a stáhnou se jen změněné. Jen pro veřejný repozitář.
+- Nikdy se nemění `config.toml` (tvoje nastavení), `data/` (databáze, pokrok) ani `.venv`.
+- `start.bat --update` aktualizuje bez ptaní, `start.bat --no-update` kontrolu přeskočí.
+  Trvale: `[update]` v `config.toml` (`mode = "ask" | "auto" | "off"`).
 
 Data (ukázková databáze `data/cinema.db`, tvůj sandbox, pokrok `data/progress.json`) jsou ve složce `data/`.
 Vše se dá obnovit v **Nastavení → Obnova dat**.
@@ -35,8 +49,11 @@ Heslo k PostgreSQL patří do `secrets.toml` nebo do `SQLTRAINER_PG_PASSWORD`, n
 ## English
 
 ### Run locally
-Install Python 3.11+, then double-click `start.bat` (Windows) or run `./start.sh`. The first start creates `.venv`
-and installs the packages; the browser opens at <http://localhost:8080>.
+Clone the repository (or download the ZIP), then double-click `start.bat` (Windows) or run `./start.sh`.
+Python 3.11+ is needed; `start.bat` offers to install it with winget when none is found. The first start creates
+`.venv` and installs the packages; the browser opens at <http://localhost:8080>.
+Every start checks GitHub for a newer version and asks before updating (git clone: fast-forward; ZIP: changed
+files only). `config.toml`, `data/` and `.venv` are never touched. `--update` / `--no-update`, or `[update]` in `config.toml`.
 
 ### Run on a server
 `docker compose up -d --build` (set `SQLTRAINER_SERVER_STORAGE_SECRET` first). Every browser gets its own sandbox.

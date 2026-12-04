@@ -175,6 +175,10 @@ def check_for_update(args: list[str]) -> list[str]:
 
 
 def main() -> None:
+    try:                          # messages appear in order even when the output goes to a log file
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     if sys.version_info < MIN_VERSION:
         fail(f"SQL Trainer needs Python {MIN_VERSION[0]}.{MIN_VERSION[1]} or newer, "
              f"but this is Python {sys.version.split()[0]}.\n"
