@@ -101,7 +101,7 @@ window.rows: "{n} rows"
 window.missing: "Table {table} does not exist in your database."
 
 playground.title: Playground
-playground.info: A free SQL console. Everything runs in your own copy of the database; you can restore it in Settings. Ctrl+Enter runs the SQL; several commands separated by ; run one after another.
+playground.info: "A free SQL console. Choose the database above: the teaching one is read-only, in My database you can change anything. Ctrl+Enter runs the SQL; several commands separated by ; run one after another."
 
 settings.title: Settings
 settings.language: Language
@@ -138,22 +138,6 @@ settings.pg_fail: "Connection failed: {error}"
 settings.pg_init_confirm: "Schema {schema} already exists. Delete everything in it and create the sample tables again? Nothing outside this schema is touched."
 settings.pg_initialized: "Sample data created in schema {schema}."
 settings.pg_not_initialized: Initialize the sample data first.
-settings.reset: Restore data
-settings.reset_info: Restores your own copy of the database (sandbox). Examples always use the original data.
-settings.reset_data: Restore the original data
-settings.reset_data_info: The rows of the sample tables return, the structure stays.
-settings.reset_data_confirm: Replace all rows of the sample tables with the original data?
-settings.reset_structure: Restore the original structure and data
-settings.reset_structure_info: The sample tables are dropped and created again.
-settings.reset_structure_confirm: Drop the sample tables and create them again with the original data?
-settings.reset_own: Delete my own objects
-settings.reset_own_info: Tables and views you created yourself.
-settings.reset_own_confirm: Delete all tables and views you created?
-settings.reset_all: Restore everything
-settings.reset_all_info: The whole sandbox returns to the initial state.
-settings.reset_all_confirm: Return the whole sandbox to the initial state? All your changes will be lost.
-settings.reset_done: Done.
-settings.reset_failed: "Restore failed: {error}"
 settings.progress: Progress
 settings.progress_info: "Solved exercises: {solved} of {total}."
 settings.progress_file: "Saved automatically to {path}"
@@ -168,7 +152,7 @@ settings.about: About
 about.version: Version
 about.mode: Mode
 about.engine: Database
-about.sandbox: Your sandbox
+about.sandbox: My database
 about.content: Content
 about.content_errors: "{n} problem(s) in the content files"
 
@@ -208,7 +192,7 @@ app.title: Database systems PEF CZU
 menu.filter: Filter the menu…
 menu.no_match: No page matches.
 
-playground.ra_info: "A free console for relational algebra in the notation of the RA Query editor (DBS portal). The expression is translated to SQL and runs on your own copy of the database. Ctrl+Enter runs it; write intermediate steps as X := expression (each on its own line)."
+playground.ra_info: "A free console for relational algebra in the notation of the RA Query editor (DBS portal). The expression is translated to SQL and runs on the chosen database. Ctrl+Enter runs it; write intermediate steps as X := expression (each on its own line)."
 playground.mode_sql: SQL
 playground.mode_ra: Relational algebra
 
@@ -305,3 +289,25 @@ sql2ra.err.duplicate_columns: "The result would have two columns with the same n
 sql2ra.note.order_by: "ORDER BY was left out: a relation has no row order."
 sql2ra.note.set: "Relational algebra returns a set – duplicate rows are removed (like SELECT DISTINCT)."
 sql2ra.note.not_in: "NOT IN became an antijoin; it differs only when the subquery returns NULL."
+mydb.title: "My database"
+mydb.info: "Your own database for any statement (INSERT, UPDATE, CREATE TABLE …). You work with it in the Playground. The teaching database of the content pages is read-only and never changes."
+mydb.contains: "Contains: {content}"
+mydb.own: "own tables: {n}"
+mydb.empty: "empty"
+mydb.reload: "Wipe and load…"
+mydb.reload_title: "Wipe my database and load into it"
+mydb.reload_info: "Choose the sample databases to load. When you choose none, it stays empty."
+mydb.with_data: "structure and data"
+mydb.structure_only: "structure only (empty tables)"
+mydb.warning: "Everything it contains now (your own tables too) is deleted."
+mydb.reload_go: "Wipe and load"
+mydb.done: "My database is ready: {datasets}."
+mydb.failed: "Loading failed: {error}"
+db.choice: "Database"
+db.teaching: "Teaching (read-only)"
+db.mine: "My database"
+db.dataset: "Show"
+db.all_datasets: "all"
+db.readonly_note: "The teaching database is read-only: the change only ran as a trial and was rolled back at once. Make lasting changes in the Playground in My database."
+db.view_missing: "This database has no tables of “{dataset}” – showing all of them."
+schema.no_tables: "The database is empty. Create tables with CREATE TABLE, or load sample data (Wipe and load…)."

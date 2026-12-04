@@ -12,8 +12,12 @@ import html
 from nicegui import background_tasks, run, ui
 
 from .. import ra
+from ..db import datasets
+from ..db.engine import dataset_of
 from ..ra.from_sql import SqlToRaError, convert
 from ..state import AppState
+from . import mydb
+from .erd import only_dataset
 from .layout import frame
 from .ra_editor import RaEditor
 from .result_table import error_html
@@ -29,9 +33,19 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
     mode = {"value": "ra" if lang == "ra" else "sql"}
     with frame(state, active="playground", crumbs=["Playground"], title="Playground") as ctx:
         ctx.erd_dataset = DATASET[mode["value"]]
+        ctx.db_choice = "teaching" if ctx.storage.get("playground_db") == "teaching" else "mine"
         ui.html(f"<h1>{ctx.t('playground.title')}</h1>", sanitize=False)
-        toggle = ui.toggle({"sql": ctx.t("playground.mode_sql"), "ra": ctx.t("playground.mode_ra")},
-                           value=mode["value"]).props("dense no-caps")
+        with ui.row().classes("items-center gap-4 w-full"):
+            toggle = ui.toggle({"sql": ctx.t("playground.mode_sql"), "ra": ctx.t("playground.mode_ra")},
+                               value=mode["value"]).props("dense no-caps")
+            db_select = ui.select({"mine": ctx.t("db.mine"), "teaching": ctx.t("db.teaching")},
+                                  value=ctx.db_choice, label=ctx.t("db.choice")).props("dense outlined")                 .classes("w-56")
+            views = {"": ctx.t("db.all_datasets")} | {n: ds.text("title", ctx.lang)
+                                                       for n, ds in datasets.load().items()}
+            view_select = ui.select(views, value=DATASET[mode["value"]], label=ctx.t("db.dataset"))                 .props("dense outlined").classes("w-40")
+            reload_btn = ui.button(ctx.t("mydb.reload"), icon="restart_alt",
+                                   on_click=lambda: mydb.reload_dialog(ctx).open())                 .props("outline dense no-caps color=negative")
+            reload_btn.set_visibility(ctx.db_choice == "mine")
         info = ui.label("").classes("text-grey-8")
 
         with ui.row().classes("w-full no-wrap items-start gap-3 pg-layout"):
@@ -46,8 +60,30 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
                     ra_editor = RaEditor(ctx, ctx.storage.get("playground_ra") or RA_START, height=200)
 
         async def draw_schema() -> None:
+            view = view_select.value or None
             infos = await run.io_bound(ctx.engine.tables, ctx.sandbox)
-            schema.content = schema_html(ctx, infos, first=DATASET[mode["value"]])
+            note = ""
+            if view and not any(dataset_of(t.name) == view for t in infos):
+                # e.g. My database holds only Hospital while Cinema is chosen: show what is there
+                note = ctx.t("db.view_missing", dataset=view_select.options[view_select.value])
+            else:
+                infos = only_dataset(infos, view)
+            schema.content = schema_html(ctx, infos, first=view, note=note)
+
+        def refresh_view() -> None:
+            ctx.erd_dataset = view_select.value or None
+            ctx.windows.refresh_erd()
+            background_tasks.create(draw_schema())
+
+        def change_db(value: str) -> None:
+            ctx.db_choice = value
+            ctx.storage["playground_db"] = value
+            reload_btn.set_visibility(value == "mine")
+            ctx.windows.refresh_all()          # table windows and the data model show the other database
+            background_tasks.create(draw_schema())
+
+        db_select.on_value_change(lambda e: change_db(e.value))
+        view_select.on_value_change(lambda e: refresh_view())
 
         def show(value: str, initial: bool = False) -> None:
             mode["value"] = value
@@ -57,9 +93,10 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
             if not initial:             # keep the mode in the address (reload / bookmark)
                 url = "/playground?lang=ra" if value == "ra" else "/playground"
                 ui.run_javascript(f"history.replaceState(null, '', {json.dumps(url)})")
-            ctx.erd_dataset = DATASET[value]
-            ctx.windows.refresh_erd()
-            background_tasks.create(draw_schema())
+            if view_select.value != DATASET[value]:
+                view_select.value = DATASET[value]      # fires refresh_view()
+            else:
+                refresh_view()
 
         toggle.on_value_change(lambda e: show(e.value))
 

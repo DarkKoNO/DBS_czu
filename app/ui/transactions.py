@@ -90,7 +90,8 @@ class _SessionPane:
         error: SQLError | None = None
         try:
             if self.session is None:
-                self.session = await run.io_bound(ctx.engine.open_session, ctx.sandbox)
+                sandbox = await self.console.scratch()
+                self.session = await run.io_bound(ctx.engine.open_session, sandbox)
             results = await run.io_bound(self.session.run, sql)
         except SQLError as e:
             error = e
@@ -119,11 +120,18 @@ class TwoSessionConsole:
 
     def __init__(self, ctx: PageContext, sql_a: str = "", sql_b: str = "") -> None:
         self.ctx = ctx
+        self.sandbox = None           # own writable copy (the teaching database is read-only)
         ui.label(ctx.t("tx.try_info")).classes("text-xs text-grey-7")
         with ui.element("div").classes("tx-console w-full"):
             self.panes = [_SessionPane(self, "A", sql_a), _SessionPane(self, "B", sql_b)]
         ui.button(ctx.t("tx.close"), icon="close", on_click=self.close_all).props("dense outline size=sm")
         ui.context.client.on_disconnect(self.close_quietly)
+
+    async def scratch(self):
+        """The copy both sessions share; made fresh when the first session opens."""
+        if self.sandbox is None or not any(p.session for p in self.panes):
+            self.sandbox = await run.io_bound(self.ctx.scratch_db, "tx")
+        return self.sandbox
 
     def close_quietly(self) -> None:
         for p in self.panes:

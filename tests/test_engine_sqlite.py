@@ -182,3 +182,37 @@ def test_erd_svg(engine, sandbox):
     assert 'stErdInsert(&quot;my_table&quot;, &quot;&quot;)' in svg
     assert 'stErdInsert(&quot;my_table&quot;, &quot;movie&quot;)' in svg
     assert len(re.findall(r"<path d=", svg)) >= 11
+
+
+def test_datasets_are_folders():
+    from app.db import datasets
+    sets = datasets.load()
+    assert list(sets)[:2] == ["cinema", "hospital"]
+    assert sets["hospital"].tables == ["pat", "doc", "vis"]
+    assert sets["cinema"].text("title", "cs") == "Kino"
+    for ds in sets.values():                      # every dataset has both engines and data
+        assert ds.schema("sqlite") and ds.schema("postgres") and ds.data()
+
+
+def test_load_datasets(engine):
+    sb = engine.create_sandbox("pytest_load")
+    engine.load_datasets(sb, ["hospital"], with_data=False)
+    names = {t.name: t.row_count for t in engine.tables(sb)}
+    assert names == {"pat": 0, "doc": 0, "vis": 0}
+    engine.load_datasets(sb, [], with_data=True)
+    assert engine.tables(sb) == []
+    engine.load_datasets(sb, ["cinema", "hospital"], with_data=True)
+    assert len(engine.tables(sb)) == 13
+    with pytest.raises(ValueError):
+        engine.load_datasets(engine.pristine(), ["cinema"])
+    with pytest.raises(ValueError):
+        engine.load_datasets(sb, ["nothing"])
+
+
+def test_teaching_database_is_read_only(engine):
+    """Every run on the pristine (teaching) database is rolled back, DDL included."""
+    res = engine.run("INSERT INTO pat(pid, pna) VALUES (99, 'X'); SELECT COUNT(*) FROM pat;", engine.pristine())
+    assert res[-1].rows[0][0] == 10
+    engine.run("CREATE TABLE tmp_x (a INT)", engine.pristine())
+    assert engine.run("SELECT COUNT(*) FROM pat", engine.pristine())[0].rows[0][0] == 9
+    assert "tmp_x" not in {t.name for t in engine.tables(engine.pristine())}

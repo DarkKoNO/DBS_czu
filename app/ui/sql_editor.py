@@ -51,7 +51,11 @@ class SqlEditor:
         done = results if results is not None else (error.results if error else [])
         show_results(self.ctx, self.output, done, error)
         if any(changes_data(r.sql) for r in done):
-            self.ctx.data_changed()
+            if self.ctx.read_only:              # the teaching database: the change was rolled back
+                with self.output:
+                    ui.label(self.ctx.t("db.readonly_note")).classes("text-xs text-orange-9")
+            else:
+                self.ctx.data_changed()
         if self.after_run:
             res = self.after_run(results, error)
             if res is not None:

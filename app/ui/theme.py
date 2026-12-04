@@ -214,6 +214,7 @@ body.body--dark .ra-var { color: #9cc3ea; }
 @media (max-width: 900px) { .pg-layout { flex-wrap: wrap !important; } .pg-schema { width: 100%; flex-basis: 100%; position: static; max-height: 260px; } }
 .schema-panel { font-size: .86em; border: 1px solid rgba(127,127,127,.3); border-radius: 6px; padding: 4px 6px; }
 .schema-panel .sp-hint { font-size: .85em; opacity: .7; margin-bottom: 4px; }
+.schema-panel .sp-note { font-size: .85em; color: #9C5700; margin-bottom: 4px; }
 .schema-panel summary { cursor: pointer; user-select: none; }
 .schema-panel .sp-group > summary { font-weight: 700; color: #1F4E79; margin: 2px 0; }
 .body--dark .schema-panel .sp-group > summary { color: #9cc3ea; }

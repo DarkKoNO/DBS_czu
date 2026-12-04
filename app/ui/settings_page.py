@@ -1,15 +1,15 @@
 """Settings: language, display, database, data reset, progress, about."""
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from nicegui import app, run, ui
+from nicegui import app, background_tasks, run, ui
 
 from .. import __version__, i18n, tables
-from ..db.engine import ResetKind, SQLError
+from ..db.engine import SQLError
 from ..state import AppState, build_engine
+from . import mydb
 from .layout import frame
 
 
@@ -71,31 +71,18 @@ async def settings_page(state: AppState) -> None:
             else:
                 _database_section(ctx, state)
 
-        # 4. reset
-        with section(ctx.t("settings.reset")):
-            ui.label(ctx.t("settings.reset_info")).classes("text-sm text-grey-8")
+        # 4. my database (the teaching database is read-only and needs no reset)
+        with section(ctx.t("mydb.title")):
+            ui.label(ctx.t("mydb.info")).classes("text-sm text-grey-8")
+            content_label = ui.label("").classes("text-sm")
 
-            def do_reset(kind: ResetKind):
-                async def action() -> None:
-                    try:
-                        await run.io_bound(ctx.engine.reset, ctx.sandbox, kind)
-                    except (SQLError, sqlite3.Error, Exception) as e:     # shown to the user
-                        ui.notify(ctx.t("settings.reset_failed", error=str(e)), type="negative", multi_line=True)
-                        return
-                    ctx.reset_sandbox_handle()
-                    ctx.data_changed()
-                    ui.notify(ctx.t("settings.reset_done"), type="positive")
-                return action
+            async def show_content() -> None:
+                infos = await run.io_bound(ctx.engine.tables, ctx.my_db)
+                content_label.text = ctx.t("mydb.contains", content=mydb.summary(ctx, infos))
 
-            with ui.column().classes("gap-2"):
-                for kind, key in ((ResetKind.DATA, "data"), (ResetKind.STRUCTURE, "structure"),
-                                  (ResetKind.OWN_OBJECTS, "own"), (ResetKind.ALL, "all")):
-                    with ui.row().classes("items-center gap-3"):
-                        ui.button(ctx.t(f"settings.reset_{key}"), icon="restart_alt",
-                                  on_click=lambda k=kind, kk=key: confirm(ctx, ctx.t(f"settings.reset_{kk}_confirm"),
-                                                                          do_reset(k))) \
-                            .props("outline color=negative no-caps").classes("w-80")
-                        ui.label(ctx.t(f"settings.reset_{key}_info")).classes("text-sm text-grey-7")
+            await show_content()
+            ui.button(ctx.t("mydb.reload"), icon="restart_alt",
+                      on_click=lambda: mydb.reload_dialog(ctx, lambda: background_tasks.create(show_content())).open())                 .props("outline color=negative no-caps")
 
         # 5. progress
         with section(ctx.t("settings.progress")):
@@ -130,7 +117,7 @@ async def settings_page(state: AppState) -> None:
             rows = [(ctx.t("about.version"), __version__),
                     (ctx.t("about.mode"), cfg.mode),
                     (ctx.t("about.engine"), ctx.engine.describe()),
-                    (ctx.t("about.sandbox"), ctx.sandbox.location),
+                    (ctx.t("about.sandbox"), ctx.my_db.location),
                     (ctx.t("about.content"), ctx.t("about.content_errors", n=len(ctx.content.errors)))]
             for k, v in rows:
                 with ui.row().classes("gap-2"):

@@ -101,7 +101,7 @@ window.rows: "{n} řádků"
 window.missing: "Tabulka {table} ve tvé databázi neexistuje."
 
 playground.title: Playground
-playground.info: Volná SQL konzole. Vše běží ve tvé vlastní kopii databáze; v Nastavení ji můžeš obnovit. Ctrl+Enter spustí SQL, více příkazů oddělených ; se spustí postupně.
+playground.info: "Volná SQL konzole. Nahoře vyber databázi: výuková je jen pro čtení, v Moje databáze můžeš cokoliv měnit. Ctrl+Enter spustí SQL, více příkazů oddělených ; se spustí postupně."
 
 settings.title: Nastavení
 settings.language: Jazyk
@@ -138,22 +138,6 @@ settings.pg_fail: "Připojení selhalo: {error}"
 settings.pg_init_confirm: "Schéma {schema} už existuje. Smazat vše v něm a vytvořit ukázkové tabulky znovu? Mimo toto schéma se nic nezmění."
 settings.pg_initialized: "Ukázková data vytvořena ve schématu {schema}."
 settings.pg_not_initialized: Nejdřív inicializuj ukázková data.
-settings.reset: Obnova dat
-settings.reset_info: Obnoví tvoji vlastní kopii databáze (sandbox). Příklady vždy používají původní data.
-settings.reset_data: Obnovit původní data
-settings.reset_data_info: Řádky ukázkových tabulek se vrátí, struktura zůstane.
-settings.reset_data_confirm: Nahradit všechny řádky ukázkových tabulek původními daty?
-settings.reset_structure: Obnovit původní strukturu i data
-settings.reset_structure_info: Ukázkové tabulky se smažou a vytvoří znovu.
-settings.reset_structure_confirm: Smazat ukázkové tabulky a vytvořit je znovu s původními daty?
-settings.reset_own: Smazat moje vlastní objekty
-settings.reset_own_info: Tabulky a pohledy, které jsi vytvořil(a) sám/sama.
-settings.reset_own_confirm: Smazat všechny tabulky a pohledy, které jsi vytvořil(a)?
-settings.reset_all: Obnovit vše
-settings.reset_all_info: Celý sandbox se vrátí do výchozího stavu.
-settings.reset_all_confirm: Vrátit celý sandbox do výchozího stavu? Všechny tvoje změny se ztratí.
-settings.reset_done: Hotovo.
-settings.reset_failed: "Obnova selhala: {error}"
 settings.progress: Pokrok
 settings.progress_info: "Vyřešená cvičení: {solved} z {total}."
 settings.progress_file: "Ukládá se automaticky do {path}"
@@ -168,7 +152,7 @@ settings.about: O aplikaci
 about.version: Verze
 about.mode: Režim
 about.engine: Databáze
-about.sandbox: Tvůj sandbox
+about.sandbox: Moje databáze
 about.content: Obsah
 about.content_errors: "Problémů v souborech obsahu: {n}"
 
@@ -208,7 +192,7 @@ app.title: Databázové systémy PEF ČZU
 menu.filter: Filtrovat menu…
 menu.no_match: Žádná stránka neodpovídá.
 
-playground.ra_info: "Volná konzole pro relační algebru v notaci RA Query editoru (DBS portál). Výraz se přeloží do SQL a spustí na tvé kopii databáze. Ctrl+Enter spustí, mezikroky piš jako X := výraz (každý na vlastní řádek)."
+playground.ra_info: "Volná konzole pro relační algebru v notaci RA Query editoru (DBS portál). Výraz se přeloží do SQL a spustí nad vybranou databází. Ctrl+Enter spustí, mezikroky piš jako X := výraz (každý na vlastní řádek)."
 playground.mode_sql: SQL
 playground.mode_ra: Relační algebra
 
@@ -305,3 +289,25 @@ sql2ra.err.duplicate_columns: "Výsledek by měl dva sloupce se stejným jménem
 sql2ra.note.order_by: "ORDER BY jsem vynechal: relace nemá pořadí řádků."
 sql2ra.note.set: "Relační algebra vrací množinu – duplicitní řádky se odstraní (jako SELECT DISTINCT)."
 sql2ra.note.not_in: "NOT IN je převedené na antijoin; liší se jen tehdy, když poddotaz vrací NULL."
+mydb.title: "Moje databáze"
+mydb.info: "Tvoje vlastní databáze pro libovolné příkazy (INSERT, UPDATE, CREATE TABLE …). Pracuješ s ní v Playgroundu. Výuková databáze na stránkách s výkladem je jen pro čtení a nikdy se nezmění."
+mydb.contains: "Obsahuje: {content}"
+mydb.own: "vlastní tabulky: {n}"
+mydb.empty: "prázdná"
+mydb.reload: "Vymazat a nahrát…"
+mydb.reload_title: "Vymazat moji databázi a nahrát do ní"
+mydb.reload_info: "Vyber ukázkové databáze, které se do ní nahrají. Když nevybereš nic, zůstane prázdná."
+mydb.with_data: "struktura i data"
+mydb.structure_only: "jen struktura (prázdné tabulky)"
+mydb.warning: "Všechno, co v ní teď je (i tvoje vlastní tabulky), se smaže."
+mydb.reload_go: "Vymazat a nahrát"
+mydb.done: "Moje databáze je připravená: {datasets}."
+mydb.failed: "Nahrání selhalo: {error}"
+db.choice: "Databáze"
+db.teaching: "Výuková (jen čtení)"
+db.mine: "Moje databáze"
+db.dataset: "Zobrazit"
+db.all_datasets: "vše"
+db.readonly_note: "Výuková databáze je jen pro čtení: změna proběhla jen zkušebně a hned se vrátila (ROLLBACK). Trvalé změny dělej v Playgroundu v Moje databáze."
+db.view_missing: "V této databázi nejsou tabulky „{dataset}“ – zobrazuji všechny."
+schema.no_tables: "Databáze je prázdná. Tabulky vytvoříš příkazem CREATE TABLE, nebo nahraj ukázková data (Vymazat a nahrát…)."

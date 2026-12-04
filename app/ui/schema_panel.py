@@ -9,10 +9,9 @@ from __future__ import annotations
 import html
 import json
 
+from ..db import datasets
 from ..db.engine import DATASETS, TableInfo, dataset_of
 from .context import PageContext
-
-DATASET_TITLES = {"cinema": "Cinema", "hospital": "Hospital"}
 
 
 def _js(fn: str, *args: str) -> str:
@@ -41,15 +40,20 @@ def _table_html(ctx: PageContext, t: TableInfo, open_: bool) -> str:
             f'</summary><ul>{"".join(cols)}</ul></details>')
 
 
-def schema_html(ctx: PageContext, tables: list[TableInfo], first: str | None = None) -> str:
+def schema_html(ctx: PageContext, tables: list[TableInfo], first: str | None = None, note: str = "") -> str:
     """Tables grouped by dataset (the dataset `first` on top), then the tables the user created."""
     groups: dict[str | None, list[TableInfo]] = {}
     for t in sorted(tables, key=lambda t: t.name):
         groups.setdefault(dataset_of(t.name), []).append(t)
     order = sorted(groups, key=lambda d: (d is None, d != first, list(DATASETS).index(d) if d in DATASETS else 0))
     parts = [f'<div class="sp-hint">{html.escape(ctx.t("schema.hint"))}</div>']
+    if note:
+        parts.append(f'<div class="sp-note">{html.escape(note)}</div>')
+    if not tables:
+        parts.append(f'<div class="sp-note">{html.escape(ctx.t("schema.no_tables"))}</div>')
     for d in order:
-        title = DATASET_TITLES.get(d, d) if d else ctx.t("schema.own_tables")
+        all_sets = datasets.load()
+        title = all_sets[d].text("title", ctx.lang) if d in all_sets else (d or ctx.t("schema.own_tables"))
         tables_html = "".join(_table_html(ctx, t, False) for t in groups[d])
         parts.append(f'<details class="sp-group"{" open" if d == first or d is None else ""}>'
                      f'<summary>{html.escape(title)}</summary>{tables_html}</details>')

@@ -27,7 +27,11 @@ class PageContext:
             self.progress = Progress(StorageProgress(self.storage))
         else:
             self.progress = Progress(FileProgress(cfg.data_dir / "progress.json"))
-        self._sandbox: Sandbox | None = None
+        self._my_db: Sandbox | None = None
+        # which database the page works with: "teaching" = the shared read-only database (every run is
+        # rolled back), "mine" = the user's own database. Content pages use "teaching", the playground
+        # lets the user choose.
+        self.db_choice = "teaching"
         self.windows = None                       # TableWindows, set by the layout
         self.header_slot = None                   # ui.row in the top bar for page-specific buttons
         self.erd_dataset: str | None = "cinema"   # dataset shown by the data model window (None = all tables)
@@ -45,12 +49,29 @@ class PageContext:
 
     @property
     def sandbox(self) -> Sandbox:
-        if self._sandbox is None or self._sandbox.location == "":
-            self._sandbox = self.engine.create_sandbox(self.user.id)
-        return self._sandbox
+        """The database the page runs SQL in (see db_choice)."""
+        return self.my_db if self.db_choice == "mine" else self.engine.pristine()
+
+    @property
+    def read_only(self) -> bool:
+        return self.sandbox.pristine
+
+    @property
+    def my_db(self) -> Sandbox:
+        """The user's own database (created with all datasets on first use)."""
+        if self._my_db is None or self._my_db.location == "":
+            self._my_db = self.engine.create_sandbox(self.user.id)
+        return self._my_db
+
+    def scratch_db(self, name: str) -> Sandbox:
+        """A throw-away writable copy with all datasets, fresh on every call (transaction console)."""
+        from ..db import datasets
+        sb = self.engine.create_sandbox(f"{self.user.id}__{name}")
+        self.engine.load_datasets(sb, datasets.names(), True)
+        return sb
 
     def reset_sandbox_handle(self) -> None:
-        self._sandbox = None
+        self._my_db = None
 
     def t(self, key: str, **params) -> str:
         return i18n.t(key, self.lang, **params)

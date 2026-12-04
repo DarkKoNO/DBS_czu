@@ -25,8 +25,16 @@ Při každém spuštění se `start` podívá na GitHub, jestli je novější ve
 - `start.bat --update` aktualizuje bez ptaní, `start.bat --no-update` kontrolu přeskočí.
   Trvale: `[update]` v `config.toml` (`mode = "ask" | "auto" | "off"`).
 
-Data (ukázková databáze `data/cinema.db`, tvůj sandbox, pokrok `data/progress.json`) jsou ve složce `data/`.
-Vše se dá obnovit v **Nastavení → Obnova dat**.
+### Databáze
+- **Výuková databáze** (`data/cinema.db`): na ní běží stránky s výkladem, příklady i cvičení. Je jen pro čtení:
+  každý příkaz (i INSERT nebo CREATE TABLE) proběhne zkušebně a hned se vrátí, takže se nedá rozbít a nepotřebuje reset.
+- **Moje databáze** (`data/sandboxes/<uživatel>.db`): vlastní databáze pro libovolné příkazy, v Playgroundu.
+  *Vymazat a nahrát…* (Playground nebo Nastavení) ji kdykoliv vyprázdní a nahraje vybrané ukázkové databáze
+  (jen strukturu, nebo strukturu i data).
+- Stránky o transakcích mají pro dvě relace vlastní dočasnou kopii.
+- **Ukázkové databáze** jsou složky `app/db/datasets/<název>/` (`dataset.yaml` s názvem a popisem, `sqlite.sql`,
+  `postgres.sql`, `data.sql`, `erd_layout.yaml`). Nová ukázková databáze = nová složka, bez programování.
+- Pokrok v režimu local je v `data/progress.json`.
 
 ### Provoz na serveru (režim web)
 ```
