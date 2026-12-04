@@ -16,8 +16,41 @@ DB_DIR = Path(__file__).resolve().parent
 SCHEMA_DIR = DB_DIR / "schema"
 DATA_SQL = DB_DIR / "data.sql"
 
-SAMPLE_TABLES = ["cinema", "movie", "customer", "employee", "actor",
-                 "copy", "rental", "reservation", "performance", "movie_cast"]
+# Sample datasets: cinema (SQL pages) and hospital (relational algebra pages, Lab 3 / Lab 4).
+DATASETS: dict[str, list[str]] = {
+    "cinema": ["cinema", "movie", "customer", "employee", "actor",
+               "copy", "rental", "reservation", "performance", "movie_cast"],
+    "hospital": ["pat", "doc", "vis"],
+}
+SAMPLE_TABLES = [t for tables in DATASETS.values() for t in tables]
+
+
+def dataset_of(table: str) -> str | None:
+    for name, tables in DATASETS.items():
+        if table.lower() in tables:
+            return name
+    return None
+
+
+def missing_dataset_tables(existing: set[str]) -> list[str]:
+    """Tables of datasets that are completely missing (e.g. a sandbox created before the dataset existed).
+    A dataset the student only partly dropped is left alone - that is what the reset in Settings is for."""
+    existing = {t.lower() for t in existing}
+    return [t for tables in DATASETS.values() if not existing & set(tables) for t in tables]
+
+
+def data_statements(tables: list[str] | None = None) -> list[str]:
+    """INSERT statements of data.sql, optionally only for the given tables."""
+    stmts = split_sql(DATA_SQL.read_text(encoding="utf-8"))
+    if tables is None:
+        return stmts
+    wanted = {t.lower() for t in tables}
+    out = []
+    for s in stmts:
+        m = re.match(r"\s*INSERT\s+INTO\s+(\w+)", strip_comments(s), re.I)
+        if m and m.group(1).lower() in wanted:
+            out.append(s)
+    return out
 
 
 class ResetKind(enum.Enum):

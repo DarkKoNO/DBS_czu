@@ -10,3 +10,7 @@ movie_cast:  {x: 260, y: 230}
 reservation: {x: 500, y: 230}
 customer:    {x: 740, y: 230}
 employee:    {x: 980, y: 230}
+# database hospital (relational algebra pages)
+pat:         {x: 20,  y: 20}
+vis:         {x: 260, y: 20}
+doc:         {x: 500, y: 20}

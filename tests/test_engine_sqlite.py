@@ -19,13 +19,24 @@ def test_data_matches_source_file():
         pytest.skip("podklady not available")
     s = src.read_text(encoding="utf-8")
     data = (ROOT / "app" / "db" / "data.sql").read_text(encoding="utf-8")
-    assert s[s.index("INSERT INTO"):].strip() == data[data.index("INSERT INTO"):].strip()
+    cinema = data[data.index("INSERT INTO"):data.index("INSERT INTO pat")]
+    cinema = cinema[:cinema.rindex(";") + 1]        # without the header of the hospital part
+    assert s[s.index("INSERT INTO"):].strip() == cinema.strip()
+
+
+def test_hospital_data():
+    """Database hospital: the data of the RA study document (9 patients, 6 doctors, 24 visits)."""
+    from app.db.engine import data_statements, strip_comments
+    stmts = [strip_comments(x).strip() for x in data_statements(["pat", "doc", "vis"])]
+    assert [s.split()[2] for s in stmts] == ["pat", "doc", "vis"]
+    assert [s.count("(") for s in stmts] == [9, 6, 24]
 
 
 def test_tables_and_counts(engine, sandbox):
     info = {t.name: t for t in engine.tables(sandbox)}
     assert set(info) == {"cinema", "movie", "customer", "employee", "actor", "copy", "rental",
-                         "reservation", "performance", "movie_cast"}
+                         "reservation", "performance", "movie_cast", "pat", "doc", "vis"}
+    assert (info["pat"].row_count, info["doc"].row_count, info["vis"].row_count) == (9, 6, 24)
     assert info["movie"].row_count == 10 and info["performance"].row_count == 11
     rental = info["rental"]
     assert [c.name for c in rental.columns if c.pk] == ["copy_n", "personal_n", "customer_n"]
@@ -164,7 +175,9 @@ def test_highlight_rows_and_groups(engine):
 def test_erd_svg(engine, sandbox):
     from app.ui.erd import erd_svg
     engine.run("CREATE TABLE my_table (id INT PRIMARY KEY, movie TEXT REFERENCES movie)", sandbox)
-    svg = erd_svg(engine.tables(sandbox), {"movie"})
-    assert svg.count('class="erd-table"') == 11
+    from app.ui.erd import only_dataset
+    svg = erd_svg(only_dataset(engine.tables(sandbox), "cinema"), {"movie"})
+    assert svg.count('class="erd-table"') == 11          # 10 sample tables + my_table, not the hospital ones
+    assert only_dataset(engine.tables(sandbox), "hospital")[0].name in ("doc", "my_table", "pat", "vis")
     assert "emitEvent('table_click', 'my_table')" in svg
     assert len(re.findall(r"<path d=", svg)) >= 11

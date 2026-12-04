@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 from nicegui import background_tasks, run, ui
 
-from ..db.engine import TableInfo
+from ..db.engine import TableInfo, dataset_of
 from .context import PageContext
 
 LAYOUT_FILE = Path(__file__).resolve().parent.parent / "db" / "erd_layout.yaml"
@@ -111,7 +111,15 @@ def erd_svg(tables: list[TableInfo], highlighted: set[str] | None = None,
             + "".join(lines) + "".join(boxes) + "</svg>")
 
 
-def render_erd(ctx: PageContext, highlighted: list[str] | None = None, *, expanded: bool = False) -> None:
+def only_dataset(tables: list[TableInfo], dataset: str | None) -> list[TableInfo]:
+    """Tables of one sample dataset plus the tables the student created (None = all tables)."""
+    if dataset is None:
+        return tables
+    return [t for t in tables if dataset_of(t.name) in (dataset, None)]
+
+
+def render_erd(ctx: PageContext, highlighted: list[str] | None = None, *, expanded: bool = False,
+               dataset: str | None = "cinema") -> None:
     """Collapsible ERD panel. Tables of the page are highlighted; click opens a table window."""
     hl = set(highlighted or [])
     caption = ctx.t("erd.title")
@@ -125,7 +133,7 @@ def render_erd(ctx: PageContext, highlighted: list[str] | None = None, *, expand
         ui.label(ctx.t("erd.hint")).classes("text-xs text-grey-7")
 
     async def draw() -> None:
-        tables = await run.io_bound(ctx.engine.tables, ctx.sandbox)
+        tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.sandbox), dataset)
         holder.clear()
         with holder:
             ui.html(erd_svg(tables, hl), sanitize=False).classes("w-full")
@@ -134,7 +142,8 @@ def render_erd(ctx: PageContext, highlighted: list[str] | None = None, *, expand
     ctx.on_change(lambda: background_tasks.create(draw()))
 
 
-def render_erd_button(ctx: PageContext, highlighted: list[str] | None = None) -> None:
+def render_erd_button(ctx: PageContext, highlighted: list[str] | None = None,
+                      dataset: str | None = "cinema") -> None:
     """Button in the top bar (always visible while scrolling) that shows the ERD in a dialog."""
     hl = set(highlighted or [])
     with ui.dialog() as dialog, ui.card().classes("erd-dialog"):
@@ -150,7 +159,7 @@ def render_erd_button(ctx: PageContext, highlighted: list[str] | None = None) ->
 
     async def show() -> None:
         dialog.open()
-        tables = await run.io_bound(ctx.engine.tables, ctx.sandbox)
+        tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.sandbox), dataset)
         holder.clear()
         with holder:
             ui.html(erd_svg(tables, hl), sanitize=False).classes("w-full")

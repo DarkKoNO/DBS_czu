@@ -11,7 +11,7 @@ import re
 from contextlib import contextmanager
 from typing import Any, Iterator
 
-from .engine import (DATA_SQL, SAMPLE_TABLES, SCHEMA_DIR, ColumnInfo, ForeignKey, ResetKind,
+from .engine import (DATA_SQL, SAMPLE_TABLES, SCHEMA_DIR, ColumnInfo, ForeignKey, ResetKind, data_statements, missing_dataset_tables,
                      Sandbox, SQLError, StatementResult, TableInfo, TclEmulator, is_tcl, split_sql)
 
 try:
@@ -122,6 +122,17 @@ class PostgresEngine:
                 conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(pgsql.Identifier(schema)))
                 self._create_in_schema(conn, schema)
                 conn.commit()
+            else:
+                # a sandbox from an older version gets the datasets added since then
+                existing = {r[0] for r in conn.execute(
+                    "SELECT tablename FROM pg_tables WHERE schemaname = %s", (schema,))}
+                missing = missing_dataset_tables(existing)
+                if missing:
+                    conn.execute(pgsql.SQL("SET LOCAL search_path TO {}").format(pgsql.Identifier(schema)))
+                    self._create_tables_only(conn, schema, missing)
+                    for stmt in data_statements(missing):
+                        conn.execute(stmt)
+                    conn.commit()
         return Sandbox(user_id, schema)
 
     # ------------------------------------------------------------------ running SQL

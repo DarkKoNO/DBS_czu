@@ -9,7 +9,8 @@ from pathlib import Path
 
 from . import collation
 from .engine import (DATA_SQL, SAMPLE_TABLES, SCHEMA_DIR, ColumnInfo, ForeignKey, ResetKind,
-                     Sandbox, SQLError, StatementResult, TableInfo, TclEmulator, is_tcl, split_sql)
+                     Sandbox, SQLError, StatementResult, TableInfo, TclEmulator, data_statements, is_tcl,
+                     missing_dataset_tables, split_sql)
 
 SAFE_PRAGMAS = {"table_info", "table_xinfo", "foreign_key_list", "index_list", "index_info",
                 "foreign_keys", "case_sensitive_like", "collation_list", "table_list"}
@@ -49,8 +50,9 @@ class SQLiteEngine:
         self.timeout_s = timeout_s
         self.max_rows = max_rows
         self.restricted = restricted          # web mode: stricter authorizer
-        if not self.template_path.exists():
-            self.create_template()
+        self._checked: set[str] = set()       # sandboxes already checked for missing datasets
+        if not self.template_path.exists() or self._missing_tables(self.template_path):
+            self.create_template()      # the pristine copy holds no user data, it can always be rebuilt
 
     # ------------------------------------------------------------------ setup
     def schema_sql(self) -> str:
@@ -97,7 +99,33 @@ class SQLiteEngine:
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(self.template_path, path)
+        elif str(path) not in self._checked:
+            self._add_missing_datasets(path)
+        self._checked.add(str(path))
         return Sandbox(user_id, str(path))
+
+    def _missing_tables(self, path: Path) -> list[str]:
+        conn = sqlite3.connect(str(path))
+        try:
+            existing = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
+        finally:
+            conn.close()
+        return missing_dataset_tables(existing)
+
+    def _add_missing_datasets(self, path: Path) -> None:
+        """A sandbox from an older version of the application gets the datasets added since then."""
+        missing = self._missing_tables(path)
+        if not missing:
+            return
+        conn = self._connect(path, user=False)
+        try:
+            conn.execute("BEGIN")
+            self._run_script(conn, self._schema_for(missing))
+            for stmt in data_statements(missing):
+                conn.execute(stmt)
+            conn.execute("COMMIT")
+        finally:
+            conn.close()
 
     def cleanup_sandboxes(self, max_age_days: float) -> int:
         """Delete sandbox files not used for max_age_days (web mode)."""

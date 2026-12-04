@@ -42,6 +42,9 @@ class PreparedExample:
     source: TableData | None = None
     result: TableData | None = None
     timeline: list[StepResult] | None = None    # transaction scenarios (example.steps)
+    ra_sql: str | None = None                   # relational algebra: the SQL translation of the example
+    ra_steps: list = field(default_factory=list)   # [(ra.Step, TableData)] tables of the steps 'X := …'
+    ra_error: object | None = None              # ra.RAError (formatted by the page in the user's language)
 
 
 _cache: dict[tuple, tuple[list[str], list[tuple], dict[str, list[bool]]]] = {}
@@ -151,9 +154,17 @@ def prepare_topic(engine: Engine, sandbox: Sandbox, topic: Topic) -> list[Prepar
         specs = []
         if ex.source and ex.source.sql:
             # the source table is plain SQL, so it is shown even when the example itself needs another engine
-            specs.append(("source", ex.source, ex.source.sql))
+            src_sql = ex.source.sql
+            if ex.source.language == "ra":
+                src_sql = _ra_sql(engine, sandbox, ex.source.sql, prep)
+            if src_sql is not None:
+                specs.append(("source", ex.source, src_sql))
         if ex.show_result and runnable:
-            specs.append(("result", ex.result, ex.sql))
+            sql = ex.sql
+            if ex.language == "ra":
+                sql = _ra_sql(engine, sandbox, ex.sql, prep, result=True)
+            if sql is not None:
+                specs.append(("result", ex.result, sql))
         for slot, spec, sql in specs:
             try:
                 if slot == "result" and ex.expect_error:
@@ -185,6 +196,26 @@ def prepare_topic(engine: Engine, sandbox: Sandbox, topic: Topic) -> list[Prepar
                                               error=f"highlight error: {e}"))
         out.append(prep)
     return out
+
+
+def _ra_sql(engine: Engine, sandbox: Sandbox, src: str, prep: PreparedExample, result: bool = False) -> str | None:
+    """SQL of a relational algebra expression (None when it cannot be translated: prep.ra_error)."""
+    from . import ra
+    try:
+        tr = ra.to_sql(engine, sandbox, src)
+    except ra.RAError as e:
+        prep.ra_error = (e, src)
+        return None
+    if result:
+        prep.ra_sql = tr.sql
+        if prep.example.show_steps:
+            for step in tr.steps:
+                try:
+                    cols, rows, _ = fetch(engine, sandbox, step.sql, [])
+                    prep.ra_steps.append((step, TableData(cols, rows, highlight.Styling.empty(len(rows)))))
+                except SQLError as e:
+                    prep.ra_steps.append((step, TableData(error=e.message)))
+    return tr.sql
 
 
 def _returns_rows(engine: Engine, sandbox: Sandbox, sql: str) -> bool:
