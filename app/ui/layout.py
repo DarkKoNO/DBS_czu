@@ -15,6 +15,7 @@ from .context import PageContext
 from .table_window import TableWindows
 
 APP_TITLE = "Database systems PEF CZU"     # the localized name is the i18n key app.title
+SESSION_CHECK_S = 30                       # web mode: how often an open page checks the login is still valid
 
 
 def _topic_done(ctx: PageContext, topic) -> bool:
@@ -141,6 +142,13 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
 
     with ui.left_drawer(value=True, bordered=True).classes("p-1").props("width=290 breakpoint=900") as drawer:
         _menu(ctx, active)
+
+    if ctx.is_web:
+        # an open page of a blocked / deleted account, or after a password change elsewhere, goes to the login
+        def check_session() -> None:
+            if state.auth.current_user(ctx.storage) is None:
+                ui.navigate.to("/login")
+        ui.timer(SESSION_CHECK_S, check_session)
 
     ctx.windows = TableWindows(ctx)
     ui.on("table_click", lambda e: ctx.windows.open(e.args if isinstance(e.args, str) else

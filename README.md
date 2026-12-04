@@ -36,11 +36,39 @@ Při každém spuštění se `start` podívá na GitHub, jestli je novější ve
   `postgres.sql`, `data.sql`, `erd_layout.yaml`). Nová ukázková databáze = nová složka, bez programování.
 - Pokrok v režimu local je v `data/progress.json`.
 
-### Provoz na serveru (režim web)
-```
-docker compose up -d --build
-```
-V `docker-compose.yml` nastav `SQLTRAINER_SERVER_STORAGE_SECRET` (dlouhý náhodný řetězec).
+### Provoz na NAS (Portainer)
+Image sestavuje GitHub Actions po každém pushi do `master` (testy → image pro amd64 i arm64) a ukládá ho do
+`ghcr.io/darkkono/dbs_czu:latest`. Na NASu se nic nekompiluje.
+
+1. **Přístup k image** (repozitář je soukromý): na GitHubu vytvoř *Personal access token (classic)* s právem
+   `read:packages` (pro stack z repozitáře i `repo`). V Portaineru *Registries → Add registry → Custom*:
+   URL `ghcr.io`, uživatel `DarkKoNO`, heslo = token.
+2. **Stack**: *Stacks → Add stack → Repository*
+   - Repository URL `https://github.com/DarkKoNO/DBS_czu`, reference `refs/heads/master`,
+     compose path `portainer-stack.yml`, Authentication: `DarkKoNO` + token.
+   - *Environment variables*:
+     | proměnná | význam |
+     |---|---|
+     | `SQLTRAINER_SECRET` | **povinné**, dlouhý náhodný řetězec (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) |
+     | `ADMIN_USER`, `ADMIN_PASSWORD` | první administrátor (jen dokud neexistuje žádný účet); bez hesla se vygeneruje a vypíše do logu kontejneru |
+     | `DATA_PATH` | složka na NASu, např. `/volume1/docker/sql-trainer` (jinak Docker volume) |
+     | `PUID`, `PGID` | vlastník složky `DATA_PATH` (Synology: `id` uživatele, např. 1026 / 100) |
+     | `PORT` | port na NASu (výchozí 8080) |
+     | `IMAGE_TAG` | `latest` nebo konkrétní verze |
+   - *Deploy the stack*. Stav kontejneru ukazuje healthcheck (`/healthz`).
+3. **Aktualizace**: ve stacku *Pull and redeploy* (s volbou *Re-pull image*), nebo zapnout *GitOps updates*
+   / webhook stacku. Data ve `DATA_PATH` zůstávají.
+4. **HTTPS**: aplikaci zveřejni přes reverse proxy (Synology: *Login Portal → Advanced → Reverse Proxy*,
+   jinak Nginx Proxy Manager / Traefik) s certifikátem. Proxy musí propouštět **WebSocket** (Synology:
+   *Custom Header → Create → WebSocket*; Nginx: `proxy_set_header Upgrade $http_upgrade;
+   proxy_set_header Connection "upgrade";`), jinak se stránky načtou, ale tlačítka nereagují.
+   Port pak stačí publikovat jen pro proxy.
+5. **Záloha**: celá složka `DATA_PATH` (`app.db` = účty a pokrok, `sandboxes/` = databáze uživatelů,
+   `.nicegui/` = přihlášení). Kontejner běží pod uživatelem `PUID` (ne root).
+
+Lokálně lze image sestavit i z `docker-compose.yml` (`docker compose up -d --build`).
+
+### Režim web: účty
 
 Režim web vyžaduje přihlášení. Účty jsou v `data/app.db` (hesla jako scrypt hash):
 - **První administrátor**: proměnné `SQLTRAINER_ADMIN_USER` a `SQLTRAINER_ADMIN_PASSWORD` při prvním startu.
@@ -75,6 +103,13 @@ Python 3.11+ is needed; `start.bat` offers to install it with winget when none i
 `.venv` and installs the packages; the browser opens at <http://localhost:8080>.
 Every start checks GitHub for a newer version and asks before updating (git clone: fast-forward; ZIP: changed
 files only). `config.toml`, `data/` and `.venv` are never touched. `--update` / `--no-update`, or `[update]` in `config.toml`.
+
+### Run on a NAS (Portainer)
+GitHub Actions builds `ghcr.io/darkkono/dbs_czu:latest` (amd64 + arm64) on every push to `master`. In Portainer add
+the registry `ghcr.io` (GitHub token with `read:packages`), then *Stacks → Add stack → Repository* with compose path
+`portainer-stack.yml` and the variables `SQLTRAINER_SECRET` (required), `ADMIN_USER`/`ADMIN_PASSWORD`, `DATA_PATH`,
+`PUID`/`PGID`, `PORT`. Update with *Pull and redeploy*. Publish via an HTTPS reverse proxy with WebSocket enabled.
+Back up `DATA_PATH`.
 
 ### Run on a server
 `docker compose up -d --build` (set `SQLTRAINER_SERVER_STORAGE_SECRET` first). Web mode requires a login; accounts

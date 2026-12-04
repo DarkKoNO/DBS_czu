@@ -1,0 +1,41 @@
+# SQL Trainer – stack for Portainer (NAS).
+# Portainer: Stacks → Add stack → Repository
+#   Repository URL:   https://github.com/DarkKoNO/DBS_czu
+#   Reference:        refs/heads/master
+#   Compose path:     portainer-stack.yml
+#   Authentication:   GitHub user + personal access token (the repository is private)
+#   Environment variables: see the list below (at least SQLTRAINER_SECRET)
+# The image is built by GitHub Actions (amd64 + arm64): ghcr.io/darkkono/dbs_czu
+# Update: "Pull and redeploy" in the stack (or the stack webhook / automatic updates).
+#
+# Environment variables (Portainer form):
+#   SQLTRAINER_SECRET     REQUIRED, long random string (signs the login cookies)
+#   ADMIN_USER            first administrator, used only while there is no account (default: admin)
+#   ADMIN_PASSWORD        its password; empty = generated and printed to the container log
+#   PORT                  port on the NAS (default 8080)
+#   DATA_PATH             folder on the NAS for the data, e.g. /volume1/docker/sql-trainer
+#                         (default: Docker volume sql-trainer-data)
+#   PUID / PGID           owner of DATA_PATH (Synology: id of your user, e.g. 1026 / 100; default 1000)
+#   IMAGE_TAG             latest (default) or a version, e.g. 1.2.0
+
+services:
+  sql-trainer:
+    image: ghcr.io/darkkono/dbs_czu:${IMAGE_TAG:-latest}
+    container_name: sql-trainer
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      SQLTRAINER_MODE: web
+      SQLTRAINER_SERVER_STORAGE_SECRET: ${SQLTRAINER_SECRET:?set SQLTRAINER_SECRET to a long random string}
+      SQLTRAINER_ADMIN_USER: ${ADMIN_USER:-admin}
+      SQLTRAINER_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Prague}
+    volumes:
+      # accounts (app.db), the teaching database, user databases and login sessions – back this up
+      - ${DATA_PATH:-sql-trainer-data}:/app/data
+
+volumes:
+  sql-trainer-data:

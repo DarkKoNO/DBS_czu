@@ -10,7 +10,7 @@ import os
 import sys
 
 from fastapi import Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import PlainTextResponse, RedirectResponse
 from nicegui import app, ui
 
 from .config import ROOT, load_config
@@ -101,6 +101,14 @@ async def search(request: Request, q: str = ""):
     await search_page(get_state(), q)
 
 
+@app.get("/healthz")
+def healthz():
+    """Docker healthcheck: the server answers and the teaching database can be read."""
+    state = get_state()
+    state.engine.run("SELECT 1", state.engine.pristine())
+    return PlainTextResponse("ok")
+
+
 # ------------------------------------------------------------------ web mode: accounts
 @ui.page("/login")
 def login(request: Request, next: str = "/"):     # noqa: A002 (query parameter name)
@@ -140,9 +148,11 @@ def main() -> None:
     os.chdir(ROOT)
     cfg = load_config()
     secret = cfg.server.get("storage_secret") or ""
-    if cfg.is_web and not secret:
-        print("config.toml: [server] storage_secret is required in web mode "
-              "(or set SQLTRAINER_SERVER_STORAGE_SECRET).", file=sys.stderr)
+    if cfg.is_web and (len(secret) < 16 or secret.startswith("change-me")):
+        # the secret signs the login cookies: a known or short value would let anyone forge a session
+        print("Web mode needs SQLTRAINER_SERVER_STORAGE_SECRET (or [server] storage_secret in config.toml): "
+              "a long random string of at least 16 characters, not the placeholder from the compose file.\n"
+              "  e.g.  python -c \"import secrets; print(secrets.token_urlsafe(32))\"", file=sys.stderr)
         sys.exit(2)
     state = get_state()
     if state.content.errors:

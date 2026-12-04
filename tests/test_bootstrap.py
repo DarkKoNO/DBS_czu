@@ -24,3 +24,17 @@ def test_start_bat_has_crlf():
     """cmd.exe mis-reads labels (call :find_python) in a .bat file with LF line ends."""
     data = (ROOT / "start.bat").read_bytes()
     assert b"\r\n" in data and b"\n" not in data.replace(b"\r\n", b"")
+
+
+def test_docker_files():
+    """The entrypoint must keep LF line endings (a CR breaks /bin/sh in the container); the stack uses the image
+    built by GitHub Actions and requires the secret."""
+    import yaml
+    root = Path(__file__).resolve().parent.parent
+    assert b"\r" not in (root / "docker-entrypoint.sh").read_bytes()
+    stack = yaml.safe_load((root / "portainer-stack.yml").read_text(encoding="utf-8"))
+    svc = stack["services"]["sql-trainer"]
+    assert svc["image"].startswith("ghcr.io/darkkono/dbs_czu:")
+    assert "SQLTRAINER_SECRET:?" in svc["environment"]["SQLTRAINER_SERVER_STORAGE_SECRET"]
+    docker = (root / "Dockerfile").read_text(encoding="utf-8")
+    assert "HEALTHCHECK" in docker and "ENTRYPOINT" in docker

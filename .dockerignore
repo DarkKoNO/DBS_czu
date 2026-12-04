@@ -1,0 +1,14 @@
+.git
+.venv
+.claude
+.nicegui
+data
+podklady
+podklady_dokumenty
+tests
+**/__pycache__
+*.pptx
+*.docx
+*.pdf
+secrets.toml
+NEXT_CHAT_BRIEF.md
