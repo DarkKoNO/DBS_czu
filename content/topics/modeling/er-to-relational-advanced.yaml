@@ -1,0 +1,925 @@
+id: er-to-relational-advanced
+group: modeling
+title: {en: "Converting weak entities, ISA and loops", cs: "Převod slabých entit, ISA a smyček"}
+lecture: "Lecture 5, slides 22–26; Lab 5, slides 4, 6, 8–11; MidTermTest, slide 3"
+show_erd: false
+
+overview:
+  what:
+    en: "The harder parts of the transformation: a **weak entity** gets the key of its owner into its own key, so keys **migrate** and grow into **composite keys** and composite foreign keys. An **ISA hierarchy** has three variants (one table, a table per entity, tables only for the subtypes). **Several relationships** between the same entities and **loops** need renamed foreign keys and sometimes an extra constraint."
+    cs: "Těžší části převodu: **slabá entita** dostane do svého klíče klíč vlastníka, klíče se tak **přenášejí** (migrují) a rostou ve **složené klíče** a složené cizí klíče. **ISA hierarchie** má tři varianty (jedna tabulka, tabulka pro každou entitu, tabulky jen pro podtypy). **Víc vztahů** mezi stejnými entitami a **smyčky** potřebují přejmenované cizí klíče a někdy dodatečné omezení."
+  why:
+    en: "Exam tasks (MidTermTest, Lab 5 Hotels, Bank) are built exactly on these constructions. A key forgotten in a chain of weak entities or a foreign key that points to only a part of a composite key are the most frequent errors."
+    cs: "Úlohy písemky (MidTermTest, Lab 5 Hotels, Bank) stojí právě na těchto konstrukcích. Zapomenutý klíč v řetězu slabých entit nebo cizí klíč ukazující jen na část složeného klíče jsou nejčastější chyby."
+  when:
+    en: "After [From E-R model to relations](/topic/er-to-relational) (notation, 1:1, 1:N, M:N). The conceptual side is on [Weak entities, ISA hierarchy](/topic/er-weak-isa)."
+    cs: "Po stránce [Převod E-R modelu na relace](/topic/er-to-relational) (zápis, 1:1, 1:N, M:N). Konceptuální stránka věci je na [Slabé entity, ISA hierarchie](/topic/er-weak-isa)."
+
+diagrams:
+  # ---------------------------------------------------------------- weak entity
+  weak-room:
+    caption: {en: "Room is identified by its number and the building (Lecture 5, slide 22)", cs: "Místnost je určena číslem a budovou (Lecture 5, slide 22)"}
+    entities:
+      - {name: Building, at: [0, 0], attrs: ["# * building_id", "o building_name"]}
+      - {name: Room, at: [380, 0], attrs: ["# * room_number"]}
+    relationships:
+      - {ends: [Building, Room], card: "1:N", mandatory: [no, yes], identifying: Room}
+  weak-room-rel:
+    notation: relational
+    at: {building: [0, 0], room: [300, 0]}
+    schema: |
+      building(#building_id, building_name)
+      room(#room_number, #building_id)
+      room[building_id] ⊆ building[building_id]
+  weak-profile:
+    caption: {en: "Profile is identified by the person alone – 1:1 (slide 22)", cs: "Profil je určen jen osobou – 1:1 (slide 22)"}
+    entities:
+      - {name: Person, at: [0, 0], attrs: ["# * person_id", "o person_name"]}
+      - {name: Profile, at: [380, 0], attrs: ["o photo"]}
+    relationships:
+      - {ends: [Person, Profile], card: "1:1", mandatory: [no, yes], identifying: Profile}
+  weak-profile-rel:
+    notation: relational
+    at: {person: [0, 0], profile: [300, 0]}
+    schema: |
+      person(#person_id, person_name)
+      profile(#person_id, photo)
+      profile[person_id] ⊆ person[person_id]
+
+  # ---------------------------------------------------------------- key migration
+  migration:
+    caption: {en: "A loan is identified by the date, the customer, the employee and the copy; the copy by the movie (slide 24)", cs: "Výpůjčku určuje datum, zákazník, zaměstnanec a kopie; kopii film (slide 24)"}
+    entities:
+      - {name: Employee, at: [0, 0], attrs: ["# * emp_id"]}
+      - {name: Customer, at: [260, 0], attrs: ["# * cust_id"]}
+      - {name: Movie, at: [560, 0], attrs: ["# * mov_id"]}
+      - {name: Loan, at: [0, 200], attrs: ["# * date_from"]}
+      - {name: Copy, at: [560, 200], attrs: ["# * copy_id"]}
+    relationships:
+      - {ends: [Employee, Loan], card: "1:N", mandatory: [no, yes], identifying: Loan}
+      - {ends: [Customer, Loan], card: "1:N", mandatory: [no, yes], identifying: Loan}
+      - {ends: [Movie, Copy], card: "1:N", mandatory: [no, yes], identifying: Copy}
+      - {ends: [Copy, Loan], card: "1:N", mandatory: [no, yes], identifying: Loan}
+  migration-rel:
+    notation: relational
+    schema: |
+      customer(#cust_id)
+      employee(#emp_id)
+      movie(#mov_id)
+      copy(#mov_id, #copy_id)
+      loan(#date_from, #cust_id, #emp_id, #mov_id, #copy_id)
+      copy[mov_id] ⊆ movie[mov_id]
+      loan[cust_id] ⊆ customer[cust_id]
+      loan[emp_id] ⊆ employee[emp_id]
+      loan[mov_id, copy_id] ⊆ copy[mov_id, copy_id]
+
+  # ---------------------------------------------------------------- ISA
+  isa:
+    caption: {en: "ISA: a place is a commercial space or a flat (Lecture 5, slide 23)", cs: "ISA: prostor je komerční prostor, nebo byt (Lecture 5, slide 23)"}
+    entities:
+      - name: Place
+        at: [0, 0]
+        attrs: ["# * place_id", "o num_rooms", "o equipment"]
+        subtypes:
+          - {name: Commercial_space, attrs: ["o internet"]}
+          - {name: Flat, attrs: ["o beds"]}
+  isa-v1:
+    notation: relational
+    caption: {en: "Variant 1: one relation for the whole hierarchy, with a discriminator place_type", cs: "Varianta 1: jedna relace pro celou hierarchii, s rozlišovacím atributem place_type"}
+    schema: |
+      place(#place_id, num_rooms, equipment, *place_type, internet, beds)
+  isa-v2:
+    notation: relational
+    caption: {en: "Variant 2: a relation for the supertype and for each subtype", cs: "Varianta 2: relace pro nadtyp a pro každý podtyp"}
+    unique: []
+    at: {place: [0, 40], commercial_space: [300, 0], flat: [300, 110]}
+    schema: |
+      place(#place_id, num_rooms, equipment)
+      commercial_space(#place_id, internet)
+      flat(#place_id, beds)
+      commercial_space[place_id] ⊆ place[place_id]
+      flat[place_id] ⊆ place[place_id]
+  isa-v3:
+    notation: relational
+    caption: {en: "Variant 3: relations only for the subtypes", cs: "Varianta 3: relace jen pro podtypy"}
+    at: {commercial_space: [0, 0], flat: [260, 0]}
+    schema: |
+      commercial_space(#place_id, num_rooms, equipment, internet)
+      flat(#place_id, num_rooms, equipment, beds)
+
+  # ---------------------------------------------------------------- several relationships, loops
+  two-rels:
+    caption: {en: "Two relationships between the same entities (slide 25)", cs: "Dva vztahy mezi stejnými entitami (slide 25)"}
+    entities:
+      - {name: Employee, at: [0, 0], attrs: ["# * emp_id"]}
+      - {name: Animal, at: [420, 0], attrs: ["# * anim_id"]}
+    relationships:
+      - {ends: [Employee, Animal], card: "1:N", name: feeding}
+      - {ends: [Employee, Animal], card: "1:N", name: sponsoring}
+  two-rels-rel:
+    notation: relational
+    at: {employee: [0, 0], animal: [300, 0]}
+    schema: |
+      employee(#emp_id)
+      animal(#anim_id, feeding_emp_id, sponsoring_emp_id)
+      animal[feeding_emp_id] ⊆ employee[emp_id]
+      animal[sponsoring_emp_id] ⊆ employee[emp_id]
+  rabbit:
+    caption: {en: "MidTermTest, slide 3: Region – Place – Rabbit (a loop)", cs: "MidTermTest, slide 3: Region – Place – Rabbit (smyčka)"}
+    entities:
+      - {name: Rabbit, at: [0, 0], attrs: ["# * rabbit_id", "* name", "o date_of_birth"]}
+      - {name: Place, at: [330, 110], attrs: ["# * name"]}
+      - {name: Region, at: [640, 0], attrs: ["# * region_id", "* area", "o description"]}
+    relationships:
+      - {ends: [Region, Rabbit], card: "1:N", mandatory: [no, no], name: comes_from}
+      - {ends: [Place, Rabbit], card: "1:N", mandatory: [no, yes], name: lives_in}
+      - {ends: [Region, Place], card: "1:N", mandatory: [no, yes], identifying: Place, name: consists_of}
+  rabbit-rel:
+    notation: relational
+    at: {rabbit: [0, 0], place: [300, 120], region: [580, 0]}
+    schema: |
+      region(#region_id, *area, description)
+      place(#name, #region_id)
+      rabbit(#rabbit_id, *name, date_of_birth, region_id, *place_name, *place_region_id)
+      place[region_id] ⊆ region[region_id]
+      rabbit[region_id] ⊆ region[region_id]
+      rabbit[place_name, place_region_id] ⊆ place[name, region_id]
+
+  # ---------------------------------------------------------------- Lab 5
+  zoo:
+    caption: {en: "Lab 5, slide 4: animals numbered within their species", cs: "Lab 5, slide 4: zvířata číslovaná v rámci druhu"}
+    entities:
+      - {name: Animal_species, at: [0, 0], attrs: ["# * id", "U * name_of_species"]}
+      - {name: Animals_in_the_zoo, at: [400, 0], attrs: ["# * zoo_id", "* name", "o note", "* gender", "* date_of_birth"]}
+    relationships:
+      - {ends: [Animal_species, Animals_in_the_zoo], card: "1:N", mandatory: [no, yes], identifying: Animals_in_the_zoo}
+  zoo-rel:
+    notation: relational
+    unique: [animal_species.name_of_species]
+    at: {animal_species: [0, 0], animals_in_the_zoo: [300, 0]}
+    schema: |
+      animal_species(#id, *name_of_species)
+      animals_in_the_zoo(#zoo_id, #id, *name, note, *gender, *date_of_birth)
+      animals_in_the_zoo[id] ⊆ animal_species[id]
+  badge:
+    caption: {en: "Lab 5, slide 6: Badge – Name – Testing – Teacher", cs: "Lab 5, slide 6: Badge – Name – Testing – Teacher"}
+    entities:
+      - {name: Badge, at: [0, 0], attrs: ["# * id"]}
+      - {name: Name, at: [420, 0], attrs: ["# * myname"]}
+      - {name: Teacher, at: [0, 170], attrs: ["# * name"]}
+      - {name: Testing, at: [420, 170], attrs: ["# * testid", "* score"]}
+    relationships:
+      - {ends: [Badge, Name], card: "1:N", mandatory: [no, yes], identifying: Name}
+      - {ends: [Name, Testing], card: "1:N", mandatory: [no, yes], identifying: Testing}
+      - {ends: [Teacher, Testing], card: "1:N", mandatory: [no, yes], identifying: Testing}
+  badge-rel:
+    notation: relational
+    schema: |
+      badge(#id)
+      name(#myname, #id)
+      teacher(#name)
+      testing(#testid, #myname, #id, #name, *score)
+      name[id] ⊆ badge[id]
+      testing[myname, id] ⊆ name[myname, id]
+      testing[name] ⊆ teacher[name]
+  hotels:
+    caption: {en: "Lab 5, slide 8: Hotels", cs: "Lab 5, slide 8: Hotels"}
+    entities:
+      - {name: Hotels, at: [0, 0], attrs: ["# * hotel_id", "* country", "* city", "o street_name", "* house_no", "* stars"]}
+      - {name: Rooms, at: [330, 0], attrs: ["# * room_number", "* capacity", "* price_per_night"]}
+      - {name: Equipments, at: [680, 0], attrs: ["# * equipment_id", "* purpose", "* color", "o date_of_purchase"]}
+      - {name: Customers, at: [0, 280], attrs: ["# * customer_id", "* first_name", "* last_name", "o gender", "* email"]}
+      - {name: Reservations, at: [330, 280], attrs: ["# * reservation_id", "* checkin_date", "o checkout_date"]}
+      - {name: Vip_customers, at: [0, 520], attrs: ["* discount_percentage", "U * customer_card_number"]}
+      - {name: Payments, at: [330, 520], attrs: ["# * payment_id", "* amount", "o source_account"]}
+    relationships:
+      - {ends: [Hotels, Rooms], card: "1:N", mandatory: [no, yes], identifying: Rooms, name: has_rooms}
+      - {ends: [Rooms, Equipments], card: "1:N", mandatory: [no, yes], name: is_in}
+      - {ends: [Rooms, Reservations], card: "1:N", mandatory: [no, yes], name: is_reserved}
+      - {ends: [Customers, Reservations], card: "1:N", mandatory: [no, yes], name: has_reservation}
+      - {ends: [Customers, Vip_customers], card: "1:1", mandatory: [no, yes], identifying: Vip_customers}
+      - {ends: [Reservations, Payments], card: "1:N", mandatory: [no, yes], name: was_for}
+  hotels-rel:
+    notation: relational
+    unique: [vip_customers.customer_card_number]
+    schema: |
+      hotels(#hotel_id, *country, *city, street_name, *house_no, *stars)
+      rooms(#hotel_id, #room_number, *capacity, *price_per_night)
+      equipments(#equipment_id, *purpose, *color, date_of_purchase, *hotel_id, *room_number)
+      customers(#customer_id, *first_name, *last_name, gender, *email)
+      vip_customers(#customer_id, *discount_percentage, *customer_card_number)
+      reservations(#reservation_id, *checkin_date, checkout_date, *customer_id, *hotel_id, *room_number)
+      payments(#payment_id, *amount, source_account, *reservation_id)
+      rooms[hotel_id] ⊆ hotels[hotel_id]
+      equipments[hotel_id, room_number] ⊆ rooms[hotel_id, room_number]
+      vip_customers[customer_id] ⊆ customers[customer_id]
+      reservations[hotel_id, room_number] ⊆ rooms[hotel_id, room_number]
+      reservations[customer_id] ⊆ customers[customer_id]
+      payments[reservation_id] ⊆ reservations[reservation_id]
+  bank:
+    caption: {en: "Lab 5, slide 10: Bank system", cs: "Lab 5, slide 10: Bankovní systém"}
+    entities:
+      - {name: Country, at: [0, 140], attrs: ["# * country_code", "* name"]}
+      - {name: Bank, at: [300, 140], attrs: ["# * bank_code", "* name", "o president", "o website"]}
+      - {name: Account, at: [640, 140], attrs: ["# * account_number", "* name"]}
+      - {name: Currency, at: [640, 0], attrs: ["# * currency_code", "* name", "o rate"]}
+      - {name: Client, at: [640, 300], attrs: ["# * client_id", "* first_name", "* last_name", "* date_of_birth", "o political_office"]}
+    relationships:
+      - {ends: [Country, Bank], card: "1:N", mandatory: [no, yes], identifying: Bank, name: is_in}
+      - {ends: [Bank, Account], card: "1:N", mandatory: [no, yes], identifying: Account, name: opened_in}
+      - {ends: [Currency, Account], card: "M:N", name: supported_currency}
+      - {ends: [Account, Client], card: "M:N", name: owns_account}
+  bank-rel:
+    notation: relational
+    schema: |
+      country(#country_code, *name)
+      bank(#country_code, #bank_code, *name, president, website)
+      account(#country_code, #bank_code, #account_number, *name)
+      currency(#currency_code, *name, rate)
+      client(#client_id, *first_name, *last_name, *date_of_birth, political_office)
+      owns_account(#country_code, #bank_code, #account_number, #client_id)
+      supported_currency(#country_code, #bank_code, #account_number, #currency_code)
+      bank[country_code] ⊆ country[country_code]
+      account[country_code, bank_code] ⊆ bank[country_code, bank_code]
+      owns_account[country_code, bank_code, account_number] ⊆ account[country_code, bank_code, account_number]
+      owns_account[client_id] ⊆ client[client_id]
+      supported_currency[country_code, bank_code, account_number] ⊆ account[country_code, bank_code, account_number]
+      supported_currency[currency_code] ⊆ currency[currency_code]
+
+theory:
+  en: |
+    The notation (key underlined, `*` mandatory, `R[a] ⊆ S[b]`) and the basic cases are on
+    [From E-R model to relations](/topic/er-to-relational).
+
+    ## Weak entity
+
+    A weak entity is identified by its own attributes **and** by the identifier of its owner. In the relation the key
+    of the owner is therefore **added to the key** of the weak entity – it is a foreign key and a part of the primary
+    key at the same time (Lecture 5, slide 11: "we have to add the owner's identifier attributes to the weak entity
+    identifier").
+
+    {{er:weak-room}}
+
+    {{er:weak-room-rel}}
+
+    ```sql
+    CREATE TABLE room (
+        room_number  INTEGER,
+        building_id  INTEGER REFERENCES building (building_id) ON DELETE CASCADE,
+        CONSTRAINT room_pk PRIMARY KEY (building_id, room_number)
+    );
+    ```
+
+    A part of a primary key is never NULL, so the identifying relationship is automatically **mandatory** on the side
+    of the weak entity. In the relational model of Data Modeler you recognise it by the mark **PF** (primary and
+    foreign key at the same time) and by the bar across the line. A weak entity cannot exist without its owner – in
+    SQL often `ON DELETE CASCADE`.
+
+    The second situation – the weak entity has **no own attribute** in the identifier – is always 1:1, and the key is
+    just the key of the owner:
+
+    {{er:weak-profile}}
+
+    {{er:weak-profile-rel}}
+
+    ## Key migration and composite keys
+
+    A key that goes from the owner to the weak entity **migrates** further when the weak entity is itself an owner or a
+    parent: its whole – composite – key travels on. A **foreign key must always reference the whole key**, so a
+    reference to a copy has **two** attributes (slide 24):
+
+    {{er:migration}}
+
+    {{er:migration-rel}}
+
+    - `copy(mov_id, copy_id)` – copy 1 of every movie: the copy is weak, its key includes the movie;
+    - `loan` is identified by the date and three relationships, its key has **five** attributes;
+    - the reference to the copy is **one composite** foreign key `loan[mov_id, copy_id] ⊆ copy[mov_id, copy_id]`,
+      not two separate ones. `loan[copy_id] ⊆ copy[copy_id]` would be wrong – copy_id alone is not a key of copy.
+
+    ```sql
+    CREATE TABLE loan (
+        date_from  DATE,
+        cust_id    INTEGER REFERENCES customer (cust_id),
+        emp_id     INTEGER REFERENCES employee (emp_id),
+        mov_id     INTEGER,
+        copy_id    INTEGER,
+        CONSTRAINT loan_pk PRIMARY KEY (date_from, cust_id, emp_id, mov_id, copy_id),
+        CONSTRAINT loan_copy_fk FOREIGN KEY (mov_id, copy_id) REFERENCES copy (mov_id, copy_id)
+    );
+    ```
+
+    Long chains of weak entities produce long keys (Bank below: the account has a key of three attributes, its owners
+    four). That is correct, but impractical – that is why designers often give such entities an **artificial key**
+    (`id_loan`) and keep the original identifier as `UNIQUE`.
+
+    ## ISA hierarchy – three variants
+
+    {{er:isa}}
+
+    There is no construct for inheritance in the relational model. None of the three variants is completely faithful;
+    the choice depends on the queries and on the number of attributes (slide 10, 23).
+
+    **Variant 1 – one relation for the whole hierarchy.** The attributes of all subtypes are in it, those of the other
+    subtype are NULL. Add a **discriminator** (here `place_type`) that says which subtype the row is – especially when
+    all the attributes of the subtypes are optional, otherwise a flat without beds and an office without internet look
+    the same:
+
+    {{er:isa-v1}}
+
+    **Variant 2 – a relation for every entity.** The subtypes keep only their own attributes; their key is at the same
+    time a foreign key to the supertype (exactly the decomposition of ISA into 1:1 identification dependencies):
+
+    {{er:isa-v2}}
+
+    **Variant 3 – relations only for the subtypes.** Each of them repeats the attributes of the supertype:
+
+    {{er:isa-v3}}
+
+    | | variant 1: one table | variant 2: table per entity | variant 3: only subtypes |
+    |---|---|---|---|
+    | tables / joins | 1, no join | 1 + number of subtypes, join for the whole object | number of subtypes, `UNION` for all places |
+    | NULL values | many (attributes of the other subtypes) | none | none |
+    | mandatory attribute of a subtype | only by `CHECK` with the discriminator | `NOT NULL` | `NOT NULL` |
+    | "exactly one subtype" (XOR) | the discriminator, `CHECK` | not guaranteed (a place can be in both or in none) | a place_id can be in both tables |
+    | relationship of the supertype | one foreign key | one foreign key | impossible (two tables) |
+    | suitable when | few attributes of the subtypes, queries over all places | many own attributes and relationships of the subtypes | queries always for one subtype, supertype without relationships |
+
+    ## Several relationships between the same entities
+
+    {{er:two-rels}}
+
+    Each relationship is a separate foreign key. Two attributes of one relation cannot have the same name, so the
+    foreign keys are **renamed after the relationship** (slide 25):
+
+    {{er:two-rels-rel}}
+
+    ## Loops
+
+    A **loop** (cycle) in the conceptual schema: you can get from one entity to another along two different paths.
+    In the MidTermTest a rabbit *lives in* a place, the place lies in a region – and the rabbit also *comes from* a
+    region:
+
+    {{er:rabbit}}
+
+    {{er:rabbit-rel}}
+
+    - Place is weak (identified by the region): the key is (name, region_id).
+    - The rabbit has **two** foreign keys to the region: its own `region_id` (comes_from) and the region of the place.
+      The second one must be renamed (`place_name`, `place_region_id`), as the task says: "it's not allowed to have
+      more identical attribute names in an entity".
+    - lives_in is mandatory → `*place_name`, `*place_region_id`; comes_from optional → `region_id` without a star.
+
+    **Is the loop a mistake?** Not necessarily (Lecture 5, slide 26). Ask whether both paths must lead to the **same**
+    instance. If *comes_from* means the region of origin, a rabbit may come from the north and live in the south –
+    the loop carries information and is fine. If it meant "the region where the rabbit lives", it would be **redundant**
+    (the place already says it) and could become inconsistent; then delete the relationship, or add an extra
+    constraint:
+
+    ```sql
+    CONSTRAINT rabbit_same_region_chk CHECK (region_id IS NULL OR region_id = place_region_id)
+    ```
+
+    The Zebra and Shop loops on [Weak entities, ISA hierarchy](/topic/er-weak-isa) are the same kind of question.
+  cs: |
+    Zápis (klíč podtržený, `*` povinný, `R[a] ⊆ S[b]`) a základní případy jsou na stránce
+    [Převod E-R modelu na relace](/topic/er-to-relational).
+
+    ## Slabá entita
+
+    Slabou entitu určují její vlastní atributy **a** identifikátor vlastníka. V relaci se proto klíč vlastníka
+    **přidá do klíče** slabé entity – je zároveň cizím klíčem i částí primárního klíče (Lecture 5, slide 11: „do
+    identifikátoru slabé entity musíme přidat atributy identifikátoru vlastníka“).
+
+    {{er:weak-room}}
+
+    {{er:weak-room-rel}}
+
+    ```sql
+    CREATE TABLE room (
+        room_number  INTEGER,
+        building_id  INTEGER REFERENCES building (building_id) ON DELETE CASCADE,
+        CONSTRAINT room_pk PRIMARY KEY (building_id, room_number)
+    );
+    ```
+
+    Část primárního klíče nikdy není NULL, identifikační vztah je tedy na straně slabé entity automaticky **povinný**.
+    V relačním modelu Data Modeleru ho poznáš podle značky **PF** (zároveň primární i cizí klíč) a příčky přes čáru.
+    Slabá entita bez vlastníka existovat nemůže – v SQL často `ON DELETE CASCADE`.
+
+    Druhá situace – slabá entita **nemá vlastní atribut** v identifikátoru – je vždy 1:1 a klíčem je jen klíč
+    vlastníka:
+
+    {{er:weak-profile}}
+
+    {{er:weak-profile-rel}}
+
+    ## Migrace klíče a složené klíče
+
+    Klíč, který přešel z vlastníka do slabé entity, **putuje dál**, když je slabá entita sama vlastníkem nebo rodičem:
+    pokračuje její celý – složený – klíč. **Cizí klíč musí vždy odkazovat na celý klíč**, odkaz na kopii má proto
+    **dva** atributy (slide 24):
+
+    {{er:migration}}
+
+    {{er:migration-rel}}
+
+    - `copy(mov_id, copy_id)` – kopie 1 každého filmu: kopie je slabá, její klíč obsahuje film;
+    - `loan` je určena datem a třemi vztahy, její klíč má **pět** atributů;
+    - odkaz na kopii je **jeden složený** cizí klíč `loan[mov_id, copy_id] ⊆ copy[mov_id, copy_id]`, ne dva
+      samostatné. `loan[copy_id] ⊆ copy[copy_id]` by bylo špatně – samotné copy_id není klíčem copy.
+
+    ```sql
+    CREATE TABLE loan (
+        date_from  DATE,
+        cust_id    INTEGER REFERENCES customer (cust_id),
+        emp_id     INTEGER REFERENCES employee (emp_id),
+        mov_id     INTEGER,
+        copy_id    INTEGER,
+        CONSTRAINT loan_pk PRIMARY KEY (date_from, cust_id, emp_id, mov_id, copy_id),
+        CONSTRAINT loan_copy_fk FOREIGN KEY (mov_id, copy_id) REFERENCES copy (mov_id, copy_id)
+    );
+    ```
+
+    Dlouhé řetězy slabých entit dávají dlouhé klíče (Bank níže: účet má klíč ze tří atributů, jeho vlastníci ze čtyř).
+    Je to správně, ale nepraktické – proto návrháři takovým entitám často dávají **umělý klíč** (`id_loan`) a původní
+    identifikátor ponechají jako `UNIQUE`.
+
+    ## ISA hierarchie – tři varianty
+
+    {{er:isa}}
+
+    Relační model nemá konstrukci pro dědičnost. Žádná ze tří variant není úplně věrná; volba závisí na dotazech a na
+    počtu atributů (slide 10, 23).
+
+    **Varianta 1 – jedna relace pro celou hierarchii.** Jsou v ní atributy všech podtypů, atributy jiného podtypu jsou
+    NULL. Přidej **rozlišovací atribut** (diskriminátor, zde `place_type`), který říká, o jaký podtyp jde – hlavně když
+    jsou všechny atributy podtypů nepovinné, jinak byt bez postelí a kancelář bez internetu vypadají stejně:
+
+    {{er:isa-v1}}
+
+    **Varianta 2 – relace pro každou entitu.** Podtypy mají jen své vlastní atributy; jejich klíč je zároveň cizím
+    klíčem do nadtypu (přesně rozklad ISA na identifikační závislosti 1:1):
+
+    {{er:isa-v2}}
+
+    **Varianta 3 – relace jen pro podtypy.** Každá z nich opakuje atributy nadtypu:
+
+    {{er:isa-v3}}
+
+    | | varianta 1: jedna tabulka | varianta 2: tabulka pro každou entitu | varianta 3: jen podtypy |
+    |---|---|---|---|
+    | tabulky / spojení | 1, bez spojení | 1 + počet podtypů, spojení pro celý objekt | počet podtypů, `UNION` pro všechny prostory |
+    | hodnoty NULL | mnoho (atributy ostatních podtypů) | žádné | žádné |
+    | povinný atribut podtypu | jen přes `CHECK` s diskriminátorem | `NOT NULL` | `NOT NULL` |
+    | „právě jeden podtyp“ (XOR) | diskriminátor, `CHECK` | nezaručí (prostor může být v obou i v žádné) | place_id může být v obou tabulkách |
+    | vztah nadtypu | jeden cizí klíč | jeden cizí klíč | nejde (dvě tabulky) |
+    | vhodná, když | podtypy mají málo atributů, dotazy přes všechny prostory | podtypy mají hodně vlastních atributů a vztahů | dotazy vždy na jeden podtyp, nadtyp bez vztahů |
+
+    ## Víc vztahů mezi stejnými entitami
+
+    {{er:two-rels}}
+
+    Každý vztah je samostatný cizí klíč. Dva atributy jedné relace nesmí mít stejný název, cizí klíče se proto
+    **přejmenují podle vztahu** (slide 25):
+
+    {{er:two-rels-rel}}
+
+    ## Smyčky
+
+    **Smyčka** (cyklus) v konceptuálním schématu: z jedné entity se lze do jiné dostat dvěma různými cestami.
+    V MidTermTestu králík *žije v* místě, místo leží v regionu – a králík zároveň *pochází z* regionu:
+
+    {{er:rabbit}}
+
+    {{er:rabbit-rel}}
+
+    - Place je slabá (určená regionem): klíč je (name, region_id).
+    - Králík má **dva** cizí klíče do regionu: vlastní `region_id` (comes_from) a region místa. Druhý se musí
+      přejmenovat (`place_name`, `place_region_id`), jak říká zadání: „v entitě nesmí být víc atributů stejného
+      názvu“.
+    - lives_in je povinný → `*place_name`, `*place_region_id`; comes_from nepovinný → `region_id` bez hvězdičky.
+
+    **Je smyčka chyba?** Nemusí být (Lecture 5, slide 26). Zeptej se, zda obě cesty musí vést ke **stejné** instanci.
+    Pokud *comes_from* znamená region původu, králík může pocházet ze severu a žít na jihu – smyčka nese informaci
+    a je v pořádku. Pokud by znamenal „region, kde králík žije“, byl by **redundantní** (to už říká místo) a mohl by se
+    stát nekonzistentním; pak vztah smaž, nebo přidej dodatečné omezení:
+
+    ```sql
+    CONSTRAINT rabbit_same_region_chk CHECK (region_id IS NULL OR region_id = place_region_id)
+    ```
+
+    Smyčky Zebra a Shop na stránce [Slabé entity, ISA hierarchie](/topic/er-weak-isa) jsou stejná otázka.
+
+after:
+  en: |
+    ## Solved tasks from Lab 5
+
+    ### Zoo (slide 4) – try it yourself
+
+    The animals are numbered within their species (elephant 1, elephant 2, camel 1). Write the relational schema and
+    the `CREATE TABLE` commands in the first exercise below; the solution and the hint show the schema.
+
+    {{er:zoo}}
+
+    ### Hotels (slides 8–9)
+
+    {{er:hotels}}
+
+    {{er:hotels-rel}}
+
+    - Rooms are weak (has_rooms, the bar): the key (hotel_id, room_number). Everything that refers to a room –
+      equipments, reservations – therefore gets **both** attributes and a composite foreign key.
+    - Vip_customers is a weak entity without its own identifier (Situation 2, 1:1): its key is customer_id. It is in
+      fact a subtype of Customers in variant 2.
+    - The relationships is_in, is_reserved, has_reservation and was_for are not identifying, their foreign keys are
+      ordinary mandatory attributes (`*`).
+
+    ### Bank system (slides 10–11)
+
+    {{er:bank}}
+
+    {{er:bank-rel}}
+
+    - A chain of two weak entities: Bank (identified by Country) and Account (identified by Bank). The key of account
+      has three attributes and migrates as a whole into both M:N relations.
+    - The M:N relations are **named after the relationships** (owns_account, supported_currency) and their key is the
+      key of account + the key of the other side.
+  cs: |
+    ## Řešené úlohy z Lab 5
+
+    ### Zoo (slide 4) – zkus sám
+
+    Zvířata jsou číslovaná v rámci druhu (slon 1, slon 2, velbloud 1). Relační schéma a příkazy `CREATE TABLE` napiš
+    v prvním cvičení níže; řešení a nápověda schéma ukážou.
+
+    {{er:zoo}}
+
+    ### Hotels (slidy 8–9)
+
+    {{er:hotels}}
+
+    {{er:hotels-rel}}
+
+    - Rooms je slabá (has_rooms, příčka): klíč (hotel_id, room_number). Všechno, co odkazuje na pokoj – vybavení,
+      rezervace – proto dostane **oba** atributy a složený cizí klíč.
+    - Vip_customers je slabá entita bez vlastního identifikátoru (situace 2, 1:1): jejím klíčem je customer_id. Je to
+      vlastně podtyp Customers ve variantě 2.
+    - Vztahy is_in, is_reserved, has_reservation a was_for nejsou identifikační, jejich cizí klíče jsou obyčejné povinné
+      atributy (`*`).
+
+    ### Bankovní systém (slidy 10–11)
+
+    {{er:bank}}
+
+    {{er:bank-rel}}
+
+    - Řetěz dvou slabých entit: Bank (určená zemí) a Account (určený bankou). Klíč účtu má tři atributy a putuje
+      celý do obou relací M:N.
+    - Relace M:N se **jmenují podle vztahů** (owns_account, supported_currency) a jejich klíč je klíč účtu + klíč druhé
+      strany.
+
+boxes:
+  - type: remember
+    title: {en: "Composite keys", cs: "Složené klíče"}
+    text:
+      en: "A foreign key references the **whole** key: a key of two attributes → a foreign key of two attributes, written as **one** inclusion `r[a, b] ⊆ s[a, b]`. In the test, underline a composite key as a whole and write its attributes next to each other."
+      cs: "Cizí klíč odkazuje na **celý** klíč: klíč ze dvou atributů → cizí klíč ze dvou atributů, zapsaný jako **jedna** inkluze `r[a, b] ⊆ s[a, b]`. V testu podtrhni složený klíč vcelku a jeho atributy piš vedle sebe."
+  - type: tip
+    title: {en: "Renaming", cs: "Přejmenování"}
+    text:
+      en: "Rename a migrated attribute only when a name would repeat (two relationships to the same entity, a loop, a recursive relationship). Then use the name of the relationship or the role (`feeding_emp_id`, `place_region_id`), or the rule of the test `id_relation`."
+      cs: "Převzatý atribut přejmenuj jen když by se název opakoval (dva vztahy ke stejné entitě, smyčka, rekurzivní vztah). Pak použij název vztahu nebo role (`feeding_emp_id`, `place_region_id`), nebo předpis testu `id_nazevrelace`."
+
+examples:
+  - id: er2rel-weak-cascade
+    doc_check: false
+    title: {en: "Weak entity: the key of the owner in the key", cs: "Slabá entita: klíč vlastníka v klíči"}
+    task:
+      en: "Create buildings and their rooms, then demolish the building 1."
+      cs: "Vytvoř budovy a jejich místnosti, pak budovu 1 zbourej."
+    sql: |
+      CREATE TABLE building (
+          building_id    INTEGER CONSTRAINT building_pk PRIMARY KEY,
+          building_name  VARCHAR(30)
+      );
+      CREATE TABLE room (
+          room_number  INTEGER,
+          building_id  INTEGER REFERENCES building (building_id) {{y|ON DELETE CASCADE}},
+          CONSTRAINT room_pk PRIMARY KEY ({{g|building_id, room_number}})
+      );
+      INSERT INTO building VALUES (1, 'A'), (2, 'B');
+      INSERT INTO room VALUES (101, 1), (102, 1), (101, 2);
+
+      DELETE FROM building WHERE building_id = 1;
+
+      SELECT * FROM room ORDER BY building_id, room_number;
+    after:
+      en: "Room 101 exists twice before the delete – in different buildings, which the composite key allows. The rooms of the demolished building disappeared with it (`ON DELETE CASCADE`): a weak entity cannot exist without its owner."
+      cs: "Místnost 101 je před smazáním dvakrát – v různých budovách, což složený klíč dovolí. Místnosti zbourané budovy zmizely s ní (`ON DELETE CASCADE`): slabá entita bez vlastníka existovat nemůže."
+
+  - id: er2rel-composite-fk
+    doc_check: false
+    title: {en: "A composite foreign key (Bank)", cs: "Složený cizí klíč (Bank)"}
+    task:
+      en: "Create country, bank and account of the Bank system and list the accounts with the name of their bank."
+      cs: "Vytvoř country, bank a account z bankovního systému a vypiš účty s názvem jejich banky."
+    sql: |
+      CREATE TABLE country (
+          country_code  CHAR(2)     CONSTRAINT country_pk PRIMARY KEY,
+          name          VARCHAR(40) NOT NULL
+      );
+      CREATE TABLE bank (
+          country_code  CHAR(2)     REFERENCES country (country_code),
+          bank_code     VARCHAR(4),
+          name          VARCHAR(40) NOT NULL,
+          president     VARCHAR(40),
+          website       VARCHAR(60),
+          CONSTRAINT bank_pk PRIMARY KEY (country_code, bank_code)
+      );
+      CREATE TABLE account (
+          country_code    CHAR(2),
+          bank_code       VARCHAR(4),
+          account_number  VARCHAR(20),
+          name            VARCHAR(40) NOT NULL,
+          CONSTRAINT account_pk PRIMARY KEY (country_code, bank_code, account_number),
+          {{y|CONSTRAINT account_bank_fk FOREIGN KEY (country_code, bank_code)
+              REFERENCES bank (country_code, bank_code)}}
+      );
+      INSERT INTO country VALUES ('CZ', 'Czechia'), ('SK', 'Slovakia');
+      INSERT INTO bank (country_code, bank_code, name) VALUES ('CZ', '0800', 'Česká spořitelna'),
+                                                             ('SK', '0900', 'Slovenská sporiteľňa');
+      INSERT INTO account VALUES ('CZ', '0800', '19-2000145399', 'Novák'),
+                                 ('SK', '0900', '0011223344', 'Kováč');
+
+      SELECT a.account_number, a.name, b.name AS bank
+      FROM account a JOIN bank b
+        ON b.country_code = a.country_code AND b.bank_code = a.bank_code
+      ORDER BY a.country_code;
+    after:
+      en: "The foreign key of account has two columns and is written as a **table constraint**. The join must then compare **both** columns – with only `bank_code` it would join banks of other countries with the same code."
+      cs: "Cizí klíč účtu má dva sloupce a píše se jako **omezení tabulky**. Spojení pak musí porovnat **oba** sloupce – jen s `bank_code` by spojilo i banky jiných zemí se stejným kódem."
+
+  - id: er2rel-isa-v2
+    doc_check: false
+    title: {en: "ISA, variant 2: a table per entity", cs: "ISA, varianta 2: tabulka pro každou entitu"}
+    task:
+      en: "Implement the hierarchy place – commercial space / flat and list all places with their type."
+      cs: "Realizuj hierarchii prostor – komerční prostor / byt a vypiš všechny prostory s jejich typem."
+    sql: |
+      CREATE TABLE place (
+          place_id   INTEGER CONSTRAINT place_pk PRIMARY KEY,
+          num_rooms  INTEGER,
+          equipment  VARCHAR(40)
+      );
+      CREATE TABLE commercial_space (
+          place_id  INTEGER CONSTRAINT commercial_space_pk PRIMARY KEY REFERENCES place (place_id),
+          internet  VARCHAR(20)
+      );
+      CREATE TABLE flat (
+          place_id  INTEGER CONSTRAINT flat_pk PRIMARY KEY REFERENCES place (place_id),
+          beds      INTEGER
+      );
+      INSERT INTO place VALUES (1, 3, 'furnished'), (2, 1, NULL), (3, 2, NULL);
+      INSERT INTO commercial_space VALUES (1, 'optic');
+      INSERT INTO flat VALUES (2, 2);
+
+      SELECT p.place_id, p.num_rooms,
+             CASE WHEN c.place_id IS NOT NULL THEN 'commercial space'
+                  WHEN f.place_id IS NOT NULL THEN 'flat' END AS type,
+             c.internet, f.beds
+      FROM place p
+      LEFT JOIN commercial_space c ON c.place_id = p.place_id
+      LEFT JOIN flat f ON f.place_id = p.place_id
+      ORDER BY p.place_id;
+    result:
+      highlight:
+        - {rows: "type IS NULL", color: red}
+      legend:
+        en: "Red: the place 3 is neither a commercial space nor a flat – variant 2 does not guarantee that every place is exactly one subtype."
+        cs: "Červeně: prostor 3 není ani komerční prostor, ani byt – varianta 2 nezaručí, že je každý prostor právě jedním podtypem."
+
+  - id: er2rel-isa-v1
+    doc_check: false
+    title: {en: "ISA, variant 1: one table with a discriminator", cs: "ISA, varianta 1: jedna tabulka s diskriminátorem"}
+    task:
+      en: "Implement the whole hierarchy in one table and try to insert a flat with internet."
+      cs: "Realizuj celou hierarchii jednou tabulkou a zkus vložit byt s internetem."
+    sql: |
+      CREATE TABLE place (
+          place_id    INTEGER CONSTRAINT place_pk PRIMARY KEY,
+          num_rooms   INTEGER,
+          equipment   VARCHAR(40),
+          place_type  CHAR(1) NOT NULL CONSTRAINT place_type_chk CHECK (place_type IN ('C', 'F')),
+          internet    VARCHAR(20),
+          beds        INTEGER,
+          {{y|CONSTRAINT place_subtype_chk CHECK (
+              (place_type = 'C' AND beds IS NULL) OR
+              (place_type = 'F' AND internet IS NULL))}}
+      );
+      INSERT INTO place VALUES (1, 3, 'furnished', 'C', 'optic', NULL);
+      INSERT INTO place VALUES (2, 1, NULL, 'F', 'wifi', 2);
+    expect_error: true
+    after:
+      en: "The discriminator `place_type` says the subtype; the CHECK forbids the attributes of the other subtype. Each row is exactly one subtype – something variant 2 cannot guarantee by simple constraints."
+      cs: "Diskriminátor `place_type` říká podtyp; CHECK zakáže atributy jiného podtypu. Každý řádek je právě jedním podtypem – což varianta 2 jednoduchými omezeními zaručit neumí."
+
+  - id: er2rel-rabbit
+    doc_check: false
+    title: {en: "MidTermTest: Region – Place – Rabbit", cs: "MidTermTest: Region – Place – Rabbit"}
+    task:
+      en: "Create the tables of the task and find the rabbits that live in another region than they come from."
+      cs: "Vytvoř tabulky úlohy a najdi králíky, kteří žijí v jiném regionu, než ze kterého pocházejí."
+    sql: |
+      CREATE TABLE region (
+          region_id    INTEGER     CONSTRAINT region_pk PRIMARY KEY,
+          area         INTEGER     NOT NULL,
+          description  VARCHAR(60)
+      );
+      CREATE TABLE place (
+          name       VARCHAR(30),
+          region_id  INTEGER REFERENCES region (region_id),
+          CONSTRAINT place_pk PRIMARY KEY (name, region_id)
+      );
+      CREATE TABLE rabbit (
+          rabbit_id        INTEGER     CONSTRAINT rabbit_pk PRIMARY KEY,
+          name             VARCHAR(30) NOT NULL,
+          date_of_birth    DATE,
+          region_id        INTEGER     REFERENCES region (region_id),
+          place_name       VARCHAR(30) NOT NULL,
+          place_region_id  INTEGER     NOT NULL,
+          CONSTRAINT rabbit_place_fk FOREIGN KEY (place_name, place_region_id)
+              REFERENCES place (name, region_id)
+      );
+      INSERT INTO region VALUES (1, 120, 'north'), (2, 80, 'south');
+      INSERT INTO place VALUES ('meadow', 1), ('meadow', 2), ('forest', 2);
+      INSERT INTO rabbit VALUES (1, 'Ušák', NULL, 1, 'meadow', 1),
+                                (2, 'Hopsa', '2026-04-01', 1, 'forest', 2),
+                                (3, 'Bobek', NULL, NULL, 'meadow', 2);
+
+      SELECT r.name, r.region_id AS comes_from, r.place_name, r.place_region_id AS lives_in
+      FROM rabbit r
+      WHERE r.region_id <> r.place_region_id;
+    after:
+      en: "Two places can have the same name (meadow) in different regions – the key of Place is (name, region_id). Hopsa comes from the north and lives in the south: the loop holds information. Bobek's origin is unknown (NULL) – the comparison `<>` is UNKNOWN and the row is not in the result ([three-valued logic](/topic/null))."
+      cs: "Dvě místa se mohou jmenovat stejně (meadow) v různých regionech – klíč Place je (name, region_id). Hopsa pochází ze severu a žije na jihu: smyčka nese informaci. Původ Bobka neznáme (NULL) – porovnání `<>` je UNKNOWN a řádek ve výsledku není ([tříhodnotová logika](/topic/null))."
+
+exercises:
+  - id: er2rel-ex-zoo
+    doc_check: false
+    task:
+      en: "Lab 5, slide 4: create the tables animal_species (id key, name_of_species mandatory and unique) and animals_in_the_zoo (key zoo_id + id of the species; name, gender, date_of_birth mandatory; note optional). Insert the species 1 elephant and 2 camel and the animals: elephant 1 Jumbo (M, 2010-05-01), elephant 2 Dumbo (M, 2018-03-15) and camel 1 Kamila (F, 2015-07-20)."
+      cs: "Lab 5, slide 4: vytvoř tabulky animal_species (klíč id, name_of_species povinné a jedinečné) a animals_in_the_zoo (klíč zoo_id + id druhu; name, gender, date_of_birth povinné; note nepovinné). Vlož druhy 1 elephant a 2 camel a zvířata: slon 1 Jumbo (M, 2010-05-01), slon 2 Dumbo (M, 2018-03-15) a velbloud 1 Kamila (F, 2015-07-20)."
+    solution: |
+      CREATE TABLE animal_species (
+          id               INTEGER     PRIMARY KEY,
+          name_of_species  VARCHAR(30) NOT NULL UNIQUE
+      );
+      CREATE TABLE animals_in_the_zoo (
+          zoo_id         INTEGER,
+          id             INTEGER     REFERENCES animal_species (id),
+          name           VARCHAR(30) NOT NULL,
+          note           VARCHAR(100),
+          gender         CHAR(1)     NOT NULL,
+          date_of_birth  DATE        NOT NULL,
+          PRIMARY KEY (zoo_id, id)
+      );
+      INSERT INTO animal_species VALUES (1, 'elephant'), (2, 'camel');
+      INSERT INTO animals_in_the_zoo VALUES (1, 1, 'Jumbo', NULL, 'M', '2010-05-01'),
+                                            (2, 1, 'Dumbo', NULL, 'M', '2018-03-15'),
+                                            (1, 2, 'Kamila', NULL, 'F', '2015-07-20');
+    check_query: |
+      SELECT s.name_of_species, a.zoo_id, a.name
+      FROM animals_in_the_zoo a JOIN animal_species s ON s.id = a.id
+      ORDER BY s.name_of_species, a.zoo_id;
+    hint:
+      en: "The relational schema: animal_species(<u>id</u>, \\*name_of_species), animals_in_the_zoo(<u>zoo_id, id</u>, \\*name, note, \\*gender, \\*date_of_birth), animals_in_the_zoo[id] ⊆ animal_species[id]. The key is composite – write it as a table constraint."
+      cs: "Relační schéma: animal_species(<u>id</u>, \\*name_of_species), animals_in_the_zoo(<u>zoo_id, id</u>, \\*name, note, \\*gender, \\*date_of_birth), animals_in_the_zoo[id] ⊆ animal_species[id]. Klíč je složený – zapiš ho jako omezení tabulky."
+
+  - id: er2rel-quiz-weak-key
+    type: quiz
+    question:
+      en: |
+        What is the key of the relation testing (Lab 5, slide 6)?
+
+        {{er:badge}}
+      cs: |
+        Jaký je klíč relace testing (Lab 5, slide 6)?
+
+        {{er:badge}}
+    multiple: false
+    options:
+      - text: {en: "(testid, myname, id, name)", cs: "(testid, myname, id, name)"}
+        correct: true
+        why: {en: "The own testid + the whole key of Name (myname, id) + the key of Teacher (name): Testing is identified by both relationships.", cs: "Vlastní testid + celý klíč Name (myname, id) + klíč Teacher (name): Testing je určen oběma vztahy."}
+      - text: {en: "(testid, myname, name)", cs: "(testid, myname, name)"}
+        why: {en: "Name is itself weak – its key (myname, id) migrates as a whole.", cs: "Name je sama slabá – její klíč (myname, id) putuje celý."}
+      - text: {en: "testid", cs: "testid"}
+        why: {en: "That would be a strong entity; the bars at Testing say it is identified by the relationships.", cs: "To by byla silná entita; příčky u Testing říkají, že ji určují vztahy."}
+      - text: {en: "(testid, id)", cs: "(testid, id)"}
+        why: {en: "The key of Name is incomplete and Teacher is missing.", cs: "Klíč Name je neúplný a Teacher chybí."}
+    explanation:
+      en: "testing(<u>testid, myname, id, name</u>, \\*score), testing[myname, id] ⊆ name[myname, id], testing[name] ⊆ teacher[name]."
+      cs: "testing(<u>testid, myname, id, name</u>, \\*score), testing[myname, id] ⊆ name[myname, id], testing[name] ⊆ teacher[name]."
+
+  - id: er2rel-quiz-composite-fk
+    type: quiz
+    question:
+      en: "copy(<u>mov_id, copy_id</u>) is a weak entity of movie. How is the reference from loan to the copy written?"
+      cs: "copy(<u>mov_id, copy_id</u>) je slabá entita filmu. Jak se zapíše odkaz z loan na kopii?"
+    multiple: false
+    options:
+      - text: {en: "loan[mov_id, copy_id] ⊆ copy[mov_id, copy_id]", cs: "loan[mov_id, copy_id] ⊆ copy[mov_id, copy_id]"}
+        correct: true
+        why: {en: "One foreign key referencing the whole key.", cs: "Jeden cizí klíč odkazující na celý klíč."}
+      - text: {en: "loan[copy_id] ⊆ copy[copy_id]", cs: "loan[copy_id] ⊆ copy[copy_id]"}
+        why: {en: "copy_id alone is not a key – copy 1 exists for every movie.", cs: "Samotné copy_id není klíč – kopie 1 existuje u každého filmu."}
+      - text: {en: "loan[mov_id] ⊆ copy[mov_id] and loan[copy_id] ⊆ copy[copy_id]", cs: "loan[mov_id] ⊆ copy[mov_id] a loan[copy_id] ⊆ copy[copy_id]"}
+        why: {en: "Two separate inclusions would allow the movie 1 with a copy number that exists only for the movie 2.", cs: "Dvě samostatné inkluze by dovolily film 1 s číslem kopie, které existuje jen u filmu 2."}
+      - text: {en: "loan[mov_id] ⊆ movie[mov_id]", cs: "loan[mov_id] ⊆ movie[mov_id]"}
+        why: {en: "That says nothing about the copy.", cs: "To o kopii nic neříká."}
+    explanation:
+      en: "A foreign key always references the whole key of the other relation (Lecture 5, slide 24)."
+      cs: "Cizí klíč vždy odkazuje na celý klíč druhé relace (Lecture 5, slide 24)."
+
+  - id: er2rel-quiz-isa
+    type: quiz
+    question:
+      en: "Assign the properties to the ISA variants. Which statements are true? Choose all."
+      cs: "Přiřaď vlastnosti variantám ISA. Která tvrzení platí? Vyber všechna."
+    options:
+      - text: {en: "Variant 1 (one table) has many NULL values.", cs: "Varianta 1 (jedna tabulka) má mnoho hodnot NULL."}
+        correct: true
+        why: {en: "Every row has the attributes of the other subtypes empty.", cs: "Každý řádek má prázdné atributy ostatních podtypů."}
+      - text: {en: "In variant 2 a mandatory attribute of a subtype can be NOT NULL.", cs: "Ve variantě 2 může být povinný atribut podtypu NOT NULL."}
+        correct: true
+        why: {en: "Each subtype has its own table.", cs: "Každý podtyp má vlastní tabulku."}
+      - text: {en: "Variant 3 (only subtypes) is suitable when another entity has a relationship to the supertype.", cs: "Varianta 3 (jen podtypy) se hodí, když jiná entita má vztah k nadtypu."}
+        why: {en: "There is no table of the supertype – a foreign key would have to point into two tables.", cs: "Tabulka nadtypu neexistuje – cizí klíč by musel ukazovat do dvou tabulek."}
+      - text: {en: "Variant 2 guarantees by itself that a place is exactly one subtype.", cs: "Varianta 2 sama zaručí, že prostor je právě jedním podtypem."}
+        why: {en: "A place may have a row in both subtype tables or in none.", cs: "Prostor může mít řádek v obou tabulkách podtypů i v žádné."}
+    explanation:
+      en: "No variant is completely faithful; the choice depends on the queries and the number of attributes (Lecture 5, slides 10, 23)."
+      cs: "Žádná varianta není úplně věrná; volba závisí na dotazech a počtu atributů (Lecture 5, slidy 10, 23)."
+
+  - id: er2rel-quiz-rabbit
+    type: quiz
+    question:
+      en: |
+        Which relation rabbit is the correct transformation?
+
+        {{er:rabbit}}
+      cs: |
+        Která relace rabbit je správný převod?
+
+        {{er:rabbit}}
+    multiple: false
+    options:
+      - text: {en: "rabbit(<u>rabbit_id</u>, \\*name, date_of_birth, region_id, \\*place_name, \\*place_region_id)", cs: "rabbit(<u>rabbit_id</u>, \\*name, date_of_birth, region_id, \\*place_name, \\*place_region_id)"}
+        correct: true
+        why: {en: "comes_from optional → region_id without a star; lives_in mandatory → both attributes of the place with a star; the region of the place renamed.", cs: "comes_from nepovinný → region_id bez hvězdičky; lives_in povinný → oba atributy místa s hvězdičkou; region místa přejmenovaný."}
+      - text: {en: "rabbit(<u>rabbit_id</u>, \\*name, date_of_birth, region_id, \\*place_name)", cs: "rabbit(<u>rabbit_id</u>, \\*name, date_of_birth, region_id, \\*place_name)"}
+        why: {en: "The key of Place is (name, region_id); a foreign key needs both, and region_id is already the origin.", cs: "Klíč Place je (name, region_id); cizí klíč potřebuje oba a region_id už je původ."}
+      - text: {en: "rabbit(<u>rabbit_id</u>, \\*name, date_of_birth, \\*region_id, \\*place_name, \\*region_id)", cs: "rabbit(<u>rabbit_id</u>, \\*name, date_of_birth, \\*region_id, \\*place_name, \\*region_id)"}
+        why: {en: "Two attributes with the same name are not allowed, and comes_from is optional.", cs: "Dva atributy stejného názvu nejsou dovolené a comes_from je nepovinný."}
+    explanation:
+      en: "rabbit[region_id] ⊆ region[region_id], rabbit[place_name, place_region_id] ⊆ place[name, region_id] (MidTermTest, slide 3)."
+      cs: "rabbit[region_id] ⊆ region[region_id], rabbit[place_name, place_region_id] ⊆ place[name, region_id] (MidTermTest, slide 3)."
+
+  - id: er2rel-quiz-loop
+    type: quiz
+    question:
+      en: "The rabbit comes_from a region and lives_in a place that lies in a region. When is this loop a problem?"
+      cs: "Králík comes_from region a lives_in místo, které leží v regionu. Kdy je tato smyčka problém?"
+    multiple: false
+    options:
+      - text: {en: "When both paths must lead to the same region – then comes_from is redundant", cs: "Když obě cesty musí vést ke stejnému regionu – pak je comes_from redundantní"}
+        correct: true
+        why: {en: "The same fact stored twice can become inconsistent; delete the relationship or add a CHECK.", cs: "Stejný fakt uložený dvakrát se může rozejít; vztah smaž, nebo přidej CHECK."}
+      - text: {en: "Always – a conceptual schema must not contain loops", cs: "Vždy – konceptuální schéma nesmí obsahovat smyčky"}
+        why: {en: "Loops are often justified (Lecture 5, slide 26).", cs: "Smyčky bývají oprávněné (Lecture 5, slide 26)."}
+      - text: {en: "Never – the database checks the loop itself", cs: "Nikdy – databáze smyčku zkontroluje sama"}
+        why: {en: "The foreign keys check each path separately, not that they agree.", cs: "Cizí klíče kontrolují každou cestu zvlášť, ne jejich shodu."}
+    explanation:
+      en: "Interpret the loop: different meanings (origin × home) = information; the same meaning = redundancy and risk of inconsistency."
+      cs: "Smyčku vylož: různý význam (původ × domov) = informace; stejný význam = redundance a riziko nekonzistence."
+
+  - id: er2rel-quiz-bank
+    type: quiz
+    question:
+      en: "Bank is identified by Country, Account by Bank, and Account – Client is M:N (owns_account). How many attributes has the key of owns_account?"
+      cs: "Bank je určena zemí, Account bankou a Account – Client je M:N (owns_account). Kolik atributů má klíč owns_account?"
+    multiple: false
+    options:
+      - text: {en: "4", cs: "4"}
+        correct: true
+        why: {en: "country_code, bank_code, account_number (the key of account) + client_id.", cs: "country_code, bank_code, account_number (klíč účtu) + client_id."}
+      - text: {en: "2", cs: "2"}
+        why: {en: "account_number alone is not a key – the numbers repeat in different banks.", cs: "Samotné account_number není klíč – čísla se v různých bankách opakují."}
+      - text: {en: "3", cs: "3"}
+        why: {en: "The country is a part of the key of the bank and therefore also of the account.", cs: "Země je součástí klíče banky, a tedy i účtu."}
+      - text: {en: "1 (an artificial key)", cs: "1 (umělý klíč)"}
+        why: {en: "Possible as a design decision, but not the transformation of this model.", cs: "Možné jako návrhové rozhodnutí, ne ale převod tohoto modelu."}
+    explanation:
+      en: "Keys migrate as a whole along the chain of weak entities: owns_account(<u>country_code, bank_code, account_number, client_id</u>)."
+      cs: "Klíče putují celé po řetězu slabých entit: owns_account(<u>country_code, bank_code, account_number, client_id</u>)."

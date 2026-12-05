@@ -1,0 +1,1109 @@
+id: er-to-relational
+group: modeling
+title: {en: "From E-R model to relations", cs: "Převod E-R modelu na relace"}
+lecture: "Lecture 5, slides 10–21, 26; Lab 5, slides 2–5; Lab 7, slide 2"
+show_erd: false
+
+overview:
+  what:
+    en: "**Transformation** of the conceptual (E-R) schema into the **relational schema**: every entity becomes a relation (table), its identifier the primary key, and every relationship a **foreign key** – or, for M:N, a new relation. Cardinality and optionality decide where the foreign key goes and whether it is `NOT NULL` and `UNIQUE`."
+    cs: "**Transformace** konceptuálního (E-R) schématu na **relační schéma**: z každé entity je relace (tabulka), z identifikátoru primární klíč a z každého vztahu **cizí klíč** – u M:N nová relace. Kardinalita a parcialita rozhodnou, kam cizí klíč patří a zda je `NOT NULL` a `UNIQUE`."
+  why:
+    en: "A database system stores tables, not entities and relationships. The transformation is almost mechanical – Data Modeler does it with one click – but you must understand it: to check what the tool generated, to choose between variants and to know which rules of the model the tables can no longer guarantee."
+    cs: "Databázový systém ukládá tabulky, ne entity a vztahy. Převod je téměř mechanický – Data Modeler ho udělá jedním kliknutím – ale musíš mu rozumět: abys zkontroloval, co nástroj vygeneroval, vybral z variant a věděl, která pravidla modelu už tabulky nezaručí."
+  when:
+    en: "After the conceptual model ([E-R model](/topic/er-model), [Cardinality and optionality](/topic/er-cardinality)), before writing [CREATE TABLE](/topic/create-table). A typical exam task (MidTermTest, 4 points). Weak entities, ISA and loops continue on [Converting weak entities, ISA and loops](/topic/er-to-relational-advanced)."
+    cs: "Po konceptuálním modelu ([E-R model](/topic/er-model), [Kardinalita a parcialita](/topic/er-cardinality)), před psaním [CREATE TABLE](/topic/create-table). Typická úloha písemky (MidTermTest, 4 body). Slabé entity, ISA a smyčky pokračují na stránce [Převod slabých entit, ISA a smyček](/topic/er-to-relational-advanced)."
+
+diagrams:
+  strong:
+    caption: {en: "A strong entity (Lecture 5, slide 12)", cs: "Silná entita (Lecture 5, slide 12)"}
+    entities:
+      - {name: Entity, at: [0, 0], attrs: ["# * identifier", "* mandatory_attribute", "o optional_attribute"]}
+  strong-rel:
+    notation: relational
+    text: false
+    schema: |
+      entity(#identifier, *mandatory_attribute, optional_attribute)
+
+  # ---------------------------------------------------------------- 1:1
+  p11-both:
+    caption: {en: "1:1, both sides mandatory: every person drives exactly one car and every car has its driver (slide 13)", cs: "1:1, obě strany povinné: každá osoba řídí právě jedno auto a každé auto má svého řidiče (slide 13)"}
+    entities: &p11
+      - {name: Person, at: [0, 0], attrs: ["# * person_id", "* person_name", "o address"]}
+      - {name: Car, at: [380, 0], attrs: ["# * car_id", "* type", "o model"]}
+    relationships:
+      - {ends: [Person, Car], card: "1:1", mandatory: [yes, yes], name: drives}
+  p11-both-rel:
+    notation: relational
+    caption: {en: "One relation; car_id is UNIQUE (U)", cs: "Jedna relace; car_id je UNIQUE (U)"}
+    unique: [person_car.car_id]
+    schema: |
+      person_car(#person_id, *person_name, address, *car_id, *type, model)
+  p11-car:
+    caption: {en: "1:1, only the car is mandatory: a car always has a driver, a person may have no car (slide 14)", cs: "1:1, povinné jen auto: auto má vždy řidiče, osoba auto mít nemusí (slide 14)"}
+    entities: *p11
+    relationships:
+      - {ends: [Person, Car], card: "1:1", mandatory: [no, yes], name: drives}
+  p11-car-rel:
+    notation: relational
+    caption: {en: "The foreign key in car: NOT NULL (solid half) and UNIQUE (1:1)", cs: "Cizí klíč v car: NOT NULL (plná půlčára) a UNIQUE (1:1)"}
+    unique: [car.person_id]
+    at: {person: [0, 0], car: [300, 0]}
+    schema: |
+      person(#person_id, *person_name, address)
+      car(#car_id, *type, model, *person_id)
+      car[person_id] ⊆ person[person_id]
+  p11-none:
+    caption: {en: "1:1, both sides optional (slide 15)", cs: "1:1, obě strany nepovinné (slide 15)"}
+    entities: *p11
+    relationships:
+      - {ends: [Person, Car], card: "1:1", mandatory: [no, no], name: drives}
+  p11-none-rel1:
+    notation: relational
+    caption: {en: "Variant 1: the foreign key may be NULL", cs: "Varianta 1: cizí klíč smí být NULL"}
+    unique: [car.person_id]
+    at: {person: [0, 0], car: [300, 0]}
+    schema: |
+      person(#person_id, *person_name, address)
+      car(#car_id, *type, model, person_id)
+      car[person_id] ⊆ person[person_id]
+  p11-none-rel2:
+    notation: relational
+    caption: {en: "Variant 2: a separate relation named after the relationship", cs: "Varianta 2: samostatná relace pojmenovaná podle vztahu"}
+    unique: [drives.car_id]
+    at: {person: [0, 0], drives: [260, 40], car: [520, 0]}
+    schema: |
+      person(#person_id, *person_name, address)
+      car(#car_id, *type, model)
+      drives(#person_id, *car_id)
+      drives[person_id] ⊆ person[person_id]
+      drives[car_id] ⊆ car[car_id]
+
+  # ---------------------------------------------------------------- 1:N
+  p1n-mand:
+    caption: {en: "1:N: a patient must lie in a room, a room may be empty (slide 16)", cs: "1:N: pacient musí ležet na pokoji, pokoj může být prázdný (slide 16)"}
+    entities: &p1n
+      - {name: Room, at: [0, 0], attrs: ["# * room_id", "o num_of_beds"]}
+      - {name: Patient, at: [380, 0], attrs: ["# * pat_id", "* pat_name"]}
+    relationships:
+      - {ends: [Room, Patient], card: "1:N", mandatory: [no, yes], name: placed}
+  p1n-mand-rel:
+    notation: relational
+    caption: {en: "The foreign key on the N side, NOT NULL", cs: "Cizí klíč na straně N, NOT NULL"}
+    at: {room: [0, 0], patient: [300, 0]}
+    schema: |
+      room(#room_id, num_of_beds)
+      patient(#pat_id, *pat_name, *room_id)
+      patient[room_id] ⊆ room[room_id]
+  p1n-opt:
+    caption: {en: "1:N, the patient side optional (slide 17)", cs: "1:N, strana pacienta nepovinná (slide 17)"}
+    entities: *p1n
+    relationships:
+      - {ends: [Room, Patient], card: "1:N", mandatory: [no, no], name: placed}
+  p1n-opt-rel2:
+    notation: relational
+    caption: {en: "Variant 2: the relation placed – the key is pat_id only (a patient in at most one room)", cs: "Varianta 2: relace placed – klíčem je jen pat_id (pacient nejvýš na jednom pokoji)"}
+    at: {room: [0, 0], placed: [260, 40], patient: [520, 0]}
+    schema: |
+      room(#room_id, num_of_beds)
+      patient(#pat_id, *pat_name)
+      placed(#pat_id, *room_id)
+      placed[pat_id] ⊆ patient[pat_id]
+      placed[room_id] ⊆ room[room_id]
+
+  # ---------------------------------------------------------------- recursive
+  recursive:
+    caption: {en: "Recursive relationship: a person has (at most one) manager (slide 18)", cs: "Rekurzivní vztah: osoba má (nejvýš jednoho) vedoucího (slide 18)"}
+    entities:
+      - {name: Person, at: [0, 0], attrs: ["# * person_id", "o name"]}
+    relationships:
+      - {ends: [Person, Person], card: "1:N", name: has_manager}
+  recursive-rel:
+    notation: relational
+    schema: |
+      person(#person_id, name, manager_id)
+      person[manager_id] ⊆ person[person_id]
+
+  # ---------------------------------------------------------------- M:N
+  mn:
+    caption: {en: "M:N: a cinema shows many movies, a movie runs in many cinemas (slide 19)", cs: "M:N: kino promítá mnoho filmů, film běží v mnoha kinech (slide 19)"}
+    entities:
+      - {name: Cinema, at: [0, 0], attrs: ["# * cinema_id", "* cinema_name"]}
+      - {name: Movie, at: [400, 0], attrs: ["# * movie_id", "* movie_name"]}
+    relationships:
+      - {ends: [Cinema, Movie], card: "M:N", name: show}
+  mn-rel:
+    notation: relational
+    caption: {en: "M:N = three relations; the new one is named after the relationship", cs: "M:N = tři relace; nová se jmenuje podle vztahu"}
+    at: {cinema: [0, 0], show: [260, 40], movie: [520, 0]}
+    schema: |
+      cinema(#cinema_id, *cinema_name)
+      movie(#movie_id, *movie_name)
+      show(#cinema_id, #movie_id)
+      show[cinema_id] ⊆ cinema[cinema_id]
+      show[movie_id] ⊆ movie[movie_id]
+  mn-strong:
+    caption: {en: "M:N decomposed with a strong entity Show (slide 20)", cs: "M:N rozložený silnou entitou Show (slide 20)"}
+    entities:
+      - {name: Cinema, at: [0, 0], attrs: ["# * cinema_id", "* cinema_name"]}
+      - {name: Show, at: [330, 0], attrs: ["# * show_id", "* show_date"]}
+      - {name: Movie, at: [620, 0], attrs: ["# * movie_id", "* movie_name"]}
+    relationships:
+      - {ends: [Cinema, Show], card: "1:N", mandatory: [no, yes]}
+      - {ends: [Movie, Show], card: "1:N", mandatory: [no, yes]}
+  mn-strong-rel:
+    notation: relational
+    at: {cinema: [0, 0], show: [260, 40], movie: [520, 0]}
+    schema: |
+      cinema(#cinema_id, *cinema_name)
+      movie(#movie_id, *movie_name)
+      show(#show_id, *show_date, *cinema_id, *movie_id)
+      show[cinema_id] ⊆ cinema[cinema_id]
+      show[movie_id] ⊆ movie[movie_id]
+  mn-weak:
+    caption: {en: "M:N decomposed with a weak entity Show (slide 21)", cs: "M:N rozložený slabou entitou Show (slide 21)"}
+    entities:
+      - {name: Cinema, at: [0, 0], attrs: ["# * cinema_id", "* cinema_name"]}
+      - {name: Show, at: [330, 0], attrs: ["# * show_date"]}
+      - {name: Movie, at: [620, 0], attrs: ["# * movie_id", "* movie_name"]}
+    relationships:
+      - {ends: [Cinema, Show], card: "1:N", mandatory: [no, yes], identifying: Show}
+      - {ends: [Movie, Show], card: "1:N", mandatory: [no, yes], identifying: Show}
+  mn-weak-rel:
+    notation: relational
+    at: {cinema: [0, 0], show: [260, 40], movie: [520, 0]}
+    schema: |
+      cinema(#cinema_id, *cinema_name)
+      movie(#movie_id, *movie_name)
+      show(#show_date, #cinema_id, #movie_id)
+      show[cinema_id] ⊆ cinema[cinema_id]
+      show[movie_id] ⊆ movie[movie_id]
+
+  # ---------------------------------------------------------------- Lab 5
+  lab5-person:
+    caption: {en: "Lab 5, slide 2: Person", cs: "Lab 5, slide 2: Person"}
+    entities:
+      - {name: Person, at: [0, 0], attrs: ["# * id", "* name", "* surname", "U * nickname", "* age", "o gender"]}
+  lab5-person-rel:
+    notation: relational
+    text: false
+    unique: [person.nickname]
+    schema: |
+      person(#id, *name, *surname, *nickname, *age, gender)
+  lab5-driver:
+    caption: {en: "Lab 5, slide 3: Driver and Car", cs: "Lab 5, slide 3: Driver a Car"}
+    entities:
+      - {name: Driver, at: [0, 0], attrs: ["# * id", "* name", "* surname", "o age"]}
+      - {name: Car, at: [400, 0], attrs: ["# * id", "o carbrand"]}
+    relationships:
+      - {ends: [Driver, Car], card: "1:N", mandatory: [no, yes]}
+  lab5-driver-rel:
+    notation: relational
+    at: {driver: [0, 0], car: [300, 0]}
+    schema: |
+      driver(#id, *name, *surname, age)
+      car(#id, carbrand, *id_driver)
+      car[id_driver] ⊆ driver[id]
+  lab5-program:
+    caption: {en: "Lab 5, slide 5: Cinema – Program_item – Movie", cs: "Lab 5, slide 5: Cinema – Program_item – Movie"}
+    entities:
+      - {name: Cinema, at: [0, 0], attrs: ["# * c_name"]}
+      - {name: Program_item, at: [300, 0], attrs: ["# * program_item_id", "* date"]}
+      - {name: Movie, at: [640, 0], attrs: ["# * m_name"]}
+    relationships:
+      - {ends: [Cinema, Program_item], card: "1:N", mandatory: [no, yes]}
+      - {ends: [Movie, Program_item], card: "1:N", mandatory: [no, yes]}
+  lab5-program-rel:
+    notation: relational
+    at: {cinema: [0, 0], program_item: [260, 40], movie: [520, 0]}
+    schema: |
+      cinema(#c_name)
+      movie(#m_name)
+      program_item(#program_item_id, *date, *c_name, *m_name)
+      program_item[c_name] ⊆ cinema[c_name]
+      program_item[m_name] ⊆ movie[m_name]
+
+theory:
+  en: |
+    ## The procedure
+
+    The transformation goes construct by construct (Lecture 5, slide 11):
+
+    | in the E-R model | in the relational schema | in SQL |
+    |---|---|---|
+    | entity | relation (table) | `CREATE TABLE` |
+    | attribute | attribute (column) with a domain | column with a data type |
+    | mandatory attribute `*` | `*attribute` | `NOT NULL` |
+    | identifier `#` | key (underlined) | `PRIMARY KEY` |
+    | another unique attribute `U` | – (not written) | `UNIQUE` |
+    | weak entity | key = own attributes + the key of the owner | composite `PRIMARY KEY` |
+    | 1:1 and 1:N relationship | a foreign key `R[a] ⊆ S[b]` | `FOREIGN KEY … REFERENCES` |
+    | M:N relationship | a new relation with two foreign keys | a new table |
+
+    Relationships have only one tool in the relational model: the **foreign key** (referential integrity). Cardinality
+    and optionality are then expressed by `NOT NULL` and `UNIQUE` on the foreign key.
+
+    ## The notation used in the course and in the test
+
+    The relational schema is written in a simplified text form (slide 12 and the exam test):
+
+    ```relschema
+    relation1(#attribute4, attribute5, *attribute6)
+    relation2(#attribute1, #attribute2, attribute3)
+    relation3(#attributex, *attribute4)
+    relation2[attribute1] ⊆ relation1[attribute4]
+    relation3[attribute4] ⊆ relation1[attribute4]
+    ```
+
+    - the **key** is **underlined**; a composite key is underlined **as a whole** (only the attributes, not the
+      brackets or the comma after the last one). The key is mandatory automatically – it gets **no star**;
+    - every other **mandatory** attribute has the prefix **`*`**. The slides often leave the star out; in the test it
+      is required, so on this page it is everywhere;
+    - a foreign key is the **inclusion** `relation2[attribute1] ⊆ relation1[attribute4]`: every value of attribute1 in
+      relation2 must exist among the values of attribute4 in relation1. It always points to the **key** of the other
+      relation;
+    - `CHECK` and `UNIQUE` are not written. Names are in **lower case**.
+
+    The picture next to the text shows the same schema as Data Modeler draws the **relational model**: `P` primary key,
+    `F` foreign key, `U` unique, `*` mandatory, `o` optional; the line goes from the foreign key to the key it
+    references, the crow's foot is at the table with the foreign key. You can move the tables.
+
+    ## Strong entity
+
+    {{er:strong}}
+
+    {{er:strong-rel}}
+
+    ```sql
+    CREATE TABLE entity (
+        identifier           INTEGER,
+        mandatory_attribute  VARCHAR(20) NOT NULL,
+        optional_attribute   VARCHAR(40),
+        CONSTRAINT entity_pk PRIMARY KEY (identifier)
+    );
+    ```
+
+    The data types are part of the conceptual model too (Data Modeler has them for every attribute), but the diagrams
+    usually do not show them. Name the constraints (`CONSTRAINT entity_pk …`): an error message then says *which* rule
+    was broken.
+
+    ## Relationship 1:1
+
+    The result depends on the **optionality** (partiality) of the two sides.
+
+    ### Both sides mandatory – one relation
+
+    {{er:p11-both}}
+
+    A person and a car always come in pairs, so they can be in **one** relation (slide 13). The key is the identifier of
+    one entity, the identifier of the other one must be `NOT NULL` and `UNIQUE`:
+
+    {{er:p11-both-rel}}
+
+    ```sql
+    CREATE TABLE person_car (
+        person_id    INTEGER     CONSTRAINT person_car_pk PRIMARY KEY,
+        person_name  VARCHAR(20) NOT NULL,
+        address      VARCHAR(40),
+        car_id       VARCHAR(20) NOT NULL CONSTRAINT person_car_uk UNIQUE,
+        type         VARCHAR(40) NOT NULL,
+        model        VARCHAR(40)
+    );
+    ```
+
+    The two entities can still be shown separately to the users with two [views](/topic/views). Two tables would be
+    possible too, but the "mandatory on both sides" rule then cannot be checked by simple constraints (see the box
+    *Lost information* below).
+
+    ### One side mandatory – the foreign key goes to the mandatory side
+
+    {{er:p11-car}}
+
+    Every car has a driver, a person may have no car. The foreign key goes **to the car** – the side with the solid
+    half (slide 14). It is `NOT NULL` (the car must have a driver) and `UNIQUE` (a person drives at most one car):
+
+    {{er:p11-car-rel}}
+
+    ```sql
+    CREATE TABLE person (
+        person_id    INTEGER     CONSTRAINT person_pk PRIMARY KEY,
+        person_name  VARCHAR(20) NOT NULL,
+        address      VARCHAR(40)
+    );
+    CREATE TABLE car (
+        car_id     VARCHAR(20) CONSTRAINT car_pk PRIMARY KEY,
+        type       VARCHAR(40) NOT NULL,
+        model      VARCHAR(40),
+        person_id  INTEGER     NOT NULL CONSTRAINT car_person_uk UNIQUE,
+        CONSTRAINT car_person_fk FOREIGN KEY (person_id) REFERENCES person (person_id)
+    );
+    ```
+
+    Why not the other way round (a column car_id in person)? It would be NULL for every person without a car, and
+    the rule "every car has a driver" could not be expressed at all.
+
+    ### Both sides optional – two variants
+
+    {{er:p11-none}}
+
+    **Variant 1:** as before, only the foreign key **may be NULL** (`person_id` without the star, still `UNIQUE`). Put
+    it to the side where fewer NULLs are expected.
+
+    {{er:p11-none-rel1}}
+
+    **Variant 2:** a separate relation for the relationship, **named after the relationship** (drives). Its key is one
+    of the foreign keys, the other one is `NOT NULL` and `UNIQUE` (slide 15). No NULLs, but one more table to join.
+
+    {{er:p11-none-rel2}}
+
+    ## Relationship 1:N – the foreign key always on the "N" side
+
+    The "many" side (the crow's foot) gets the foreign key: one patient lies in one room, so the patient row can hold
+    *one* room_id. The other way round a room would need a list of patients – which a relation cannot store (first
+    normal form).
+
+    {{er:p1n-mand}}
+
+    Mandatory patient side (solid half): the foreign key is `NOT NULL` (slide 16):
+
+    {{er:p1n-mand-rel}}
+
+    ```sql
+    CREATE TABLE room (
+        room_id      INTEGER CONSTRAINT room_pk PRIMARY KEY,
+        num_of_beds  INTEGER
+    );
+    CREATE TABLE patient (
+        pat_id    INTEGER     CONSTRAINT patient_pk PRIMARY KEY,
+        pat_name  VARCHAR(20) NOT NULL,
+        room_id   INTEGER     NOT NULL,
+        CONSTRAINT patient_room_fk FOREIGN KEY (room_id) REFERENCES room (room_id)
+    );
+    ```
+
+    {{er:p1n-opt}}
+
+    Optional patient side (slide 17): **variant 1** – the same, only `room_id` may be NULL (patient(<u>pat_id</u>, \*pat_name, room_id)); **variant 2** – a relation named after the relationship, whose key is the key of the "N" side:
+
+    {{er:p1n-opt-rel2}}
+
+    The foreign key can also be added later by `ALTER TABLE patient ADD CONSTRAINT patient_room_fk FOREIGN KEY (room_id)
+    REFERENCES room (room_id);` – that is what Data Modeler generates (first all tables, then all foreign keys), so
+    the order of the `CREATE TABLE` commands does not matter. SQLite cannot add a constraint by `ALTER TABLE`; on this
+    web the foreign keys are therefore written inside `CREATE TABLE`.
+
+    ## Recursive relationship
+
+    {{er:recursive}}
+
+    The foreign key points to the **same** relation (slide 18). It cannot have the name of the key (two attributes of
+    one relation cannot have the same name), so it is named after the **role**: `manager_id`.
+
+    {{er:recursive-rel}}
+
+    ```sql
+    CREATE TABLE person (
+        person_id   INTEGER CONSTRAINT person_pk PRIMARY KEY,
+        name        VARCHAR(30),
+        manager_id  INTEGER CONSTRAINT person_manager_fk REFERENCES person (person_id)
+    );
+    ```
+
+    `manager_id` must allow NULL – the director has no manager, and the first row could not be inserted otherwise
+    (the page [Cardinality and optionality](/topic/er-cardinality) explains why both halves of a recursive relationship
+    are dashed).
+
+    ## Relationship M:N – always a new relation
+
+    {{er:mn}}
+
+    Neither side can hold the foreign key: a cinema shows many movies and a movie runs in many cinemas. M:N is
+    therefore **always** implemented by **three** relations (slide 19). The new one is **named after the
+    relationship** and its key consists of **both** foreign keys:
+
+    {{er:mn-rel}}
+
+    ```sql
+    CREATE TABLE show (
+        cinema_id  INTEGER REFERENCES cinema (cinema_id),
+        movie_id   INTEGER REFERENCES movie (movie_id),
+        CONSTRAINT show_pk PRIMARY KEY (cinema_id, movie_id)
+    );
+    ```
+
+    The key (cinema_id, movie_id) allows each pair **only once** – a movie can be on the program of a cinema only once.
+    That is rarely what we want; usually the relationship has its own attributes (the date of the show) and the right
+    model is the **decomposition** of M:N (see [Cardinality and optionality](/topic/er-cardinality)):
+
+    {{er:mn-strong}}
+
+    **Decomposition with a strong entity** (slide 20): Show has its own identifier show_id; the foreign keys are
+    ordinary `NOT NULL` attributes. The same movie can run in the same cinema many times – even twice at the same time,
+    unless a `UNIQUE (show_date, cinema_id, movie_id)` is added.
+
+    {{er:mn-strong-rel}}
+
+    {{er:mn-weak}}
+
+    **Decomposition with a weak entity** (slide 21): Show is identified by the date *and* both relationships. The key
+    is composed of its own attribute and **both migrated keys**:
+
+    {{er:mn-weak-rel}}
+
+    The sample database Kino has exactly these two constructions: [[movie_cast]] (M:N actor – movie, key
+    (name_m, actor_n)) and [[performance]] (decomposition with a weak entity, key (name_c, name_m, perf_date)).
+
+    ## What the tables cannot express
+
+    The relational model has no simple constraint for "the **parent** side must take part": "every room has at least
+    one patient" or "every cinema shows at least one movie". The foreign key and `NOT NULL` check only the side with
+    the foreign key. This information is **lost** in the transformation (slides 16, 17, 19); if it matters, it is
+    checked by the application, a trigger, or a deferred check at `COMMIT`.
+
+    ## Practical advice (Lab 7)
+
+    - **Data Modeler** does the transformation itself: the logical model → *Engineer to Relational Model* → *DDL*.
+      Check the result – and the settings of the generator, which change the variants.
+    - Do **not** use **reserved words** as names of entities and attributes: `user`, `order`, `from`, `select`,
+      `where`, `to`, `date`, `table` … The generated `CREATE TABLE order (…)` fails. Use `my_order`, `orders`,
+      `order_date`.
+    - Keep the names of the keys **short** (`id`, `cust_id`): the names of the constraints are made from the names of
+      the tables and columns, and every database limits their length (PostgreSQL 63 characters, older Oracle 30).
+  cs: |
+    ## Postup
+
+    Převod jde konstrukci po konstrukci (Lecture 5, slide 11):
+
+    | v E-R modelu | v relačním schématu | v SQL |
+    |---|---|---|
+    | entita | relace (tabulka) | `CREATE TABLE` |
+    | atribut | atribut (sloupec) s doménou | sloupec s datovým typem |
+    | povinný atribut `*` | `*atribut` | `NOT NULL` |
+    | identifikátor `#` | klíč (podtržený) | `PRIMARY KEY` |
+    | další jedinečný atribut `U` | – (nepíše se) | `UNIQUE` |
+    | slabá entita | klíč = vlastní atributy + klíč vlastníka | složený `PRIMARY KEY` |
+    | vztah 1:1 a 1:N | cizí klíč `R[a] ⊆ S[b]` | `FOREIGN KEY … REFERENCES` |
+    | vztah M:N | nová relace se dvěma cizími klíči | nová tabulka |
+
+    Vztahy mají v relačním modelu jediný nástroj: **cizí klíč** (referenční integritu). Kardinalitu a parcialitu pak
+    vyjadřují `NOT NULL` a `UNIQUE` na cizím klíči.
+
+    ## Zápis v předmětu a v testu
+
+    Relační schéma se píše zjednodušeným textovým zápisem (slide 12 a test):
+
+    ```relschema
+    relace1(#atribut4, atribut5, *atribut6)
+    relace2(#atribut1, #atribut2, atribut3)
+    relace3(#atributx, *atribut4)
+    relace2[atribut1] ⊆ relace1[atribut4]
+    relace3[atribut4] ⊆ relace1[atribut4]
+    ```
+
+    - **klíč** je **podtržený**; složený klíč se podtrhává **vcelku** (jen atributy, ne závorky ani čárka za posledním
+      z nich). Klíč je povinný automaticky – **hvězdičku nemá**;
+    - každý další **povinný** atribut má prefix **`*`**. Slidy hvězdičku často vynechávají; v testu je povinná, proto je
+      na této stránce všude;
+    - cizí klíč je **inkluze** `relace2[atribut1] ⊆ relace1[atribut4]`: každá hodnota atributu1 v relaci2 musí
+      existovat mezi hodnotami atributu4 v relaci1. Ukazuje vždy na **klíč** druhé relace;
+    - `CHECK` ani `UNIQUE` se nepíšou. Názvy jsou **malými písmeny**.
+
+    Obrázek vedle textu ukazuje totéž schéma tak, jak Data Modeler kreslí **relační model**: `P` primární klíč,
+    `F` cizí klíč, `U` jedinečný, `*` povinný, `o` nepovinný; čára vede od cizího klíče ke klíči, na který odkazuje,
+    vraní noha je u tabulky s cizím klíčem. Tabulky jde posouvat.
+
+    ## Silná entita
+
+    {{er:strong}}
+
+    {{er:strong-rel}}
+
+    ```sql
+    CREATE TABLE entity (
+        identifier           INTEGER,
+        mandatory_attribute  VARCHAR(20) NOT NULL,
+        optional_attribute   VARCHAR(40),
+        CONSTRAINT entity_pk PRIMARY KEY (identifier)
+    );
+    ```
+
+    Datové typy jsou i v konceptuálním modelu (Data Modeler je má u každého atributu), diagramy je ale obvykle
+    neukazují. Omezení pojmenovávej (`CONSTRAINT entity_pk …`): chybová hláška pak řekne, *které* pravidlo bylo
+    porušeno.
+
+    ## Vztah 1:1
+
+    Výsledek závisí na **parcialitě** (povinnosti členství) obou stran.
+
+    ### Obě strany povinné – jedna relace
+
+    {{er:p11-both}}
+
+    Osoba a auto jsou vždy v páru, mohou tedy být v **jedné** relaci (slide 13). Klíčem je identifikátor jedné entity,
+    identifikátor druhé musí být `NOT NULL` a `UNIQUE`:
+
+    {{er:p11-both-rel}}
+
+    ```sql
+    CREATE TABLE person_car (
+        person_id    INTEGER     CONSTRAINT person_car_pk PRIMARY KEY,
+        person_name  VARCHAR(20) NOT NULL,
+        address      VARCHAR(40),
+        car_id       VARCHAR(20) NOT NULL CONSTRAINT person_car_uk UNIQUE,
+        type         VARCHAR(40) NOT NULL,
+        model        VARCHAR(40)
+    );
+    ```
+
+    Uživatelům lze obě entity dál ukazovat zvlášť dvěma [pohledy](/topic/views). Šly by i dvě tabulky, pravidlo
+    „povinné na obou stranách“ by pak ale nešlo ohlídat jednoduchými omezeními (viz box *Ztracená informace* níže).
+
+    ### Jedna strana povinná – cizí klíč na povinnou stranu
+
+    {{er:p11-car}}
+
+    Každé auto má řidiče, osoba auto mít nemusí. Cizí klíč patří **do auta** – na stranu s plnou půlčárou (slide 14).
+    Je `NOT NULL` (auto musí mít řidiče) a `UNIQUE` (osoba řídí nejvýš jedno auto):
+
+    {{er:p11-car-rel}}
+
+    ```sql
+    CREATE TABLE person (
+        person_id    INTEGER     CONSTRAINT person_pk PRIMARY KEY,
+        person_name  VARCHAR(20) NOT NULL,
+        address      VARCHAR(40)
+    );
+    CREATE TABLE car (
+        car_id     VARCHAR(20) CONSTRAINT car_pk PRIMARY KEY,
+        type       VARCHAR(40) NOT NULL,
+        model      VARCHAR(40),
+        person_id  INTEGER     NOT NULL CONSTRAINT car_person_uk UNIQUE,
+        CONSTRAINT car_person_fk FOREIGN KEY (person_id) REFERENCES person (person_id)
+    );
+    ```
+
+    Proč ne obráceně (sloupec car_id v person)? Byl by NULL u každé osoby bez auta a pravidlo „každé auto má řidiče“ by
+    nešlo vyjádřit vůbec.
+
+    ### Obě strany nepovinné – dvě varianty
+
+    {{er:p11-none}}
+
+    **Varianta 1:** jako předtím, jen cizí klíč **smí být NULL** (`person_id` bez hvězdičky, pořád `UNIQUE`). Dej ho na
+    stranu, kde čekáš méně hodnot NULL.
+
+    {{er:p11-none-rel1}}
+
+    **Varianta 2:** samostatná relace pro vztah, **pojmenovaná podle vztahu** (drives). Jejím klíčem je jeden z cizích
+    klíčů, druhý je `NOT NULL` a `UNIQUE` (slide 15). Žádné NULL, ale o tabulku víc ke spojování.
+
+    {{er:p11-none-rel2}}
+
+    ## Vztah 1:N – cizí klíč vždy na straně „N“
+
+    Cizí klíč dostane strana „mnoho“ (vraní noha): jeden pacient leží na jednom pokoji, řádek pacienta tedy unese
+    *jedno* room_id. Obráceně by pokoj potřeboval seznam pacientů – a ten relace uložit neumí (první normální forma).
+
+    {{er:p1n-mand}}
+
+    Povinná strana pacienta (plná půlčára): cizí klíč je `NOT NULL` (slide 16):
+
+    {{er:p1n-mand-rel}}
+
+    ```sql
+    CREATE TABLE room (
+        room_id      INTEGER CONSTRAINT room_pk PRIMARY KEY,
+        num_of_beds  INTEGER
+    );
+    CREATE TABLE patient (
+        pat_id    INTEGER     CONSTRAINT patient_pk PRIMARY KEY,
+        pat_name  VARCHAR(20) NOT NULL,
+        room_id   INTEGER     NOT NULL,
+        CONSTRAINT patient_room_fk FOREIGN KEY (room_id) REFERENCES room (room_id)
+    );
+    ```
+
+    {{er:p1n-opt}}
+
+    Nepovinná strana pacienta (slide 17): **varianta 1** – totéž, jen `room_id` smí být NULL (patient(<u>pat_id</u>, \*pat_name, room_id)); **varianta 2** – relace pojmenovaná podle vztahu, jejímž klíčem je klíč strany „N“:
+
+    {{er:p1n-opt-rel2}}
+
+    Cizí klíč jde přidat i dodatečně: `ALTER TABLE patient ADD CONSTRAINT patient_room_fk FOREIGN KEY (room_id)
+    REFERENCES room (room_id);` – tak to generuje Data Modeler (nejdřív všechny tabulky, pak všechny cizí klíče), na
+    pořadí příkazů `CREATE TABLE` pak nezáleží. SQLite omezení přes `ALTER TABLE` přidat neumí; na tomto webu jsou
+    proto cizí klíče zapsané přímo v `CREATE TABLE`.
+
+    ## Rekurzivní vztah
+
+    {{er:recursive}}
+
+    Cizí klíč ukazuje do **téže** relace (slide 18). Nemůže se jmenovat jako klíč (dva atributy jedné relace nesmí mít
+    stejný název), proto dostane název podle **role**: `manager_id`.
+
+    {{er:recursive-rel}}
+
+    ```sql
+    CREATE TABLE person (
+        person_id   INTEGER CONSTRAINT person_pk PRIMARY KEY,
+        name        VARCHAR(30),
+        manager_id  INTEGER CONSTRAINT person_manager_fk REFERENCES person (person_id)
+    );
+    ```
+
+    `manager_id` musí dovolit NULL – ředitel vedoucího nemá a první řádek by jinak nešel vložit (proč jsou obě půlky
+    rekurzivního vztahu čárkované, vysvětluje stránka [Kardinalita a parcialita](/topic/er-cardinality)).
+
+    ## Vztah M:N – vždy nová relace
+
+    {{er:mn}}
+
+    Cizí klíč nemůže mít ani jedna strana: kino promítá mnoho filmů a film běží v mnoha kinech. M:N se proto **vždy**
+    realizuje **třemi** relacemi (slide 19). Nová relace se **jmenuje podle vztahu** a její klíč tvoří **oba** cizí
+    klíče:
+
+    {{er:mn-rel}}
+
+    ```sql
+    CREATE TABLE show (
+        cinema_id  INTEGER REFERENCES cinema (cinema_id),
+        movie_id   INTEGER REFERENCES movie (movie_id),
+        CONSTRAINT show_pk PRIMARY KEY (cinema_id, movie_id)
+    );
+    ```
+
+    Klíč (cinema_id, movie_id) dovolí každou dvojici **jen jednou** – film může být na programu kina jen jednou. To
+    málokdy chceme; vztah má obvykle vlastní atributy (datum promítání) a správným modelem je **rozklad** M:N (viz
+    [Kardinalita a parcialita](/topic/er-cardinality)):
+
+    {{er:mn-strong}}
+
+    **Rozklad silnou entitou** (slide 20): Show má vlastní identifikátor show_id; cizí klíče jsou obyčejné atributy
+    `NOT NULL`. Stejný film může běžet ve stejném kině mnohokrát – dokonce dvakrát ve stejný čas, pokud nepřidáme
+    `UNIQUE (show_date, cinema_id, movie_id)`.
+
+    {{er:mn-strong-rel}}
+
+    {{er:mn-weak}}
+
+    **Rozklad slabou entitou** (slide 21): Show je určená datem *a* oběma vztahy. Klíč se skládá z vlastního atributu
+    a **obou převzatých klíčů**:
+
+    {{er:mn-weak-rel}}
+
+    Ukázková databáze Kino má přesně obě konstrukce: [[movie_cast]] (M:N herec – film, klíč (name_m, actor_n))
+    a [[performance]] (rozklad slabou entitou, klíč (name_c, name_m, perf_date)).
+
+    ## Co tabulky nevyjádří
+
+    Relační model nemá jednoduché omezení pro „strana **rodiče** se musí účastnit“: „každý pokoj má aspoň jednoho
+    pacienta“ nebo „každé kino promítá aspoň jeden film“. Cizí klíč a `NOT NULL` hlídají jen stranu s cizím klíčem. Tato
+    informace se při převodu **ztrácí** (slidy 16, 17, 19); pokud na ní záleží, hlídá ji aplikace, trigger nebo
+    odložená kontrola při `COMMIT`.
+
+    ## Praktické rady (Lab 7)
+
+    - Převod umí **Data Modeler** sám: logický model → *Engineer to Relational Model* → *DDL*. Výsledek zkontroluj – i
+      nastavení generátoru, které mění varianty.
+    - Jako názvy entit a atributů **nepoužívej rezervovaná slova**: `user`, `order`, `from`, `select`, `where`, `to`,
+      `date`, `table` … Vygenerovaný `CREATE TABLE order (…)` skončí chybou. Použij `my_order`, `orders`, `order_date`.
+    - Názvy klíčů drž **krátké** (`id`, `cust_id`): z názvů tabulek a sloupců se skládají názvy omezení a každá databáze
+      jejich délku omezuje (PostgreSQL 63 znaků, starší Oracle 30).
+
+boxes:
+  - type: remember
+    title: {en: "Where the foreign key goes", cs: "Kam patří cizí klíč"}
+    text:
+      en: |
+        - **1:N** – to the "N" side (the crow's foot). Mandatory "N" side → `NOT NULL`.
+        - **1:1** – to the mandatory side (solid half), plus `UNIQUE`; both mandatory → one relation; both optional →
+          `NULL` allowed, or a separate relation.
+        - **M:N** – a new relation named after the relationship, the key = both foreign keys.
+        - **recursive** – into the same relation, named after the role, `NULL` allowed.
+      cs: |
+        - **1:N** – na stranu „N“ (vraní noha). Povinná strana „N“ → `NOT NULL`.
+        - **1:1** – na povinnou stranu (plná půlčára) a k tomu `UNIQUE`; obě povinné → jedna relace; obě nepovinné →
+          povolené `NULL`, nebo samostatná relace.
+        - **M:N** – nová relace pojmenovaná podle vztahu, klíč = oba cizí klíče.
+        - **rekurzivní** – do téže relace, název podle role, `NULL` povolené.
+  - type: warning
+    title: {en: "Lost information", cs: "Ztracená informace"}
+    text:
+      en: "A foreign key checks only the side that holds it. \"Every room has a patient\", \"every person has a car\" (with two tables) or \"every cinema shows a movie\" cannot be expressed by `PRIMARY KEY`, `UNIQUE`, `NOT NULL` and `FOREIGN KEY` – the transformation is not completely faithful (Lecture 5, slide 26)."
+      cs: "Cizí klíč hlídá jen stranu, ve které je. „Každý pokoj má pacienta“, „každá osoba má auto“ (při dvou tabulkách) nebo „každé kino promítá film“ nejde vyjádřit pomocí `PRIMARY KEY`, `UNIQUE`, `NOT NULL` a `FOREIGN KEY` – převod není úplně věrný (Lecture 5, slide 26)."
+  - type: tip
+    title: {en: "In the test", cs: "V testu"}
+    text:
+      en: "Keep the names from the conceptual schema; rename an attribute only when you must (two attributes with the same name in one relation) – then use `id_relation` or `relation`. Name a relation created by decomposition after the relationship in the diagram; an artificial key of such a relation is `id_relation`. Underline a composite key as a whole and write `*` at every mandatory attribute outside the key."
+      cs: "Drž názvy z konceptuálního schématu; atribut přejmenuj jen když musíš (dva stejné názvy v jedné relaci) – pak podle předpisu `id_nazevrelace` nebo `nazevrelace`. Relaci vzniklou dekompozicí pojmenuj podle popisu vazby v diagramu; umělý klíč takové relace je `id_nazevrelace`. Složený klíč podtrhni vcelku a `*` napiš ke každému povinnému atributu mimo klíč."
+
+examples:
+  - id: er2rel-strong
+    doc_check: false
+    title: {en: "Strong entity: Person (Lab 5, slide 2)", cs: "Silná entita: Person (Lab 5, slide 2)"}
+    intro:
+      en: |
+        {{er:lab5-person}}
+
+        {{er:lab5-person-rel}}
+      cs: |
+        {{er:lab5-person}}
+
+        {{er:lab5-person-rel}}
+    task:
+      en: "Create the table person and insert two people."
+      cs: "Vytvoř tabulku person a vlož do ní dvě osoby."
+    sql: |
+      CREATE TABLE person (
+          id        INTEGER     CONSTRAINT person_pk PRIMARY KEY,
+          name      VARCHAR(30) NOT NULL,
+          surname   VARCHAR(30) NOT NULL,
+          nickname  VARCHAR(30) NOT NULL CONSTRAINT person_nickname_uk UNIQUE,
+          age       INTEGER     NOT NULL,
+          gender    CHAR(1)
+      );
+      INSERT INTO person VALUES (1, 'Jan', 'Novák', 'Honza', 25, 'M');
+      INSERT INTO person VALUES (2, 'Eva', 'Malá', 'Evička', 31, NULL);
+
+      SELECT * FROM person ORDER BY id;
+    after:
+      en: "`U` from the diagram became `UNIQUE`, `*` became `NOT NULL`, `o` allows NULL (Eva's gender). The relational notation does not write UNIQUE – it lives only in SQL (and in the picture as `U`)."
+      cs: "`U` z diagramu se stal `UNIQUE`, `*` je `NOT NULL`, `o` dovolí NULL (pohlaví Evy). Relační zápis UNIQUE nepíše – je jen v SQL (a v obrázku jako `U`)."
+
+  - id: er2rel-11-unique
+    doc_check: false
+    title: {en: "1:1: UNIQUE on the foreign key", cs: "1:1: UNIQUE na cizím klíči"}
+    task:
+      en: "Implement \"every car has exactly one driver, a person drives at most one car\" and try to give a second car to person 1."
+      cs: "Realizuj „každé auto má právě jednoho řidiče, osoba řídí nejvýš jedno auto“ a zkus dát osobě 1 druhé auto."
+    sql: |
+      CREATE TABLE person (
+          person_id    INTEGER     CONSTRAINT person_pk PRIMARY KEY,
+          person_name  VARCHAR(20) NOT NULL,
+          address      VARCHAR(40)
+      );
+      CREATE TABLE car (
+          car_id     VARCHAR(20) CONSTRAINT car_pk PRIMARY KEY,
+          type       VARCHAR(40) NOT NULL,
+          model      VARCHAR(40),
+          person_id  INTEGER     NOT NULL {{y|CONSTRAINT car_person_uk UNIQUE}},
+          CONSTRAINT car_person_fk FOREIGN KEY (person_id) REFERENCES person (person_id)
+      );
+      INSERT INTO person VALUES (1, 'Novák', NULL), (2, 'Malá', 'Praha');
+      INSERT INTO car VALUES ('1A2 3456', 'sedan', 'Octavia', 1);
+      INSERT INTO car VALUES ('2B7 0001', 'van', NULL, 1);
+    expect_error: true
+    after:
+      en: "Without `UNIQUE` the same SQL would implement **1:N** (one person, many cars). The difference between 1:1 and 1:N in the tables is just this one constraint."
+      cs: "Bez `UNIQUE` by stejné SQL realizovalo **1:N** (jedna osoba, mnoho aut). Rozdíl mezi 1:1 a 1:N je v tabulkách jen toto jedno omezení."
+
+  - id: er2rel-1n
+    doc_check: false
+    title: {en: "1:N: the foreign key on the N side", cs: "1:N: cizí klíč na straně N"}
+    task:
+      en: "Implement rooms and patients (every patient must lie in a room) and list the rooms with the number of their patients."
+      cs: "Realizuj pokoje a pacienty (každý pacient musí ležet na pokoji) a vypiš pokoje s počtem jejich pacientů."
+    sql: |
+      CREATE TABLE room (
+          room_id      INTEGER CONSTRAINT room_pk PRIMARY KEY,
+          num_of_beds  INTEGER
+      );
+      CREATE TABLE patient (
+          pat_id    INTEGER     CONSTRAINT patient_pk PRIMARY KEY,
+          pat_name  VARCHAR(20) NOT NULL,
+          room_id   INTEGER     NOT NULL,
+          CONSTRAINT patient_room_fk FOREIGN KEY (room_id) REFERENCES room (room_id)
+      );
+      INSERT INTO room VALUES (101, 2), (102, 3), (103, NULL);
+      INSERT INTO patient VALUES (1, 'Allen', 101), (2, 'Scott', 101), (3, 'Turner', 102);
+
+      SELECT r.room_id, COUNT(p.pat_id) AS patients
+      FROM room r LEFT JOIN patient p ON p.room_id = r.room_id
+      GROUP BY r.room_id
+      ORDER BY r.room_id;
+    result:
+      highlight:
+        - {rows: "patients = 0", color: yellow}
+      legend:
+        en: "Yellow: the room 103 has no patient – the dashed half at Room allows it, and the tables could not forbid it anyway."
+        cs: "Žlutě: pokoj 103 nemá pacienta – čárkovaná půlčára u Room to dovoluje a tabulky by to stejně zakázat neuměly."
+
+  - id: er2rel-recursive
+    doc_check: false
+    title: {en: "Recursive relationship", cs: "Rekurzivní vztah"}
+    task:
+      en: "Implement \"a person has a manager\" and list every person with the name of the manager."
+      cs: "Realizuj „osoba má vedoucího“ a vypiš každou osobu se jménem vedoucího."
+    sql: |
+      CREATE TABLE person (
+          person_id   INTEGER CONSTRAINT person_pk PRIMARY KEY,
+          name        VARCHAR(30),
+          manager_id  INTEGER CONSTRAINT person_manager_fk REFERENCES person (person_id)
+      );
+      INSERT INTO person VALUES (1, 'Ředitelová', NULL);
+      INSERT INTO person VALUES (2, 'Novák', 1), (3, 'Malá', 1), (4, 'Veselý', 2);
+
+      SELECT p.name, m.name AS manager
+      FROM person p LEFT JOIN person m ON m.person_id = p.manager_id
+      ORDER BY p.person_id;
+    after:
+      en: "The director goes first, with `manager_id` NULL; only then can the others refer to her. The query joins the table with itself ([self-join](/topic/join-outer))."
+      cs: "Ředitelka se vkládá první, s `manager_id` NULL; teprve pak na ni mohou ostatní odkazovat. Dotaz spojuje tabulku samu se sebou ([self-join](/topic/join-outer))."
+
+  - id: er2rel-mn-key
+    doc_check: false
+    title: {en: "M:N with a weak entity in the database Kino", cs: "M:N se slabou entitou v databázi Kino"}
+    task:
+      en: "The table performance is the decomposition of cinema – movie by a weak entity. Try to insert a performance that already exists (Mir, Kristián, 1 December 2026)."
+      cs: "Tabulka performance je rozklad kino – film slabou entitou. Zkus vložit představení, které už existuje (Mir, Kristián, 1. 12. 2026)."
+    sql: |
+      INSERT INTO performance (name_c, name_m, perf_date)
+      VALUES ('Mir', 'Kristián', '2026-12-01');
+    expect_error: true
+    after:
+      en: "The key (name_c, name_m, perf_date) allows the same movie in the same cinema many times, but only once a day. With the key (name_c, name_m) only – the plain M:N of slide 19 – the movie could not run in Mir again on 2 December."
+      cs: "Klíč (name_c, name_m, perf_date) dovolí stejný film ve stejném kině mnohokrát, ale jen jednou za den. S klíčem jen (name_c, name_m) – prostý M:N ze slidu 19 – by film v kině Mir 2. 12. znovu běžet nemohl."
+
+  - id: er2rel-driver
+    doc_check: false
+    title: {en: "Lab 5, slide 3: Driver and Car", cs: "Lab 5, slide 3: Driver a Car"}
+    intro:
+      en: |
+        "One driver can drive one or more cars. There can exist drivers without cars. If a car exists, its driver must exist." – 1:N, mandatory on the side of the car.
+
+        {{er:lab5-driver}}
+
+        {{er:lab5-driver-rel}}
+      cs: |
+        „Řidič může řídit jedno nebo více aut. Mohou existovat řidiči bez aut. Pokud existuje auto, musí existovat jeho řidič.“ – 1:N, povinné na straně auta.
+
+        {{er:lab5-driver}}
+
+        {{er:lab5-driver-rel}}
+    task:
+      en: "Create the tables and list the drivers with their cars (including drivers without a car)."
+      cs: "Vytvoř tabulky a vypiš řidiče s jejich auty (i řidiče bez auta)."
+    sql: |
+      CREATE TABLE driver (
+          id       INTEGER     CONSTRAINT driver_pk PRIMARY KEY,
+          name     VARCHAR(30) NOT NULL,
+          surname  VARCHAR(30) NOT NULL,
+          age      INTEGER
+      );
+      CREATE TABLE car (
+          id         INTEGER     CONSTRAINT car_pk PRIMARY KEY,
+          carbrand   VARCHAR(30),
+          id_driver  INTEGER     NOT NULL CONSTRAINT car_driver_fk REFERENCES driver (id)
+      );
+      INSERT INTO driver VALUES (1, 'Jan', 'Novák', 40), (2, 'Eva', 'Malá', NULL);
+      INSERT INTO car VALUES (10, 'Škoda', 1), (11, 'Tatra', 1);
+
+      SELECT d.surname, c.carbrand
+      FROM driver d LEFT JOIN car c ON c.id_driver = d.id
+      ORDER BY d.id, c.id;
+    after:
+      en: "Car already has an attribute `id`, so the foreign key **must** be renamed: by the rule of the test `id_driver` (the lab writes `driver_id`). Eva has no car – the dashed half at Driver."
+      cs: "Car už má atribut `id`, cizí klíč se proto **musí** přejmenovat: podle pravidla testu `id_driver` (lab píše `driver_id`). Eva auto nemá – čárkovaná půlčára u Driver."
+
+  - id: er2rel-program
+    doc_check: false
+    title: {en: "Lab 5, slide 5: Cinema – Program_item – Movie", cs: "Lab 5, slide 5: Cinema – Program_item – Movie"}
+    intro:
+      en: |
+        M:N decomposed with a **strong** entity Program_item (it has its own identifier):
+
+        {{er:lab5-program}}
+
+        {{er:lab5-program-rel}}
+      cs: |
+        M:N rozložený **silnou** entitou Program_item (má vlastní identifikátor):
+
+        {{er:lab5-program}}
+
+        {{er:lab5-program-rel}}
+    task:
+      en: "Try the attribute name date from the diagram in SQL. (The tables cinema and movie already exist in the database Kino, so the program refers to them.)"
+      cs: "Vyzkoušej název atributu date z diagramu v SQL. (Tabulky cinema a movie už v databázi Kino jsou, program tedy odkazuje na ně.)"
+    sql: |
+      CREATE TABLE program_item (
+          program_item_id  INTEGER     CONSTRAINT program_item_pk PRIMARY KEY,
+          {{y|date}}             DATE        NOT NULL,
+          c_name           VARCHAR(30) NOT NULL REFERENCES cinema (name_c),
+          m_name           VARCHAR(40) NOT NULL REFERENCES movie (name_m)
+      );
+      INSERT INTO program_item VALUES (1, '2026-12-24', 'Mir', 'Kristián');
+
+      SELECT * FROM program_item;
+    after:
+      en: "SQLite and PostgreSQL accept `date` as a column name, Oracle does not – `DATE` is a reserved word there. That is why Lab 7 recommends names such as `program_date`. The foreign keys refer to the columns name_c, name_m – their names differ from the diagram, which is allowed: the inclusion says *which* attributes correspond."
+      cs: "SQLite a PostgreSQL `date` jako název sloupce přijmou, Oracle ne – `DATE` je tam rezervované slovo. Proto Lab 7 doporučuje názvy jako `program_date`. Cizí klíče odkazují na sloupce name_c, name_m – jejich názvy se od diagramu liší, a to je dovolené: inkluze říká, *které* atributy si odpovídají."
+
+exercises:
+  - id: er2rel-ex-placed
+    doc_check: false
+    task:
+      en: "Implement 1:N room – patient with an optional patient side by **variant 2** (slide 17): the tables room2 (room_id key, num_of_beds), patient2 (pat_id key, pat_name mandatory) and placed (pat_id key referencing patient2, room_id mandatory referencing room2). Insert the rooms 1 and 2, the patients 10 (Allen), 11 (Scott), 12 (Ward) and place Allen and Scott into the room 1."
+      cs: "Realizuj 1:N pokoj – pacient s nepovinnou stranou pacienta **variantou 2** (slide 17): tabulky room2 (klíč room_id, num_of_beds), patient2 (klíč pat_id, povinné pat_name) a placed (klíč pat_id odkazující na patient2, povinné room_id odkazující na room2). Vlož pokoje 1 a 2, pacienty 10 (Allen), 11 (Scott), 12 (Ward) a Allena a Scotta umísti na pokoj 1."
+    solution: |
+      CREATE TABLE room2 (
+          room_id      INTEGER PRIMARY KEY,
+          num_of_beds  INTEGER
+      );
+      CREATE TABLE patient2 (
+          pat_id    INTEGER     PRIMARY KEY,
+          pat_name  VARCHAR(20) NOT NULL
+      );
+      CREATE TABLE placed (
+          pat_id   INTEGER PRIMARY KEY REFERENCES patient2 (pat_id),
+          room_id  INTEGER NOT NULL REFERENCES room2 (room_id)
+      );
+      INSERT INTO room2 VALUES (1, 2), (2, 2);
+      INSERT INTO patient2 VALUES (10, 'Allen'), (11, 'Scott'), (12, 'Ward');
+      INSERT INTO placed VALUES (10, 1), (11, 1);
+    check_query: SELECT * FROM placed ORDER BY pat_id;
+    hint:
+      en: "The key of placed is pat_id alone – a patient can be in at most one room. Ward simply has no row in placed."
+      cs: "Klíčem placed je samotné pat_id – pacient může být nejvýš na jednom pokoji. Ward v placed prostě nemá řádek."
+
+  - id: er2rel-quiz-1n
+    type: quiz
+    question:
+      en: |
+        Where does the foreign key of this relationship go?
+
+        {{er:p1n-mand}}
+      cs: |
+        Kam patří cizí klíč tohoto vztahu?
+
+        {{er:p1n-mand}}
+    multiple: false
+    options:
+      - text: {en: "Into patient, NOT NULL", cs: "Do patient, NOT NULL"}
+        correct: true
+        why: {en: "The N side (crow's foot) holds the foreign key; the solid half makes it mandatory.", cs: "Cizí klíč nese strana N (vraní noha); plná půlčára z něj dělá povinný atribut."}
+      - text: {en: "Into patient, NULL allowed", cs: "Do patient, smí být NULL"}
+        why: {en: "The right table, but the half at Patient is solid – every patient must lie in a room.", cs: "Správná tabulka, ale půlčára u Patient je plná – každý pacient musí ležet na pokoji."}
+      - text: {en: "Into room", cs: "Do room"}
+        why: {en: "A room has many patients; one column cannot hold a list of them.", cs: "Pokoj má mnoho pacientů; jeden sloupec jejich seznam neunese."}
+      - text: {en: "Into a new relation placed", cs: "Do nové relace placed"}
+        why: {en: "Possible only for an optional N side (variant 2); here it would lose the NOT NULL.", cs: "Možné jen pro nepovinnou stranu N (varianta 2); tady by se ztratilo NOT NULL."}
+    explanation:
+      en: "patient(<u>pat_id</u>, \\*pat_name, \\*room_id), patient[room_id] ⊆ room[room_id]."
+      cs: "patient(<u>pat_id</u>, \\*pat_name, \\*room_id), patient[room_id] ⊆ room[room_id]."
+
+  - id: er2rel-quiz-11
+    type: quiz
+    question:
+      en: |
+        How does the relational schema express that this relationship is 1:1 and not 1:N?
+
+        {{er:p11-car}}
+      cs: |
+        Čím relační schéma vyjádří, že tento vztah je 1:1, a ne 1:N?
+
+        {{er:p11-car}}
+    multiple: false
+    options:
+      - text: {en: "The foreign key person_id in car is UNIQUE", cs: "Cizí klíč person_id v car je UNIQUE"}
+        correct: true
+        why: {en: "Each person can then appear in car at most once.", cs: "Každá osoba se pak v car objeví nejvýš jednou."}
+      - text: {en: "The foreign key person_id in car is NOT NULL", cs: "Cizí klíč person_id v car je NOT NULL"}
+        why: {en: "NOT NULL expresses the mandatory car side, not the cardinality.", cs: "NOT NULL vyjadřuje povinnou stranu auta, ne kardinalitu."}
+      - text: {en: "Both tables have a foreign key to each other", cs: "Obě tabulky mají cizí klíč na sebe navzájem"}
+        why: {en: "Redundant and the rows could not be inserted (each would wait for the other).", cs: "Redundantní a řádky by nešly vložit (každý by čekal na druhý)."}
+      - text: {en: "It cannot be expressed", cs: "Nejde to vyjádřit"}
+        why: {en: "The cardinality 1 on both sides can – it is the optionality of the parent side that is lost.", cs: "Kardinalita 1 na obou stranách vyjádřit jde – ztrácí se parcialita strany rodiče."}
+    explanation:
+      en: "1:1 = a foreign key + UNIQUE; 1:N = a foreign key only. The relational notation does not write UNIQUE, SQL must."
+      cs: "1:1 = cizí klíč + UNIQUE; 1:N = jen cizí klíč. Relační zápis UNIQUE nepíše, SQL ho mít musí."
+
+  - id: er2rel-quiz-mn
+    type: quiz
+    question:
+      en: |
+        Which relational schema is the correct transformation?
+
+        {{er:mn}}
+      cs: |
+        Které relační schéma je správný převod?
+
+        {{er:mn}}
+    multiple: false
+    options:
+      - text: {en: "cinema(<u>cinema_id</u>, \\*cinema_name), movie(<u>movie_id</u>, \\*movie_name), show(<u>cinema_id, movie_id</u>) and two foreign keys from show", cs: "cinema(<u>cinema_id</u>, \\*cinema_name), movie(<u>movie_id</u>, \\*movie_name), show(<u>cinema_id, movie_id</u>) a dva cizí klíče ze show"}
+        correct: true
+        why: {en: "M:N = a new relation named after the relationship, its key = both foreign keys.", cs: "M:N = nová relace pojmenovaná podle vztahu, klíč = oba cizí klíče."}
+      - text: {en: "cinema(<u>cinema_id</u>, \\*cinema_name, movie_id), movie(<u>movie_id</u>, \\*movie_name)", cs: "cinema(<u>cinema_id</u>, \\*cinema_name, movie_id), movie(<u>movie_id</u>, \\*movie_name)"}
+        why: {en: "A cinema could then show only one movie.", cs: "Kino by pak mohlo promítat jen jeden film."}
+      - text: {en: "the same with show(<u>cinema_id</u>, movie_id)", cs: "totéž se show(<u>cinema_id</u>, movie_id)"}
+        why: {en: "The key cinema_id alone allows one row – one movie – per cinema: that is 1:N.", cs: "Klíč jen cinema_id dovolí jeden řádek – jeden film – na kino: to je 1:N."}
+    explanation:
+      en: "M:N is always implemented by three relations (Lecture 5, slide 19). In the test the key is underlined as a whole: show(<u>cinema_id, movie_id</u>)."
+      cs: "M:N se vždy realizuje třemi relacemi (Lecture 5, slide 19). V testu se klíč podtrhne vcelku: show(<u>cinema_id, movie_id</u>)."
+
+  - id: er2rel-quiz-star
+    type: quiz
+    question:
+      en: "Which notation of the relation person (Lab 5, slide 2) is correct by the rules of the test? The identifier is id; name, surname, nickname and age are mandatory, gender optional."
+      cs: "Který zápis relace person (Lab 5, slide 2) je podle pravidel testu správný? Identifikátor je id; name, surname, nickname a age jsou povinné, gender nepovinné."
+    multiple: false
+    options:
+      - text: {en: "person(<u>id</u>, \\*name, \\*surname, \\*nickname, \\*age, gender)", cs: "person(<u>id</u>, \\*name, \\*surname, \\*nickname, \\*age, gender)"}
+        correct: true
+        why: {en: "Key underlined without a star, a star at every other mandatory attribute.", cs: "Klíč podtržený bez hvězdičky, hvězdička u každého dalšího povinného atributu."}
+      - text: {en: "person(<u>\\*id</u>, \\*name, \\*surname, \\*nickname, \\*age, gender)", cs: "person(<u>\\*id</u>, \\*name, \\*surname, \\*nickname, \\*age, gender)"}
+        why: {en: "The key is mandatory automatically – no star there.", cs: "Klíč je povinný automaticky – hvězdička se k němu nepíše."}
+      - text: {en: "person(<u>id</u>, name, surname, nickname, age, gender)", cs: "person(<u>id</u>, name, surname, nickname, age, gender)"}
+        why: {en: "This is how the slide writes it, but the test requires the stars at the mandatory attributes.", cs: "Tak to píše slide, test ale hvězdičky u povinných atributů vyžaduje."}
+      - text: {en: "Person(<u>id</u>, \\*name, \\*surname, \\*nickname UNIQUE, \\*age, gender)", cs: "Person(<u>id</u>, \\*name, \\*surname, \\*nickname UNIQUE, \\*age, gender)"}
+        why: {en: "UNIQUE is not written and names are in lower case.", cs: "UNIQUE se nepíše a názvy jsou malými písmeny."}
+    explanation:
+      en: "The UNIQUE of nickname exists only in SQL (`CONSTRAINT person_nickname_uk UNIQUE`)."
+      cs: "UNIQUE u nickname existuje jen v SQL (`CONSTRAINT person_nickname_uk UNIQUE`)."
+
+  - id: er2rel-quiz-lost
+    type: quiz
+    question:
+      en: "Which rules of the conceptual model **cannot** be guaranteed by PRIMARY KEY, UNIQUE, NOT NULL and FOREIGN KEY alone? Choose all."
+      cs: "Která pravidla konceptuálního modelu **nejde** zaručit samotnými PRIMARY KEY, UNIQUE, NOT NULL a FOREIGN KEY? Vyber všechna."
+    options:
+      - text: {en: "every room has at least one patient (1:N, the room side solid)", cs: "každý pokoj má aspoň jednoho pacienta (1:N, strana pokoje plná)"}
+        correct: true
+        why: {en: "The mandatory parent side is lost (slide 16).", cs: "Povinná strana rodiče se ztrácí (slide 16)."}
+      - text: {en: "every cinema shows at least one movie (M:N, the cinema side solid)", cs: "každé kino promítá aspoň jeden film (M:N, strana kina plná)"}
+        correct: true
+        why: {en: "Nothing forces a row of the cinema in show (slide 19).", cs: "Nic nevynutí řádek kina ve show (slide 19)."}
+      - text: {en: "every patient lies in a room", cs: "každý pacient leží na pokoji"}
+        why: {en: "NOT NULL on the foreign key room_id in patient.", cs: "NOT NULL na cizím klíči room_id v patient."}
+      - text: {en: "a person drives at most one car", cs: "osoba řídí nejvýš jedno auto"}
+        why: {en: "UNIQUE on the foreign key person_id in car.", cs: "UNIQUE na cizím klíči person_id v car."}
+    explanation:
+      en: "A foreign key checks only the table that holds it. The other direction needs a trigger, a deferred check or the application."
+      cs: "Cizí klíč hlídá jen tabulku, ve které je. Druhý směr potřebuje trigger, odloženou kontrolu nebo aplikaci."
+
+  - id: er2rel-quiz-recursive
+    type: quiz
+    question:
+      en: |
+        What is right about the transformation of this relationship? Choose all.
+
+        {{er:recursive}}
+      cs: |
+        Co platí o převodu tohoto vztahu? Vyber všechna správná tvrzení.
+
+        {{er:recursive}}
+    options:
+      - text: {en: "the foreign key refers to the same relation person", cs: "cizí klíč odkazuje do téže relace person"}
+        correct: true
+      - text: {en: "the foreign key needs a new name, e.g. manager_id", cs: "cizí klíč potřebuje nový název, např. manager_id"}
+        correct: true
+        why: {en: "person_id is already the key; one relation cannot have two attributes with the same name.", cs: "person_id už je klíč; jedna relace nemůže mít dva atributy stejného názvu."}
+      - text: {en: "the foreign key must allow NULL", cs: "cizí klíč musí dovolit NULL"}
+        correct: true
+        why: {en: "Somebody (the director) has no manager, and the first row could not be inserted otherwise.", cs: "Někdo (ředitel) vedoucího nemá a první řádek by jinak nešel vložit."}
+      - text: {en: "a new relation has_manager is necessary", cs: "je nutná nová relace has_manager"}
+        why: {en: "Only for M:N; 1:N stays a foreign key in person.", cs: "Jen u M:N; 1:N zůstává cizím klíčem v person."}
+    explanation:
+      en: "person(<u>person_id</u>, name, manager_id), person[manager_id] ⊆ person[person_id] (Lecture 5, slide 18)."
+      cs: "person(<u>person_id</u>, name, manager_id), person[manager_id] ⊆ person[person_id] (Lecture 5, slide 18)."

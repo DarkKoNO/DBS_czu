@@ -17,6 +17,7 @@ sections:
           - {id: er-cardinality, title: {en: Cardinality and optionality, cs: Kardinalita a parcialita}}
           - {id: er-weak-isa, title: {en: "Weak entities, ISA hierarchy", cs: "Slabé entity, ISA hierarchie"}}
           - {id: er-to-relational, title: {en: From E-R model to relations, cs: Převod E-R modelu na relace}}
+          - {id: er-to-relational-advanced, title: {en: "Converting weak entities, ISA and loops", cs: "Převod slabých entit, ISA a smyček"}}
 
   - id: ra
     title: {en: Relational algebra, cs: Relační algebra}
