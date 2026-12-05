@@ -10,6 +10,7 @@ from nicegui import ui
 
 from ..content import markdown
 from ..content.model import Exercise
+from .buttons import st_button
 from .context import PageContext
 from .example_card import _inline, card_head
 
@@ -158,13 +159,12 @@ def render_quiz(ctx: PageContext, ex: Exercise, number: str, on_solved: Callable
             buttons.clear()
             with buttons:
                 if not answered:
-                    ui.button(ctx.t("exercise.check"), icon="task_alt", on_click=check).props("color=positive dense")
+                    st_button(ctx.t("exercise.check"), "task_alt", check, kind="positive")
                     if ex.hint:
-                        ui.button(ctx.t("exercise.hint"), icon="lightbulb", on_click=hint).props("dense outline")
+                        st_button(ctx.t("exercise.hint"), "lightbulb", hint)
                 else:
-                    ui.button(ctx.t("quiz.retry"), icon="replay", on_click=retry).props("dense outline")
+                    st_button(ctx.t("quiz.retry"), "replay", retry)
                 if not ok and not solution_shown:
-                    ui.button(ctx.t("exercise.solution"), icon="visibility", on_click=solution) \
-                        .props("dense outline")
+                    st_button(ctx.t("exercise.solution"), "visibility", solution)
 
         draw_buttons(answered=False, ok=False)

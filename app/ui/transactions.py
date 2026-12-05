@@ -8,6 +8,7 @@ from nicegui import run, ui
 from ..content import markdown
 from ..db.engine import LiveSession, SQLError, StatementResult, changes_data, format_value, strip_marks
 from ..tables import StepResult
+from .buttons import st_button
 from .context import PageContext
 from .result_table import table_html
 from .sql_editor import show_results
@@ -71,7 +72,7 @@ class _SessionPane:
             self.editor = ui.codemirror(sql, language=language, theme="basicDark" if ctx.dark else "basicLight",
                                         line_wrapping=True, keymap={"Mod-Enter": self.run}) \
                 .classes("w-full border rounded").style("height:140px; resize: vertical; overflow: hidden")
-            ui.button(ctx.t("editor.run"), icon="play_arrow", on_click=self.run).props("color=primary dense")
+            st_button(ctx.t("editor.run"), "play_arrow", self.run, kind="primary")
             self.output = ui.column().classes("w-full gap-1")
 
     def _set_status(self) -> None:
@@ -124,7 +125,7 @@ class TwoSessionConsole:
         ui.label(ctx.t("tx.try_info")).classes("text-xs text-grey-7")
         with ui.element("div").classes("tx-console w-full"):
             self.panes = [_SessionPane(self, "A", sql_a), _SessionPane(self, "B", sql_b)]
-        ui.button(ctx.t("tx.close"), icon="close", on_click=self.close_all).props("dense outline size=sm")
+        st_button(ctx.t("tx.close"), "close", self.close_all)
         ui.context.client.on_disconnect(self.close_quietly)
 
     async def scratch(self):

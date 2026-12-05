@@ -69,6 +69,7 @@ app/
             exercise_card.py    karta cvičení (editor, Zkontrolovat, Nápověda, Řešení)
             quiz_card.py        karta kvízu (type: quiz): možnosti, Zkontrolovat, Zkusit znovu, Řešení
             card_tools.py       tlačítka Tabulky + ERD u karet
+            buttons.py          st_button: jednotný vzhled všech akčních tlačítek (třída st-btn v theme.py)
             sql_editor.py, ra_editor.py   editory (CodeMirror) a spouštění
             schema_panel.py     seznam tabulek a sloupců (klik vloží název do editoru)
             table_window.py     plovoucí okna (data tabulky, datový model)
@@ -206,6 +207,11 @@ nejdřív přeloží do SQL (`app/ra`).
   - **Tabulky:** rozdělí kartu na levý sloupec se seznamem tabulek a pravý s obsahem (elementy se
     přesunou přes `element.move`);
   - **ERD:** otevře plovoucí datový model se zvýrazněnými tabulkami karty.
+- **Tlačítka** na kartách, v editorech a v playgroundu vytváří `buttons.st_button(label, icon, on_click, kind=…)`:
+  `primary` (Spustit), `positive` (Zkontrolovat), `outline` (ostatní), `negative`, `flat`. Velikost, písmo a tvar
+  dává třída `st-btn`. V tmavém režimu se barva mění přes proměnnou `--q-primary` na tlačítku, protože
+  `.text-primary` Quasaru je `!important` v dřívější vrstvě CSS a obyčejné `!important` ho nepřebije.
+  Nové tlačítko v obsahu stránky = vždy `st_button`, ne `ui.button`.
 - **Kvíz** (`Exercise.type == "quiz"`, `quiz_card.py`): `render_exercise` ho předá `render_quiz` se stejnými
   callbacky (`on_solved`, `on_checked`), takže stránka tématu, *Všechna cvičení* i *Smíšený test* ho zobrazí bez
   dalších úprav. Možnosti se míchají při každém vykreslení; vybrané se pamatují podle indexu v YAML. Přepínače

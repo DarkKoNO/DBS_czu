@@ -132,6 +132,19 @@ body.body--dark .st-card { background: #1d2127; }
 .task-text { font-weight: 500; }
 .solved-badge { color: #2E7D32; font-weight: 700; }
 
+/* action buttons (buttons.st_button): one size, font and shape everywhere on the pages */
+.st-btn.q-btn { min-height: 2rem; height: 2rem; padding: 0 .8rem; font-size: .875rem !important; font-weight: 600;
+  letter-spacing: .01em; line-height: 1; border-radius: 6px; text-transform: none; }
+.st-btn.q-btn .q-icon { font-size: 1.15rem; }
+.st-btn.q-btn .q-icon.on-left { margin-right: .4rem; }
+.st-btn.q-btn--outline::before { border: 1.5px solid currentColor; }
+.st-btn.q-btn--flat { padding: 0 .5rem; }
+.st-btn.q-btn.disabled { opacity: .45 !important; }
+/* dark mode: Quasar's .text-primary / .bg-primary are !important in an earlier layer, so the colour is changed
+   through its variable on the button itself */
+body.body--dark .st-btn.q-btn--outline, body.body--dark .st-btn.q-btn--flat { --q-primary: #9cc3ea; --q-negative: #ff8a80; }
+body.body--dark .st-btn.q-btn--unelevated { --q-primary: #2E75B6; --q-positive: #2E7D32; }
+
 /* quiz */
 .quiz-kind { font-size: .72em; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #7a8794; }
 .quiz-question { font-weight: 500; }

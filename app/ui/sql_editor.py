@@ -8,6 +8,7 @@ from nicegui import run, ui
 
 from ..db.engine import SQLError, StatementResult, changes_data
 from ..tables import TableData, last_rows
+from .buttons import st_button
 from .context import PageContext
 from .result_table import error_html, table_html
 
@@ -23,7 +24,7 @@ class SqlEditor:
             .classes("w-full border rounded").style(f"height:{height}px; resize: vertical; overflow: hidden; font-size: 0.95em")
         self.buttons = ui.row().classes("items-center gap-2")
         with self.buttons:
-            ui.button(ctx.t("editor.run"), icon="play_arrow", on_click=self.run).props("color=primary dense") \
+            st_button(ctx.t("editor.run"), "play_arrow", self.run, kind="primary") \
                 .tooltip(ctx.t("editor.run_hint"))
         self.output = ui.column().classes("w-full gap-1")
         self.after_run: Callable[[list[StatementResult] | None, SQLError | None], Awaitable[None] | None] | None = None

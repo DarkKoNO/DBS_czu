@@ -10,6 +10,7 @@ from ..content import markdown
 from ..content.model import Exercise
 from ..db.engine import strip_marks
 from ..tables import TableData
+from .buttons import st_button
 from .boxes import render_markdown
 from .context import PageContext
 from .card_tools import CardTools
@@ -111,18 +112,16 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                     return
                 ui.label(ctx.t("exercise.solution_info")).classes("text-xs text-grey-7")
                 ui.html(markdown.code_block(ex.solution, ex.language), sanitize=False).classes("w-full")
-                ui.button(ctx.t("exercise.copy_solution"), icon="content_copy",
-                          on_click=lambda: editor.set_value(ex.solution.strip() if ex.language == "ra"
-                                                            else strip_marks(ex.solution).strip()))                     .props("dense flat size=sm")
+                st_button(ctx.t("exercise.copy_solution"), "content_copy",
+                          lambda: editor.set_value(ex.solution.strip() if ex.language == "ra"
+                                                            else strip_marks(ex.solution).strip()))
                 if ex.note:
                     render_markdown(ctx.tr(ex.note))
 
         tools = CardTools(ctx, card, ex.solution)
         with editor.buttons:
-            ui.button(ctx.t("exercise.check"), icon="task_alt", on_click=do_check) \
-                .props("color=positive dense" + ("" if runnable else " disable"))
+            st_button(ctx.t("exercise.check"), "task_alt", do_check, kind="positive", disable=not runnable)
             if ex.hint:
-                ui.button(ctx.t("exercise.hint"), icon="lightbulb", on_click=lambda: toggle("hint"))                     .props("dense outline")
-            ui.button(ctx.t("exercise.solution"), icon="visibility", on_click=lambda: toggle("solution")) \
-                .props("dense outline")
+                st_button(ctx.t("exercise.hint"), "lightbulb", lambda: toggle("hint"))
+            st_button(ctx.t("exercise.solution"), "visibility", lambda: toggle("solution"))
             tools.buttons()

@@ -107,8 +107,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |
-| 12 | věcné chyby v Lab 6, Lecture -1 a Lecture 11 | `docs/CONTENT_PLAN.md`, kap. 5; nahlásit autorovi slidů |
-| 13 | tlačítka s obrysem (Řešení, Nápověda, Zkusit znovu) mají v tmavém režimu nízký kontrast | týká se všech karet cvičení, ne jen kvízu |
+| 12 | věcné chyby v Lab 6, Lecture -1 a Lecture 11 | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
+| 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)
 

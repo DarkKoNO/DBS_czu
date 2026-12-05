@@ -16,6 +16,7 @@ from .. import ra
 from ..content import markdown
 from ..db.engine import SQLError, StatementResult
 from ..tables import TableData, last_rows
+from .buttons import st_button
 from .context import PageContext
 from .result_table import error_html, table_html
 
@@ -78,7 +79,7 @@ def sql_panel(ctx: PageContext, sql: str, *, opened: bool = False,
             ctx.storage["playground_sql"] = sql + ";"
             ui.navigate.to("/playground")
 
-        ui.button(ctx.t("ra.copy_sql"), icon="terminal", on_click=to_playground).props("dense flat size=sm no-caps")
+        st_button(ctx.t("ra.copy_sql"), "terminal", to_playground, kind="flat")
 
 
 def _data(res: StatementResult | None) -> TableData:
@@ -99,9 +100,9 @@ class RaEditor:
         self.toolbar.content = toolbar_html(ctx, self.editor.id)
         self.buttons = ui.row().classes("items-center gap-2")
         with self.buttons:
-            ui.button(ctx.t("ra.run"), icon="play_arrow", on_click=self.run).props("color=primary dense") \
+            st_button(ctx.t("ra.run"), "play_arrow", self.run, kind="primary") \
                 .tooltip(ctx.t("editor.run_hint"))
-            ui.button(ctx.t("ra.translate"), icon="translate", on_click=self.translate_only).props("dense outline")
+            st_button(ctx.t("ra.translate"), "translate", self.translate_only)
         self.output = ui.column().classes("w-full gap-1")
         self.after_run: Callable[[list[StatementResult] | None, Exception | None], Awaitable[None] | None] | None = None
         self.open_sql: Callable[[str], None] | None = None      # "Open in SQL" handler (playground)

@@ -12,6 +12,7 @@ from typing import Callable
 from nicegui import run, ui
 
 from ..db.engine import dataset_of
+from .buttons import st_button
 from .context import PageContext
 from .erd import only_dataset, tables_in
 from .schema_panel import schema_html
@@ -34,10 +35,9 @@ class CardTools:
     def buttons(self) -> None:
         """The two buttons (in the current container, e.g. next to Run)."""
         ctx = self.ctx
-        self.tables_btn = ui.button(ctx.t("card.tables"), icon="view_list", on_click=self.toggle_tables) \
-            .props("dense outline no-caps").tooltip(ctx.t("card.tables_hint"))
-        ui.button("ERD", icon="schema", on_click=self.open_erd).props("dense outline no-caps") \
-            .tooltip(ctx.t("card.erd_hint"))
+        self.tables_btn = st_button(ctx.t("card.tables"), "view_list", self.toggle_tables) \
+            .tooltip(ctx.t("card.tables_hint"))
+        st_button("ERD", "schema", self.open_erd).tooltip(ctx.t("card.erd_hint"))
 
     def _layout(self) -> None:
         """Split the card into the side column and the main column (on the first use only)."""

@@ -10,6 +10,7 @@ from ..content import markdown
 from ..content.model import TableSpec, Topic
 from ..db.engine import strip_marks
 from ..tables import PreparedExample, TableData
+from .buttons import st_button
 from .boxes import render_boxes, render_markdown
 from .card_tools import CardTools
 from .erd import erd_tables_attr
@@ -141,9 +142,9 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
 
         with ui.row().classes("gap-2"):
             if prep.runnable and ex.show_result:
-                ui.button(ctx.t("example.run"), icon="replay", on_click=rerun).props("dense outline size=sm")
+                st_button(ctx.t("example.run"), "replay", rerun)
             if ex.engines != []:            # display-only examples (DCL …) cannot run anywhere on this site
-                ui.button(ctx.t("example.edit"), icon="edit", on_click=edit).props("dense outline size=sm")
+                st_button(ctx.t("example.edit"), "edit", edit)
             # Tables opens the editor too (a click in the list inserts a name into it)
             tools = CardTools(ctx, card, ex.sql,
                               before_tables=(lambda: edit() if state["editor"] is None else None)
@@ -171,7 +172,7 @@ def _render_scenario(ctx: PageContext, prep: PreparedExample) -> None:
                 TwoSessionConsole(ctx, steps_sql(ex.steps, "A"), steps_sql(ex.steps, "B"))
         state["open"] = not state["open"]
 
-    ui.button(ctx.t("tx.try"), icon="splitscreen", on_click=toggle).props("dense outline size=sm")
+    st_button(ctx.t("tx.try"), "splitscreen", toggle)
     if ex.after:
         render_markdown(ctx.tr(ex.after))
     render_boxes(ctx, ex.boxes)

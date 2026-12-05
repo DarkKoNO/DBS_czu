@@ -30,7 +30,10 @@ obrázky slidů v `data/slides/` (notace diagramů je jen na obrázcích).
 - `pytest`, kontrola v prohlížeči (světlý i tmavý režim, > 1440 px, úzké okno);
 - `docs/STATUS.md` (souhrn + tabulka z `tools/content_report.py`), `docs/ARCHITECTURE.md` (nový diagram),
   `docs/CONTENT.md` (formát diagramu);
-- věcné chyby ve slidech do `docs/CONTENT_PLAN.md`, kap. 5, a říct vyučujícímu;
+- věcné chyby ve slidech: v obsahu aplikace je rovnou oprav, zapiš do `docs/CONTENT_PLAN.md`, kap. 5, a doplň
+  je do dokumentu pro autora slidů [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj)
+  (tabulka: snímek, co je na snímku, problém, návrh opravy, závažnost; aktualizuj souhrn); vyučujícímu je vypiš;
+- nová tlačítka na stránce jen přes `app/ui/buttons.py` (`st_button`), ať mají jednotný vzhled;
 - commit a push;
 - přepiš tento soubor na zadání **fáze 4** podle `docs/CONTENT_PLAN.md` (staré zadání přesuň do
   `docs/history/`).

@@ -17,6 +17,7 @@ from ..db.engine import dataset_of
 from ..ra.from_sql import SqlToRaError, convert
 from ..state import AppState
 from . import mydb
+from .buttons import st_button
 from .erd import only_dataset
 from .layout import fav_star_html, frame
 from .ra_editor import RaEditor
@@ -43,11 +44,11 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
             views = {"": ctx.t("db.all_datasets")} | {n: ds.text("title", ctx.lang)
                                                        for n, ds in datasets.load().items()}
             view_select = ui.select(views, value=DATASET[mode["value"]], label=ctx.t("db.dataset"))                 .props("dense outlined").classes("w-40")
-            reload_btn = ui.button(ctx.t("mydb.reload"), icon="restart_alt",
-                                   on_click=lambda: mydb.reload_dialog(ctx).open())                 .props("outline dense no-caps color=negative")
+            reload_btn = st_button(ctx.t("mydb.reload"), "restart_alt",
+                                   lambda: mydb.reload_dialog(ctx).open(), kind="negative")
             reload_btn.set_visibility(ctx.db_choice == "mine")
-            erd_btn = ui.button("ERD", icon="schema", on_click=lambda: ctx.windows.open_erd())
-            erd_btn.props("dense outline no-caps").tooltip(ctx.t("card.erd_hint"))
+            erd_btn = st_button("ERD", "schema", lambda: ctx.windows.open_erd())
+            erd_btn.tooltip(ctx.t("card.erd_hint"))
         info = ui.label("").classes("text-grey-8")
 
         with ui.row().classes("w-full no-wrap items-start gap-3 pg-layout"):
@@ -130,7 +131,7 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
             await ra_editor.run()
 
         with sql_editor.buttons:
-            ui.button(ctx.t("sql2ra.button"), icon="swap_horiz", on_click=to_ra).props("dense outline no-caps")                 .tooltip(ctx.t("sql2ra.button_hint"))
+            st_button(ctx.t("sql2ra.button"), "swap_horiz", to_ra)                 .tooltip(ctx.t("sql2ra.button_hint"))
         sql_editor.after_run = lambda results, error: ctx.storage.__setitem__("playground_sql", sql_editor.value)
         ra_editor.after_run = lambda results, error: ctx.storage.__setitem__("playground_ra", ra_editor.value)
         ctx.on_change(lambda: background_tasks.create(draw_schema()))
