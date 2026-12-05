@@ -11,6 +11,7 @@ from ..content.model import TableSpec, Topic
 from ..db.engine import strip_marks
 from ..tables import PreparedExample, TableData
 from .boxes import render_boxes, render_markdown
+from .card_tools import CardTools
 from .erd import erd_tables_attr
 from .context import PageContext
 from .result_table import render_table
@@ -63,7 +64,7 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
     ex = prep.example
     # the data model highlights the tables of the example while its editor ("Edit and run") is active
     card_props = f'flat bordered data-erd-tables="{erd_tables_attr(ex.sql)}"'
-    with ui.card().props(card_props).classes("st-card st-card-example w-full gap-1"):
+    with ui.card().props(card_props).classes("st-card st-card-example w-full gap-1") as card:
         badge = ctx.t("example.title", n=number)
         if ex.title:
             card_head(badge, html.escape(ctx.tr(ex.title)))
@@ -143,6 +144,11 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
                 ui.button(ctx.t("example.run"), icon="replay", on_click=rerun).props("dense outline size=sm")
             if ex.engines != []:            # display-only examples (DCL …) cannot run anywhere on this site
                 ui.button(ctx.t("example.edit"), icon="edit", on_click=edit).props("dense outline size=sm")
+            # Tables opens the editor too (a click in the list inserts a name into it)
+            tools = CardTools(ctx, card, ex.sql,
+                              before_tables=(lambda: edit() if state["editor"] is None else None)
+                              if ex.engines != [] else None)
+            tools.buttons()
         if ex.after:
             render_markdown(ctx.tr(ex.after))
         render_boxes(ctx, ex.boxes)

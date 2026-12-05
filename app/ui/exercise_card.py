@@ -12,6 +12,7 @@ from ..db.engine import strip_marks
 from ..tables import TableData
 from .boxes import render_markdown
 from .context import PageContext
+from .card_tools import CardTools
 from .erd import erd_tables_attr
 from .example_card import card_head, not_runnable_text, task_bar
 from .result_table import error_html, table_html
@@ -26,7 +27,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
     runnable = ex.engines is None or ctx.engine.name in ex.engines
     # the data model highlights the tables of the exercise while its editor is active
     card_props = f'flat bordered data-erd-tables="{erd_tables_attr(ex.solution)}"'
-    with ui.card().props(card_props).classes("st-card st-card-exercise w-full gap-1"):
+    with ui.card().props(card_props).classes("st-card st-card-exercise w-full gap-1") as card:
         with card_head(title or ctx.t("exercise.title", n=number)):
             ui.space()
             status = ui.label().classes("text-sm")
@@ -112,6 +113,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                 if ex.note:
                     render_markdown(ctx.tr(ex.note))
 
+        tools = CardTools(ctx, card, ex.solution)
         with editor.buttons:
             ui.button(ctx.t("exercise.check"), icon="task_alt", on_click=do_check) \
                 .props("color=positive dense" + ("" if runnable else " disable"))
@@ -119,3 +121,4 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                 ui.button(ctx.t("exercise.hint"), icon="lightbulb", on_click=lambda: toggle("hint"))                     .props("dense outline")
             ui.button(ctx.t("exercise.solution"), icon="visibility", on_click=lambda: toggle("solution")) \
                 .props("dense outline")
+            tools.buttons()

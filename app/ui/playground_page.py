@@ -18,7 +18,7 @@ from ..ra.from_sql import SqlToRaError, convert
 from ..state import AppState
 from . import mydb
 from .erd import only_dataset
-from .layout import frame
+from .layout import fav_star_html, frame
 from .ra_editor import RaEditor
 from .result_table import error_html
 from .schema_panel import schema_html
@@ -34,7 +34,7 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
     with frame(state, active="playground", crumbs=["Playground"], title="Playground") as ctx:
         ctx.erd_dataset = DATASET[mode["value"]]
         ctx.db_choice = "teaching" if ctx.storage.get("playground_db") == "teaching" else "mine"
-        ui.html(f"<h1>{ctx.t('playground.title')}</h1>", sanitize=False)
+        ui.html(f"<h1>{ctx.t('playground.title')}{fav_star_html(ctx, 'playground')}</h1>", sanitize=False)
         with ui.row().classes("items-center gap-4 w-full"):
             toggle = ui.toggle({"sql": ctx.t("playground.mode_sql"), "ra": ctx.t("playground.mode_ra")},
                                value=mode["value"]).props("dense no-caps")
@@ -46,6 +46,8 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
             reload_btn = ui.button(ctx.t("mydb.reload"), icon="restart_alt",
                                    on_click=lambda: mydb.reload_dialog(ctx).open())                 .props("outline dense no-caps color=negative")
             reload_btn.set_visibility(ctx.db_choice == "mine")
+            erd_btn = ui.button("ERD", icon="schema", on_click=lambda: ctx.windows.open_erd())
+            erd_btn.props("dense outline no-caps").tooltip(ctx.t("card.erd_hint"))
         info = ui.label("").classes("text-grey-8")
 
         with ui.row().classes("w-full no-wrap items-start gap-3 pg-layout"):

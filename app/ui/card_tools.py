@@ -1,0 +1,73 @@
+"""Buttons "Tables" and "ERD" of an example / exercise card.
+
+Tables: a column with the list of tables and columns on the left side of the card (the content of the card
+moves to the right); a click on a name inserts it into the editor of the same card (theme.JS stInsertName).
+ERD: the floating data model window with the tables of the card highlighted.
+"""
+from __future__ import annotations
+
+import json
+from typing import Callable
+
+from nicegui import run, ui
+
+from ..db.engine import dataset_of
+from .context import PageContext
+from .erd import only_dataset, tables_in
+from .schema_panel import schema_html
+
+
+class CardTools:
+    def __init__(self, ctx: PageContext, card: ui.card, sql: str, *, keep_first: int = 1,
+                 before_tables: Callable[[], None] | None = None):
+        """card: the card element (its children after the first keep_first ones move into the right column);
+        sql: the SQL / RA of the card (its tables are highlighted, its dataset is listed)."""
+        self.ctx = ctx
+        self.card = card
+        self.keep_first = keep_first
+        self.tables = tables_in(sql)
+        self.dataset = next((d for d in (dataset_of(t) for t in self.tables) if d), None) or ctx.erd_dataset
+        self.before_tables = before_tables
+        self.side = None
+        self.main = None
+
+    def buttons(self) -> None:
+        """The two buttons (in the current container, e.g. next to Run)."""
+        ctx = self.ctx
+        self.tables_btn = ui.button(ctx.t("card.tables"), icon="view_list", on_click=self.toggle_tables) \
+            .props("dense outline no-caps").tooltip(ctx.t("card.tables_hint"))
+        ui.button("ERD", icon="schema", on_click=self.open_erd).props("dense outline no-caps") \
+            .tooltip(ctx.t("card.erd_hint"))
+
+    def _layout(self) -> None:
+        """Split the card into the side column and the main column (on the first use only)."""
+        if self.main is not None:
+            return
+        children = list(self.card.default_slot.children)[self.keep_first:]
+        with self.card:
+            row = ui.row().classes("w-full no-wrap items-start gap-3 card-layout")
+        with row:
+            self.side = ui.html("", sanitize=False).classes("card-schema")
+            self.side.set_visibility(False)
+            self.main = ui.column().classes("card-main gap-1")
+        for child in children:
+            child.move(self.main)
+
+    async def toggle_tables(self) -> None:
+        self._layout()
+        if self.side.visible:
+            self.side.set_visibility(False)
+            self.tables_btn.props(remove="unelevated").props("outline")
+            return
+        if self.before_tables:
+            self.before_tables()           # e.g. open the editor of an example
+        infos = await run.io_bound(self.ctx.engine.tables, self.ctx.sandbox)
+        self.side.content = schema_html(self.ctx, only_dataset(infos, self.dataset), first=self.dataset)
+        self.side.set_visibility(True)
+        self.tables_btn.props(remove="outline").props("unelevated")
+
+    async def open_erd(self) -> None:
+        ctx = self.ctx
+        ctx.erd_dataset = self.dataset
+        ui.run_javascript(f"window.stErdSetActive && stErdSetActive({json.dumps(self.tables)})")
+        await ctx.windows.open_erd()

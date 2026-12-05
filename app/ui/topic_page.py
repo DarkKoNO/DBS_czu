@@ -12,7 +12,7 @@ from .boxes import render_boxes, render_markdown
 from .erd import render_erd
 from .example_card import render_example
 from .exercise_card import render_exercise
-from .layout import frame
+from .layout import fav_star_html, frame
 
 
 async def topic_page(state: AppState, topic_id: str) -> None:
@@ -27,7 +27,7 @@ async def topic_page(state: AppState, topic_id: str) -> None:
     section = state.content.section_of(group)
     crumbs = ([_tr(state, section.title)] if section and section.title else []) +         [_tr(state, group.title), _tr(state, item.title)]
     with frame(state, active=topic_id, crumbs=crumbs, title=_tr(state, title)) as ctx:
-        ui.html(f"<h1>{html.escape(ctx.tr(title))}</h1>", sanitize=False)
+        ui.html(f"<h1>{html.escape(ctx.tr(title))}{fav_star_html(ctx, topic_id)}</h1>", sanitize=False)
         if topic is None:
             with ui.card().props("flat bordered").classes("w-full"):
                 ui.label(ctx.t("topic.coming")).classes("text-lg")
@@ -43,7 +43,9 @@ async def topic_page(state: AppState, topic_id: str) -> None:
         if topic.lecture:
             ui.label(ctx.t("topic.lecture", ref=topic.lecture)).classes("page-subtitle")
         ctx.erd_dataset = topic.dataset
-        if topic.show_erd:
+        # the data model is opened from each example / exercise (button ERD); the panel stays only on the pages
+        # about the database itself (erd_expanded: true)
+        if topic.show_erd and topic.erd_expanded:
             render_erd(ctx, expanded=topic.erd_expanded, dataset=topic.dataset)
         if topic.overview:
             render_overview(ctx, topic.overview)

@@ -36,9 +36,25 @@ def _all_langs(text) -> str:
     return str(text or "")
 
 
-def _menu_item_html(ctx: PageContext, it, active: str | None, show_checks: bool, extra: str = "") -> str:
-    classes = "menu-item"
-    if it.id == active:
+def _star(ctx: PageContext, item_id: str, cls: str) -> str:
+    """Favorite star (☆ / ★); a click toggles it everywhere on the page (stFav in theme.JS)."""
+    on = item_id in ctx.favorites
+    tip = ctx.t("fav.remove" if on else "fav.add")
+    return (f'<span class="{cls}{" on" if on else ""}" data-fav="{html.escape(item_id, quote=True)}" role="button" '
+            f'title="{html.escape(tip, quote=True)}" onclick="stFav(event, this.dataset.fav)">{"★" if on else "☆"}</span>')
+
+
+def fav_star_html(ctx: PageContext, item_id: str | None) -> str:
+    """The star after the main heading of a page (empty for pages that are not in the menu)."""
+    if not item_id or ctx.content.item(item_id) is None:
+        return ""
+    return _star(ctx, item_id, "h1-fav")
+
+
+def _menu_item_html(ctx: PageContext, it, active: str | None, show_checks: bool, extra: str = "",
+                    copy: bool = False) -> str:
+    classes = "menu-item" + (" fav-copy" if copy else "")
+    if it.id == active and not copy:
         classes += " active"
     if it.status == "coming":
         classes += " coming"
@@ -51,8 +67,23 @@ def _menu_item_html(ctx: PageContext, it, active: str | None, show_checks: bool,
     elif show_checks and _topic_done(ctx, it.topic):
         tail = '<span class="menu-check">✓</span>'
     search = html.escape(_norm(_all_langs(it.title) + " " + it.id + " " + extra), quote=True)
-    return (f'<a class="{classes}" href="{html.escape(it.url, quote=True)}" data-s="{search}">'
-            f'<span class="mi-label">{label}</span>{tail}</a>')
+    return (f'<a class="{classes}" href="{html.escape(it.url, quote=True)}" data-s="{search}" '
+            f'data-id="{html.escape(it.id, quote=True)}">'
+            f'<span class="mi-label">{label}</span>{tail}{_star(ctx, it.id, "mi-fav")}</a>')
+
+
+def _favorites_html(ctx: PageContext, active: str | None) -> str:
+    """Favorites on top of the menu (copies of the menu items, in the order they were added)."""
+    items = []
+    for fid in ctx.favorites:
+        found = ctx.content.item(fid)
+        if found:
+            items.append(_menu_item_html(ctx, found[1], active, True, "", copy=True))
+    return (f'<div class="mnav-fav" data-add="{html.escape(ctx.t("fav.add"), quote=True)}" '
+            f'data-remove="{html.escape(ctx.t("fav.remove"), quote=True)}">'
+            f'<div class="mnav-fav-title">★ {html.escape(ctx.t("fav.title"))}</div>'
+            f'<div class="mnav-fav-list">{"".join(items)}</div>'
+            f'<div class="mnav-fav-empty"{" hidden" if items else ""}>{html.escape(ctx.t("fav.empty"))}</div></div>')
 
 
 def _menu(ctx: PageContext, active: str | None) -> None:
@@ -61,7 +92,8 @@ def _menu(ctx: PageContext, active: str | None) -> None:
     show_checks = True              # local: data/progress.json, web: progress of the account
     parts = [f'<input class="mnav-filter" type="search" placeholder="{html.escape(ctx.t("menu.filter"), quote=True)}" '
              f'oninput="stMenuFilter(this)" onkeydown="stMenuKey(event, this)" aria-label="{html.escape(ctx.t("menu.filter"))}">',
-             f'<div class="mnav-none" hidden>{html.escape(ctx.t("menu.no_match"))}</div>']
+             f'<div class="mnav-none" hidden>{html.escape(ctx.t("menu.no_match"))}</div>',
+             _favorites_html(ctx, active), '<div class="mnav-tree">']
     for section in ctx.content.sections:
         sec_active = any(it.id == active for g in section.groups for it in g.items)
         sec_text = _norm(_all_langs(section.title))
@@ -82,6 +114,7 @@ def _menu(ctx: PageContext, active: str | None) -> None:
             continue
         parts.append(f'<details class="mnav-sec" data-key="s:{html.escape(section.id)}"{" open" if sec_active else ""}>'
                      f'<summary>{html.escape(ctx.tr(section.title))}</summary>{"".join(inner)}</details>')
+    parts.append("</div>")
     ui.html(f'<nav class="mnav">{"".join(parts)}</nav>', sanitize=False).classes("w-full")
     ui.timer(0.05, lambda: ui.run_javascript("stMenuRestore()"), once=True)
 
@@ -100,6 +133,13 @@ def _user_menu(ctx: PageContext) -> None:
     btn.tooltip(ctx.t("nav.account"))
 
 
+def _fav_args(args) -> tuple[str, bool]:
+    a = args[0] if isinstance(args, list) and args else args
+    if not isinstance(a, dict):
+        return "", False
+    return str(a.get("id") or ""), bool(a.get("on"))
+
+
 @contextmanager
 def frame(state: AppState, active: str | None = None, crumbs: list[str] | None = None,
           title: str | None = None) -> Iterator[PageContext]:
@@ -115,9 +155,6 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
         ui.link(app_title, "/").classes("text-white text-lg font-bold no-underline whitespace-nowrap")
         if crumbs:
             ui.label(" › ".join(crumbs)).classes("text-white opacity-80 text-sm gt-xs ellipsis")
-        ui.button(ctx.t("erd.show"), icon="schema", on_click=lambda: ctx.windows.open_erd()) \
-            .props("outline no-caps dense color=white").classes("px-2 erd-btn") \
-            .tooltip(ctx.t("erd.show_tooltip"))
         ctx.header_slot = ui.row().classes("items-center gap-2")   # page-specific buttons
         ui.space()
         search = ui.input(placeholder=ctx.t("search.placeholder")).props(
@@ -152,7 +189,8 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
 
     ctx.windows = TableWindows(ctx)
     from .erd import save_user_positions
-    ui.on("erd_pos", lambda e: save_user_positions(ctx, e.args))        # tables moved in the data model
+    ui.on("erd_pos", lambda e: save_user_positions(ctx, e.args))
+    ui.on("fav_toggle", lambda e: ctx.set_favorite(*_fav_args(e.args)))  # star in the menu / at a heading        # tables moved in the data model
     ui.on("table_click", lambda e: ctx.windows.open(e.args if isinstance(e.args, str) else
                                                       (e.args[0] if e.args else "")))
     if state.engine_error:

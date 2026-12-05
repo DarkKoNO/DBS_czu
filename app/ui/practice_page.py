@@ -10,7 +10,7 @@ from ..content.model import Exercise, Group, Topic
 from ..state import AppState
 from .context import PageContext
 from .exercise_card import render_exercise
-from .layout import frame
+from .layout import fav_star_html, frame
 
 ALL = "_all"
 TEST_SIZES = (5, 10, 15, 20)
@@ -39,8 +39,8 @@ def _frame(state: AppState, item_id: str):
     return frame(state, active=item_id, crumbs=crumbs, title=crumbs[-1])
 
 
-def _page_title(ctx: PageContext, key: str) -> None:
-    ui.html(f"<h1>{html.escape(ctx.t(key))}</h1>", sanitize=False)
+def _page_title(ctx: PageContext, key: str, item_id: str) -> None:
+    ui.html(f"<h1>{html.escape(ctx.t(key))}{fav_star_html(ctx, item_id)}</h1>", sanitize=False)
 
 
 def _topic_heading(ctx: PageContext, topic: Topic, solved: int, total: int) -> None:
@@ -51,7 +51,7 @@ def _topic_heading(ctx: PageContext, topic: Topic, solved: int, total: int) -> N
 
 async def all_exercises_page(state: AppState) -> None:
     with _frame(state, "all-exercises") as ctx:
-        _page_title(ctx, "practice.all_title")
+        _page_title(ctx, "practice.all_title", "all-exercises")
         ui.label(ctx.t("practice.all_info")).classes("text-grey-8")
         groups = _groups_with_exercises(ctx)
         solved_ids = ctx.progress.solved_ids()
@@ -109,7 +109,7 @@ async def all_exercises_page(state: AppState) -> None:
 
 async def mixed_test_page(state: AppState) -> None:
     with _frame(state, "mixed-test") as ctx:
-        _page_title(ctx, "practice.test_title")
+        _page_title(ctx, "practice.test_title", "mixed-test")
         ui.label(ctx.t("practice.test_info")).classes("text-grey-8")
         groups = _groups_with_exercises(ctx)
         pool = {ex.id: (g, t, ex) for g, topics in groups for t in topics for ex in t.exercises

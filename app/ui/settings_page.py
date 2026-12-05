@@ -10,7 +10,7 @@ from .. import __version__, i18n, tables
 from ..db.engine import SQLError
 from ..state import AppState, build_engine
 from . import mydb
-from .layout import frame
+from .layout import fav_star_html, frame
 
 
 def confirm(ctx, text: str, action: Callable[[], Awaitable[None] | None], danger: bool = True) -> None:
@@ -39,7 +39,7 @@ def section(title: str):
 async def settings_page(state: AppState) -> None:
     with frame(state, active="settings", crumbs=["Settings"], title="Settings") as ctx:
         cfg = state.config
-        ui.html(f"<h1>{ctx.t('settings.title')}</h1>", sanitize=False)
+        ui.html(f"<h1>{ctx.t('settings.title')}{fav_star_html(ctx, 'settings')}</h1>", sanitize=False)
 
         if ctx.is_web:      # account: who is logged in, links to the account page and the user list
             with section(ctx.t("account.title")):

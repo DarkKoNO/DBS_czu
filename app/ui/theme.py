@@ -169,6 +169,17 @@ body.body--dark .mnav-sec > summary { color: #9cc3ea; }
 .mnav-sec > .menu-item { padding-left: 1.95em; font-weight: 600; }   /* a group with one page */
 .mnav-count { margin-left: auto; font-size: .72em; font-weight: 400; color: #999; }
 .mnav .menu-item .mi-label { flex: 1 1 auto; }
+/* favorites: the star appears on hover at the end of the row */
+.mi-fav { margin-left: auto; padding: 0 .15em; color: #C9A400; visibility: hidden; cursor: pointer; font-size: 1.05em; line-height: 1; }
+.menu-item .menu-check ~ .mi-fav, .menu-item .coming-badge ~ .mi-fav { margin-left: .2em; }
+.menu-item:hover .mi-fav { visibility: visible; }
+.mi-fav:hover, .h1-fav:hover { transform: scale(1.2); }
+.mnav-fav { margin: 0 0 .4em; padding: .2em 0 .35em; border-bottom: 1px solid rgba(127,127,127,.25); }
+.mnav-fav-title { font-weight: 700; font-size: .92em; color: #9a7d00; padding: .15em .3em; }
+.mnav-fav .menu-item { padding-left: 1.2em; }
+.mnav-fav-empty { font-size: .8em; color: #999; padding: .1em .6em .2em 1.2em; }
+.h1-fav { font-size: .6em; color: #C9A400; cursor: pointer; margin-left: .35em; vertical-align: middle;
+  display: inline-block; transition: transform .1s; }
 
 /* relational algebra */
 .ra-toolbar { display: flex; flex-wrap: wrap; gap: .35em; margin: .1em 0 .2em; }
@@ -219,6 +230,11 @@ body.body--dark .ra-var { color: #9cc3ea; }
 /* playground: schema panel + editors */
 .sql2ra-note { font-size: .85em; background: rgba(46,117,182,.08); border-left: 3px solid #2E75B6; padding: 3px 8px;
   margin-bottom: 4px; border-radius: 3px; }
+.card-layout { align-items: stretch !important; }
+.card-main { flex: 1 1 auto; min-width: 0; }
+.card-schema { width: 230px; flex: 0 0 230px; position: sticky; top: 64px; align-self: flex-start;
+  max-height: calc(100vh - 90px); overflow: auto; }
+@media (max-width: 700px) { .card-layout { flex-wrap: wrap !important; } .card-schema { width: 100%; flex-basis: 100%; position: static; max-height: 260px; } }
 .pg-schema { width: 250px; flex: 0 0 250px; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; }
 .pg-main { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 900px) { .pg-layout { flex-wrap: wrap !important; } .pg-schema { width: 100%; flex-basis: 100%; position: static; max-height: 260px; } }
@@ -338,8 +354,43 @@ JS = r"""
       if (d.querySelector('.menu-item.active')) { d.open = true; return; }
       if (k in st) d.open = st[k];
     });
-    const a = document.querySelector('.mnav .menu-item.active');
-    if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
+    // the current page in the menu tree (not its copy among the favorites) in the middle of the menu
+    const a = document.querySelector('.mnav-tree .menu-item.active');
+    if (!a) return;
+    let sc = a.parentElement;
+    while (sc && sc !== document.body &&
+           !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (sc && sc !== document.body) {
+      const r = a.getBoundingClientRect(), s = sc.getBoundingClientRect();
+      if (r.top < s.top + 40 || r.bottom > s.bottom - 40) sc.scrollTop += (r.top - s.top) - (s.height - r.height) / 2;
+    }
+  };
+  // favorite pages: the star toggles the page everywhere (menu, favorites, heading) and is saved on the server
+  window.stFav = function (ev, id) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    const sel = '[data-fav="' + CSS.escape(id) + '"]';
+    const box = document.querySelector('.mnav-fav');
+    const on = !document.querySelector(sel + '.on');
+    document.querySelectorAll(sel).forEach(function (s) {
+      s.classList.toggle('on', on);
+      s.textContent = on ? '★' : '☆';
+      if (box) s.title = on ? box.dataset.remove : box.dataset.add;
+    });
+    if (box) {
+      const list = box.querySelector('.mnav-fav-list');
+      if (on) {
+        const src = document.querySelector('.mnav-tree a.menu-item[data-id="' + CSS.escape(id) + '"]');
+        if (src) {
+          const c = src.cloneNode(true);
+          c.classList.remove('active'); c.classList.add('fav-copy'); c.hidden = false;
+          list.appendChild(c);
+        }
+      } else {
+        list.querySelectorAll('a[data-id="' + CSS.escape(id) + '"]').forEach(function (x) { x.remove(); });
+      }
+      box.querySelector('.mnav-fav-empty').hidden = list.children.length > 0;
+    }
+    emitEvent('fav_toggle', { id: id, on: on });
   };
   document.addEventListener('toggle', function (e) {
     const d = e.target;
@@ -391,6 +442,11 @@ JS = r"""
     const active = document.activeElement && document.activeElement.closest &&
       document.activeElement.closest('.nicegui-codemirror');
     let host = visible(active) ? active : (visible(lastEditor) ? lastEditor : null);
+    // a click in the table list of an example / exercise card goes to the editor of that card
+    const src = window.event && window.event.target;
+    const card = src && src.closest && src.closest('.st-card');
+    const own = card && card.querySelector('.nicegui-codemirror');
+    if (visible(own)) host = own;
     if (!host) {
       const all = [...document.querySelectorAll('.nicegui-codemirror')].filter(visible);
       const pg = all.filter(function (el) { return el.closest('.pg-main'); });

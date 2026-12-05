@@ -423,3 +423,12 @@ erd_editor.help: |
   - Studenti si mohou tabulky posunout jen pro sebe; tlačítko ↺ v diagramu je vrátí na vaše výchozí rozmístění.
   - Tabulky, které rozmístění nemají (např. vlastní tabulky studentů), se doplní automaticky pod ostatní.
   - Kardinality se odvozují z omezení: strana odkazované tabulky ‖ = právě 1 (cizí klíč NOT NULL nebo součást PK), o| = 0..1; strana tabulky s cizím klíčem o< = 0..N, o| = 0..1 (cizí klíč je celý PK).
+
+# ---- favorites, card buttons
+fav.title: Oblíbené
+fav.add: Přidat do oblíbených (rychlý přístup nahoře v menu)
+fav.remove: Odebrat z oblíbených
+fav.empty: "Hvězdičkou ☆ u položky menu nebo u nadpisu stránky si přidáte stránku sem."
+card.tables: Tabulky
+card.tables_hint: Seznam tabulek a sloupců vlevo – klik vloží název do editoru
+card.erd_hint: Datový model (ERD) v plovoucím okně, tabulky tohoto zadání oranžově

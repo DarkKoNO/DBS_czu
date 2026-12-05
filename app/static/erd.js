@@ -36,6 +36,13 @@
     });
   }
   ['focusin', 'pointerdown'].forEach(t => document.addEventListener(t, editorActivated, true));
+  // the ERD button of a card: highlight its tables
+  window.stErdSetActive = function (tables) {
+    active = (tables || []).slice();
+    document.querySelectorAll('.erd-host').forEach(h => {
+      if (h._model && h._model.mode !== 'edit') { h._model.hl = active.slice(); render(h); }
+    });
+  };
 
   // ------------------------------------------------------------------ automatic layout (Graphviz dot)
   let vizPromise = null;

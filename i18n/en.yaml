@@ -423,3 +423,12 @@ erd_editor.help: |
   - Students can move tables for themselves only; the ↺ button in the diagram restores your default layout.
   - Tables without a position (e.g. the students' own tables) are added automatically below the others.
   - Cardinalities come from the constraints: referenced side ‖ = exactly 1 (FK NOT NULL or part of the PK), o| = 0..1; side with the foreign key o< = 0..N, o| = 0..1 (the FK is the whole PK).
+
+# ---- favorites, card buttons
+fav.title: Favorites
+fav.add: Add to favorites (quick access at the top of the menu)
+fav.remove: Remove from favorites
+fav.empty: "Add a page here with the ☆ star next to a menu item or a page heading."
+card.tables: Tables
+card.tables_hint: List of tables and columns on the left – a click inserts the name into the editor
+card.erd_hint: Data model (ERD) in a floating window, the tables of this task in orange

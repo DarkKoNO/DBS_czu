@@ -73,6 +73,24 @@ class PageContext:
     def reset_sandbox_handle(self) -> None:
         self._my_db = None
 
+    # ------------------------------------------------------------------ favorite pages (stars in the menu)
+    @property
+    def _fav_key(self) -> str:
+        return "favorites" if self.user.account_id is None else f"favorites:{self.user.id}"
+
+    @property
+    def favorites(self) -> list[str]:
+        value = self.storage.get(self._fav_key) or []
+        return [str(x) for x in value] if isinstance(value, list) else []
+
+    def set_favorite(self, item_id: str, on: bool) -> None:
+        if not item_id or self.content.item(item_id) is None:
+            return
+        favs = [f for f in self.favorites if f != item_id]
+        if on:
+            favs.append(item_id)
+        self.storage[self._fav_key] = favs
+
     def t(self, key: str, **params) -> str:
         return i18n.t(key, self.lang, **params)
 
