@@ -98,10 +98,17 @@ class Example:
 
 
 @dataclass
+class QuizOption:
+    text: Text
+    correct: bool = False
+    why: Text | None = None            # why this option is (not) correct, shown after the check
+
+
+@dataclass
 class Exercise:
     id: str
-    task: Text
-    solution: str
+    task: Text                         # quiz: the question
+    solution: str                      # quiz: "" (the correct options are in `options`)
     check: str = "unordered"           # unordered | ordered
     hint: Text | None = None
     note: Text | None = None
@@ -109,6 +116,15 @@ class Exercise:
     engines: list[str] | None = None
     doc_check: bool = True
     language: str = "sql"              # sql | ra: the solution (and the student's answer) is relational algebra
+    type: str = "query"                # query (SQL / RA, checked by running it) | quiz (choose options)
+    options: list[QuizOption] = field(default_factory=list)
+    explanation: Text | None = None    # quiz: explanation of the whole question, shown after the check
+    multiple: bool = False             # quiz: check boxes (choose all correct) instead of radio buttons
+    shuffle: bool = True               # quiz: show the options in random order
+
+    @property
+    def is_quiz(self) -> bool:
+        return self.type == "quiz"
 
 
 @dataclass

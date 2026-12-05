@@ -41,6 +41,7 @@ overview.when: Kdy to použít
 topic.examples: Příklady
 topic.exercises: Cvičení
 topic.exercises_info: Napiš dotaz sám, spusť ho (Ctrl+Enter) a stiskni Zkontrolovat. Pracuješ na vlastní kopii databáze – nic nerozbiješ.
+topic.quiz_info: Vyber odpověď a stiskni Zkontrolovat. U vybraných možností se objeví vysvětlení; když nevíš, Řešení ukáže správné odpovědi.
 
 example.title: "Příklad {n}"
 example.source: Zdroj
@@ -80,6 +81,15 @@ result.error_in: "Chyba v příkazu č. {n}:"
 result.timeout: "Dotaz byl zastaven, protože běžel déle než {s} s."
 
 check.correct: Správně!
+quiz.kind: kvíz
+quiz.choose_one: Vyberte jednu odpověď.
+quiz.choose_all: Vyberte všechny správné odpovědi (může jich být víc).
+quiz.nothing_chosen: Nejdřív vyberte odpověď.
+quiz.wrong: "Není to správně. U vybraných možností je vysvětlení – zkuste to znovu."
+quiz.incomplete: "Vybrané možnosti jsou správné, ale některá správná chybí."
+quiz.retry: Zkusit znovu
+quiz.explanation: Vysvětlení
+quiz.solution_info: "Správné možnosti jsou zelené, čárkovaně ty, které jste nevybrali."
 check.columns: "Jiný počet sloupců ({got} místo {expected})."
 check.order: Správné řádky, ale špatné pořadí.
 check.more_rows: "Máš o {n} řádek/řádky víc, než má být."
@@ -180,7 +190,7 @@ practice.chapters: Kapitoly
 practice.only_unsolved: Jen nevyřešená
 practice.nothing: Žádná cvičení – vše hotovo, nebo změň filtr.
 practice.test_title: Smíšený test
-practice.test_info: Náhodný výběr cvičení z vybraných kapitol. Téma se neprozrazuje – musíš sám poznat, který nástroj SQL použít.
+practice.test_info: Náhodný výběr cvičení a otázek z vybraných kapitol. Téma se neprozrazuje – musíš sám poznat, co použít.
 practice.test_size: Počet otázek
 practice.new_test: Nový test
 practice.test_score: "Správně v tomto testu: {ok} / {n}"

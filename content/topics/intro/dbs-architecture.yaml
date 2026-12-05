@@ -1,0 +1,308 @@
+id: dbs-architecture
+group: intro
+title: {en: "DBS architecture (ANSI/SPARC)", cs: "Architektura DBS (ANSI/SPARC)"}
+tables: [movie]
+lecture: "Lecture -1, slide 8; Lecture 2, slides 3–4; Lecture 11, slides 2, 5"
+
+overview:
+  what:
+    en: "The data of a database can be seen at **three levels**: what a user sees (external), how the whole database is organised logically (conceptual), and how it is stored on the disk (internal / physical). The DBMS itself is made of components that translate our commands down to these levels."
+    cs: "Na data databáze se lze dívat na **třech úrovních**: co vidí uživatel (externí), jak je celá databáze logicky uspořádaná (konceptuální) a jak je uložena na disku (interní / fyzická). Samotný SŘBD se skládá z částí, které naše příkazy převádějí až na tyto úrovně."
+  why:
+    en: "The levels give **data independence**: the storage can change without touching the queries, and the database can grow without breaking the applications. It also explains why we draw a conceptual model before we create tables."
+    cs: "Úrovně zajišťují **nezávislost dat**: uložení se může změnit, aniž by se sahalo na dotazy, a databáze může růst, aniž by se rozbily aplikace. Také vysvětlují, proč nejdřív kreslíme konceptuální model a teprve potom vytváříme tabulky."
+  when:
+    en: "After [What is a database system](/topic/what-is-dbs), before conceptual modelling. The physical level is explained in more detail at the end of the course."
+    cs: "Po stránce [Co je databázový systém](/topic/what-is-dbs), před konceptuálním modelováním. Fyzická úroveň se podrobněji probírá na konci předmětu."
+
+theory:
+  en: |
+    ## Three levels (ANSI/SPARC)
+
+    The standard architecture of a DBMS (ANSI/SPARC, 1975) separates three levels of description (schemas):
+
+    | level | what it describes | who sees it | example in the cinema database |
+    |---|---|---|---|
+    | **external** | the part of the database one group of users needs, in the form they need it | users, applications | the cashier sees only movies and free copies; a view `old_movies` |
+    | **conceptual** (logical) | the whole database: all tables, columns, keys, relationships and constraints – independently of storage | database designer, administrator | the tables `movie`, `copy`, `rental`, `customer` and their keys |
+    | **internal** (physical) | how the data are really stored: files, blocks, indexes, ordering | DBMS, administrator | the file of the table, the B-tree index on `year` |
+
+    There are many external schemas (one per group of users), but only one conceptual and one internal schema.
+    The DBMS translates (maps) a query on an external schema to the conceptual one and that to the physical storage.
+
+    ## Levels of modelling in the lectures
+
+    The lectures look at the same idea from the point of view of **design**:
+
+    | lecture term | what we draw / write | tool |
+    |---|---|---|
+    | **conceptual model** (analytical view) | the reality: entities, attributes, relationships – no tables yet, independent of the future implementation | E-R diagram, UML class diagram |
+    | **database (logical) schema** | the model of the chosen database type – for us relations (tables), keys, foreign keys | relational schema, `CREATE TABLE` |
+    | **physical view** | files of the DBMS and blocks of the operating system | the DBMS, the administrator |
+
+    ## Data independence
+
+    - **Logical independence** – the conceptual schema may change (a new table, a new column) and the external
+      views and applications that do not need the change keep working. A view `old_movies` still returns the same
+      rows after a new column is added to `movie`.
+    - **Physical independence** – the storage may change (a new index, a different file organisation, a new disk)
+      and the conceptual schema and the queries stay the same. A query runs faster after `CREATE INDEX`, but its
+      text and its result do not change.
+
+    Physical independence is achieved almost completely by relational DBMSs; logical independence only partly
+    (removing a column that a view uses breaks the view).
+
+    ## Users and components of a DBMS
+
+    | user | how they work with the DBMS |
+    |---|---|
+    | **administrator** (DBA) | DDL commands (structure) and privilege commands (GRANT, REVOKE), backup, tuning |
+    | **user** (analyst) | writes queries (SELECT) directly |
+    | **programmer** | writes applications; SQL is embedded in a programming language (application interface) |
+    | **naive user** | only uses a finished application (an e-shop, a school register) and does not know SQL |
+
+    Inside the DBMS (Lecture -1, slide 8):
+
+    | component | task |
+    |---|---|
+    | DDL compiler | processes `CREATE`, `ALTER`, `DROP` and writes the result into the **metadata** (data dictionary) |
+    | DML compiler | translates a query into an execution plan; it reads the metadata (which tables and columns exist) |
+    | precompiler of embedded DML | extracts SQL from the program code of an application |
+    | query evaluator | executes the plan; it uses **statistics** (sizes of tables) to choose the fastest way |
+    | buffer manager | keeps the blocks that are needed in the memory and writes changed blocks back |
+    | file manager | reads and writes the files on the disk: **application data**, **indexes**, metadata, statistics |
+    | transaction manager | takes care of transactions: concurrent users, COMMIT / ROLLBACK, recovery after a failure |
+
+    The **data dictionary** (metadata, system catalog) is a part of the database. In SQL you can read it like
+    ordinary tables – see [System catalog](/topic/catalog). The server also keeps a **transaction journal**
+    (redo and undo logs) from which it recovers after a failure.
+
+    ## Two-tier and multi-tier architecture
+
+    - **Two-tier (client–server):** the client (a desktop application, a SQL console) connects directly to the
+      database server and sends SQL. Simple, but every client contains the application logic and needs access to
+      the database.
+    - **Three-tier (multi-tier):** client (web browser) → **application server** (the application logic) →
+      database server. The client does not talk to the database at all; the application server checks the user,
+      composes the SQL and returns only the result. This is how most web applications work.
+
+    This web is an example: your browser → the application in Python (NiceGUI) → SQLite or PostgreSQL.
+  cs: |
+    ## Tři úrovně (ANSI/SPARC)
+
+    Standardní architektura SŘBD (ANSI/SPARC, 1975) odděluje tři úrovně popisu (schémata):
+
+    | úroveň | co popisuje | kdo ji vidí | příklad v databázi Kino |
+    |---|---|---|---|
+    | **externí** | tu část databáze, kterou potřebuje jedna skupina uživatelů, v podobě, jakou potřebuje | uživatelé, aplikace | pokladní vidí jen filmy a volné kopie; pohled `old_movies` |
+    | **konceptuální** (logická) | celou databázi: všechny tabulky, sloupce, klíče, vztahy a omezení – nezávisle na uložení | návrhář databáze, administrátor | tabulky `movie`, `copy`, `rental`, `customer` a jejich klíče |
+    | **interní** (fyzická) | jak jsou data skutečně uložena: soubory, bloky, indexy, uspořádání | SŘBD, administrátor | soubor tabulky, B-strom indexu nad `year` |
+
+    Externích schémat je mnoho (pro každou skupinu uživatelů jedno), konceptuální a interní schéma je jen jedno.
+    SŘBD převádí (mapuje) dotaz nad externím schématem na konceptuální a ten na fyzické uložení.
+
+    ## Úrovně modelování v přednáškách
+
+    Přednášky se na stejnou myšlenku dívají z pohledu **návrhu**:
+
+    | pojem v přednášce | co kreslíme / píšeme | nástroj |
+    |---|---|---|
+    | **konceptuální model** (analytický pohled) | realitu: entity, atributy, vztahy – zatím žádné tabulky, nezávisle na budoucí implementaci | E-R diagram, diagram tříd UML |
+    | **databázové (logické) schéma** | model zvoleného typu databáze – u nás relace (tabulky), klíče, cizí klíče | relační schéma, `CREATE TABLE` |
+    | **fyzický pohled** | soubory SŘBD a bloky operačního systému | SŘBD, administrátor |
+
+    ## Nezávislost dat
+
+    - **Logická nezávislost** – konceptuální schéma se může změnit (nová tabulka, nový sloupec) a externí pohledy
+      a aplikace, které změnu nepotřebují, fungují dál. Pohled `old_movies` vrací stejné řádky i po přidání nového
+      sloupce do `movie`.
+    - **Fyzická nezávislost** – uložení se může změnit (nový index, jiná organizace souborů, nový disk) a konceptuální
+      schéma ani dotazy se nemění. Dotaz po `CREATE INDEX` poběží rychleji, ale jeho text i výsledek zůstanou stejné.
+
+    Fyzickou nezávislost relační SŘBD zajišťují téměř úplně, logickou jen částečně (smazání sloupce, který pohled
+    používá, pohled rozbije).
+
+    ## Uživatelé a části SŘBD
+
+    | uživatel | jak se SŘBD pracuje |
+    |---|---|
+    | **administrátor** (DBA) | příkazy DDL (struktura) a příkazy pro oprávnění (GRANT, REVOKE), zálohování, ladění výkonu |
+    | **uživatel** (analytik) | píše dotazy (SELECT) přímo |
+    | **programátor** | píše aplikace; SQL je vložené do programovacího jazyka (aplikační rozhraní) |
+    | **naivní uživatel** | jen používá hotovou aplikaci (e-shop, školní matriku) a SQL nezná |
+
+    Uvnitř SŘBD (Lecture -1, slide 8):
+
+    | část | úloha |
+    |---|---|
+    | překladač DDL | zpracuje `CREATE`, `ALTER`, `DROP` a výsledek zapíše do **metadat** (datového slovníku) |
+    | překladač DML | převede dotaz na plán vykonání; čte přitom metadata (jaké tabulky a sloupce existují) |
+    | předkompilátor vnořeného DML | vytáhne SQL z programového kódu aplikace |
+    | vyhodnocovač dotazů | vykoná plán; podle **statistik** (velikosti tabulek) volí nejrychlejší cestu |
+    | správce vyrovnávací paměti | drží potřebné bloky v paměti a změněné bloky zapisuje zpět |
+    | správce souborů | čte a zapisuje soubory na disku: **aplikační data**, **indexy**, metadata, statistiky |
+    | správce transakcí | stará se o transakce: souběžné uživatele, COMMIT / ROLLBACK, obnovu po poruše |
+
+    **Datový slovník** (metadata, systémový katalog) je součástí databáze. V SQL ho lze číst jako běžné tabulky –
+    viz [Systémový katalog](/topic/catalog). Server navíc vede **žurnál transakcí** (záznamy redo a undo),
+    ze kterého se po poruše obnovuje.
+
+    ## Dvouvrstvá a vícevrstvá architektura
+
+    - **Dvouvrstvá (klient–server):** klient (desktopová aplikace, konzole SQL) se připojí přímo k databázovému
+      serveru a posílá SQL. Jednoduché, ale každý klient obsahuje aplikační logiku a potřebuje přístup do databáze.
+    - **Třívrstvá (vícevrstvá):** klient (webový prohlížeč) → **aplikační server** (aplikační logika) → databázový
+      server. Klient s databází vůbec nemluví; aplikační server ověří uživatele, sestaví SQL a vrátí jen výsledek.
+      Tak funguje většina webových aplikací.
+
+    Příkladem je i tento web: tvůj prohlížeč → aplikace v Pythonu (NiceGUI) → SQLite nebo PostgreSQL.
+
+boxes:
+  - type: remember
+    text:
+      en: "**External** – what one user sees (many schemas). **Conceptual** – the whole database logically (one schema). **Internal** – how it is stored (one schema). Logical independence = the conceptual schema may change; physical independence = the storage may change."
+      cs: "**Externí** – co vidí jeden uživatel (mnoho schémat). **Konceptuální** – celá databáze logicky (jedno schéma). **Interní** – jak je uložena (jedno schéma). Logická nezávislost = může se měnit konceptuální schéma; fyzická nezávislost = může se měnit uložení."
+  - type: warning
+    text:
+      en: "The word *conceptual* has two meanings. In ANSI/SPARC the **conceptual level** is the logical description of the whole database (tables). In design, the **conceptual model** is the E-R diagram drawn **before** any tables. Read from the context which one is meant."
+      cs: "Slovo *konceptuální* má dva významy. V ANSI/SPARC je **konceptuální úroveň** logický popis celé databáze (tabulky). V návrhu je **konceptuální model** E-R diagram nakreslený **před** jakýmikoli tabulkami. Z kontextu poznáš, který je myšlen."
+
+examples:
+  - id: dbs-architecture-external
+    doc_check: false
+    title: {en: "External level: a view", cs: "Externí úroveň: pohled"}
+    task:
+      en: "A view is an external schema: a group of users sees only old movies and only two columns, as if it were a table of its own."
+      cs: "Pohled je externí schéma: skupina uživatelů vidí jen staré filmy a jen dva sloupce, jako by to byla samostatná tabulka."
+    sql: |
+      CREATE VIEW old_movies AS
+      SELECT name_m, year
+      FROM movie
+      WHERE year < 1940;
+
+      SELECT * FROM {{y|old_movies}};
+    after:
+      en: "If a new column is added to `movie`, the view and the applications that use it do not notice – **logical independence**. More in [CREATE VIEW](/topic/views)."
+      cs: "Když se do `movie` přidá nový sloupec, pohled ani aplikace, které ho používají, si toho nevšimnou – **logická nezávislost**. Více v [CREATE VIEW](/topic/views)."
+
+  - id: dbs-architecture-physical
+    doc_check: false
+    title: {en: "Internal level: an index", cs: "Interní úroveň: index"}
+    task:
+      en: "An index changes only how the data are stored and searched. The query and its result stay the same – **physical independence**."
+      cs: "Index mění jen to, jak jsou data uložena a hledána. Dotaz ani jeho výsledek se nemění – **fyzická nezávislost**."
+    sql: |
+      CREATE INDEX movie_year_ix ON movie (year);
+
+      SELECT name_m, year FROM movie WHERE year < 1940;
+    after:
+      en: "The same SELECT without the index gives the same rows; with thousands of rows it would only be slower. More in [CREATE INDEX](/topic/indexes)."
+      cs: "Stejný SELECT bez indexu vrátí tytéž řádky; při tisících řádků by byl jen pomalejší. Více v [CREATE INDEX](/topic/indexes)."
+
+exercises:
+  - id: dbs-architecture-quiz-view
+    type: quiz
+    question:
+      en: "To which level of the ANSI/SPARC architecture does a view (`CREATE VIEW`) for one group of users belong?"
+      cs: "Do které úrovně architektury ANSI/SPARC patří pohled (`CREATE VIEW`) pro jednu skupinu uživatelů?"
+    shuffle: false
+    options:
+      - text: {en: "external", cs: "externí"}
+        correct: true
+        why: {en: "It shows the part of the database these users need, in the form they need.", cs: "Ukazuje tu část databáze, kterou tito uživatelé potřebují, v podobě, jakou potřebují."}
+      - text: {en: "conceptual", cs: "konceptuální"}
+        why: {en: "The conceptual level is the whole database (all base tables), not a view for one group.", cs: "Konceptuální úroveň je celá databáze (všechny základní tabulky), ne pohled pro jednu skupinu."}
+      - text: {en: "internal", cs: "interní"}
+        why: {en: "A view stores no data of its own – it is a stored query, not a way of storage.", cs: "Pohled neukládá vlastní data – je to uložený dotaz, ne způsob uložení."}
+    explanation:
+      en: "Views are the typical tool of the external level: many views, one conceptual schema."
+      cs: "Pohledy jsou typický nástroj externí úrovně: mnoho pohledů, jedno konceptuální schéma."
+
+  - id: dbs-architecture-quiz-independence
+    type: quiz
+    question:
+      en: "The administrator creates an index on `rental(customer_n)`. The queries of the application do not change, they only run faster. Which property is it?"
+      cs: "Administrátor vytvoří index nad `rental(customer_n)`. Dotazy aplikace se nezmění, jen běží rychleji. O jakou vlastnost jde?"
+    options:
+      - text: {en: "physical data independence", cs: "fyzická nezávislost dat"}
+        correct: true
+        why: {en: "The storage changed, the conceptual schema and the queries did not.", cs: "Změnilo se uložení, konceptuální schéma ani dotazy ne."}
+      - text: {en: "logical data independence", cs: "logická nezávislost dat"}
+        why: {en: "That would be a change of the conceptual schema (new table or column) hidden from the views.", cs: "To by byla změna konceptuálního schématu (nová tabulka nebo sloupec) skrytá před pohledy."}
+      - text: {en: "referential integrity", cs: "referenční integrita"}
+        why: {en: "That is about foreign keys pointing to existing rows, not about storage.", cs: "Ta se týká cizích klíčů odkazujících na existující řádky, ne uložení."}
+    explanation:
+      en: "Physical independence: the internal level may change without touching the conceptual and external levels."
+      cs: "Fyzická nezávislost: interní úroveň se může změnit, aniž by se sahalo na konceptuální a externí úroveň."
+
+  - id: dbs-architecture-quiz-internal
+    type: quiz
+    question:
+      en: "What belongs to the **internal (physical)** level?"
+      cs: "Co patří na **interní (fyzickou)** úroveň?"
+    options:
+      - text: {en: "the files and blocks in which the rows of a table are stored", cs: "soubory a bloky, ve kterých jsou uloženy řádky tabulky"}
+        correct: true
+        why: {en: "This is exactly how the data are stored.", cs: "Přesně to je způsob uložení dat."}
+      - text: {en: "the B-tree index on a column", cs: "B-strom indexu nad sloupcem"}
+        correct: true
+        why: {en: "An index is a storage structure for faster search.", cs: "Index je úložná struktura pro rychlejší hledání."}
+      - text: {en: "the E-R diagram of the cinema", cs: "E-R diagram kina"}
+        why: {en: "That is the conceptual model of the reality, drawn before any implementation.", cs: "To je konceptuální model reality, kreslený před jakoukoli implementací."}
+      - text: {en: "the list of tables and their columns", cs: "seznam tabulek a jejich sloupců"}
+        why: {en: "That is the conceptual (logical) schema.", cs: "To je konceptuální (logické) schéma."}
+    explanation:
+      en: "Internal level = storage: files, blocks, indexes, the order of rows. Users and queries do not see it."
+      cs: "Interní úroveň = uložení: soubory, bloky, indexy, pořadí řádků. Uživatelé ani dotazy ji nevidí."
+
+  - id: dbs-architecture-quiz-users
+    type: quiz
+    question:
+      en: "Which user typically works with DDL commands and with privileges (GRANT, REVOKE)?"
+      cs: "Který uživatel typicky pracuje s příkazy DDL a s oprávněními (GRANT, REVOKE)?"
+    options:
+      - text: {en: "the database administrator", cs: "administrátor databáze"}
+        correct: true
+        why: {en: "The administrator manages the structure and decides who may do what.", cs: "Administrátor spravuje strukturu a rozhoduje, kdo smí co."}
+      - text: {en: "the naive user", cs: "naivní uživatel"}
+        why: {en: "They only use a finished application and do not write SQL.", cs: "Jen používá hotovou aplikaci a SQL nepíše."}
+      - text: {en: "the programmer", cs: "programátor"}
+        why: {en: "They mostly embed DML (queries, changes) into the application.", cs: "Do aplikace vkládá hlavně DML (dotazy, změny)."}
+    explanation:
+      en: "In the DBMS architecture the administrator sends DDL commands (to the DDL compiler, which writes the metadata) and privilege commands."
+      cs: "V architektuře SŘBD posílá administrátor příkazy DDL (překladači DDL, který zapisuje metadata) a příkazy pro oprávnění."
+
+  - id: dbs-architecture-quiz-dictionary
+    type: quiz
+    question:
+      en: "Where does the DBMS find out which columns the table `movie` has, when it translates a query?"
+      cs: "Kde SŘBD zjistí, jaké sloupce má tabulka `movie`, když překládá dotaz?"
+    options:
+      - text: {en: "in the data dictionary (metadata, system catalog)", cs: "v datovém slovníku (metadatech, systémovém katalogu)"}
+        correct: true
+        why: {en: "The DDL compiler wrote it there when the table was created; the DML compiler reads it.", cs: "Zapsal ho tam překladač DDL při vytvoření tabulky; překladač DML ho čte."}
+      - text: {en: "in the transaction journal", cs: "v žurnálu transakcí"}
+        why: {en: "The journal records changes for recovery, not the structure.", cs: "Žurnál zaznamenává změny pro obnovu, ne strukturu."}
+      - text: {en: "in the application that sent the query", cs: "v aplikaci, která dotaz poslala"}
+        why: {en: "The data must not depend on applications – the DBMS keeps the description itself.", cs: "Data nemají záviset na aplikacích – popis si drží SŘBD sám."}
+    explanation:
+      en: "The data dictionary is a part of the database; you can query it as well – see [System catalog](/topic/catalog)."
+      cs: "Datový slovník je součástí databáze; lze se na něj i ptát – viz [Systémový katalog](/topic/catalog)."
+
+  - id: dbs-architecture-quiz-tiers
+    type: quiz
+    question:
+      en: "In a three-tier architecture (browser – application server – database server), which statements are true?"
+      cs: "Co platí o třívrstvé architektuře (prohlížeč – aplikační server – databázový server)?"
+    options:
+      - text: {en: "The application logic runs on the application server.", cs: "Aplikační logika běží na aplikačním serveru."}
+        correct: true
+        why: {en: "It checks the user, composes the SQL and processes the result.", cs: "Ověří uživatele, sestaví SQL a zpracuje výsledek."}
+      - text: {en: "The browser does not connect to the database directly.", cs: "Prohlížeč se k databázi nepřipojuje přímo."}
+        correct: true
+        why: {en: "Only the application server talks to the database – safer and easier to manage.", cs: "S databází mluví jen aplikační server – bezpečnější a snáze spravovatelné."}
+      - text: {en: "Every client must have its own copy of the database.", cs: "Každý klient musí mít vlastní kopii databáze."}
+        why: {en: "No – all clients share one database through the servers.", cs: "Ne – všichni klienti sdílejí jednu databázi přes servery."}
+    explanation:
+      en: "In a two-tier architecture the client sends SQL to the database server itself; the three-tier architecture puts an application server in between."
+      cs: "Ve dvouvrstvé architektuře posílá SQL databázovému serveru přímo klient; třívrstvá architektura vkládá mezi ně aplikační server."

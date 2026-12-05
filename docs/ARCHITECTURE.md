@@ -67,6 +67,7 @@ app/
             topic_page.py       stránka tématu (teorie, boxy, příklady, cvičení)
             example_card.py     karta příkladu (výsledek, zvýraznění, „Upravit a spustit“)
             exercise_card.py    karta cvičení (editor, Zkontrolovat, Nápověda, Řešení)
+            quiz_card.py        karta kvízu (type: quiz): možnosti, Zkontrolovat, Zkusit znovu, Řešení
             card_tools.py       tlačítka Tabulky + ERD u karet
             sql_editor.py, ra_editor.py   editory (CodeMirror) a spouštění
             schema_panel.py     seznam tabulek a sloupců (klik vloží název do editoru)
@@ -205,6 +206,12 @@ nejdřív přeloží do SQL (`app/ra`).
   - **Tabulky:** rozdělí kartu na levý sloupec se seznamem tabulek a pravý s obsahem (elementy se
     přesunou přes `element.move`);
   - **ERD:** otevře plovoucí datový model se zvýrazněnými tabulkami karty.
+- **Kvíz** (`Exercise.type == "quiz"`, `quiz_card.py`): `render_exercise` ho předá `render_quiz` se stejnými
+  callbacky (`on_solved`, `on_checked`), takže stránka tématu, *Všechna cvičení* i *Smíšený test* ho zobrazí bez
+  dalších úprav. Možnosti se míchají při každém vykreslení; vybrané se pamatují podle indexu v YAML. Přepínače
+  jsou `ui.checkbox` s ikonami rádia (jedna odpověď) nebo zaškrtávátka (více). Pokrok: `progress.record(id,
+  json vybraných indexů, ok)`. Kvíz nemá `solution` ani tabulky (žádné tlačítko Tabulky / ERD); testy příkladů ho
+  vynechávají, validaci pokrývá `tests/test_quiz.py`.
 
   Klik na název v seznamu vloží text do editoru **té karty** (`stInsertName` v `theme.py`).
 - **Plovoucí okna** (`table_window.py`) se přesouvají a mění velikost v prohlížeči. Výsledná geometrie

@@ -41,6 +41,7 @@ overview.when: When to use it
 topic.examples: Examples
 topic.exercises: Exercises
 topic.exercises_info: Write the query yourself, run it (Ctrl+Enter) and press Check. Your data is your own copy of the database – you cannot break anything.
+topic.quiz_info: Choose an answer and press Check. The chosen options get an explanation; if you do not know, Solution shows the correct answers.
 
 example.title: "Example {n}"
 example.source: Source
@@ -80,6 +81,15 @@ result.error_in: "Error in statement {n}:"
 result.timeout: "The query was stopped because it ran longer than {s} s."
 
 check.correct: Correct!
+quiz.kind: quiz
+quiz.choose_one: Choose one answer.
+quiz.choose_all: Choose all correct answers (there may be more than one).
+quiz.nothing_chosen: Choose an answer first.
+quiz.wrong: "Not correct. The chosen options have an explanation – try again."
+quiz.incomplete: "The chosen options are correct, but a correct one is missing."
+quiz.retry: Try again
+quiz.explanation: Explanation
+quiz.solution_info: "The correct options are green; dashed are those you did not choose."
 check.columns: "Different number of columns ({got} instead of {expected})."
 check.order: Correct rows, but wrong order.
 check.more_rows: "Your result has {n} more row(s) than it should."
@@ -180,7 +190,7 @@ practice.chapters: Chapters
 practice.only_unsolved: Only unsolved
 practice.nothing: No exercises – all done, or change the filter.
 practice.test_title: Mixed test
-practice.test_info: A random selection of exercises from the chosen chapters. The topic is not revealed – you have to decide yourself which SQL tool to use.
+practice.test_info: A random selection of exercises and questions from the chosen chapters. The topic is not revealed – you have to decide yourself what to use.
 practice.test_size: Questions
 practice.new_test: New test
 practice.test_score: "Correct in this test: {ok} / {n}"

@@ -15,6 +15,7 @@ from .context import PageContext
 from .card_tools import CardTools
 from .erd import erd_tables_attr
 from .example_card import card_head, not_runnable_text, task_bar
+from .quiz_card import render_quiz
 from .result_table import error_html, table_html
 from .ra_editor import RaEditor
 from .sql_editor import SqlEditor
@@ -24,6 +25,9 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                     on_checked: Callable[[bool], None] | None = None, title: str | None = None,
                     prefill: bool = True) -> None:
     """on_solved: first time solved ever; on_checked(ok): after every check (e.g. the score of a test)."""
+    if ex.is_quiz:
+        render_quiz(ctx, ex, number, on_solved=on_solved, on_checked=on_checked, title=title)
+        return
     runnable = ex.engines is None or ctx.engine.name in ex.engines
     # the data model highlights the tables of the exercise while its editor is active
     card_props = f'flat bordered data-erd-tables="{erd_tables_attr(ex.solution)}"'

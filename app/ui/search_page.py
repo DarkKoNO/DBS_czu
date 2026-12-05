@@ -30,6 +30,7 @@ def search(state: AppState, query: str, lang: str) -> list[tuple[str, str, str]]
                     parts += [plain_text(tr(ex.task, lang)), ex.sql, plain_text(tr(ex.after, lang))]
                 for ex in topic.exercises:
                     parts += [plain_text(tr(ex.task, lang)), ex.solution]
+                    parts += [plain_text(tr(o.text, lang)) for o in ex.options]
             text = " ".join(p for p in parts if p)
             low = text.lower()
             if all(w in low for w in words):

@@ -87,6 +87,39 @@ Kontrola (`app/checker.py`) porovná počet sloupců a hodnoty. Názvy sloupců 
 studentovi), čísla porovnává normalizovaně (80 = 80.0).
 V diagramu se při práci v editoru cvičení zvýrazní tabulky z `solution`. Je to záměrná drobná nápověda.
 
+### Kvíz (`type: quiz`)
+
+Pro teorii bez SQL. Je to cvičení jako ostatní (pokrok, *Všechna cvičení*, *Smíšený test*), jen se vybírají
+možnosti. **Všechny texty musí být česky i anglicky** (`{cs: …, en: …}`), jinak loader hlásí chybu.
+
+```yaml
+exercises:
+  - id: dbs-quiz-data-info
+    type: quiz
+    question: {cs: "Co je **informace**?", en: "What is **information**?"}
+    options:                         # aspoň 2; pořadí se při zobrazení míchá
+      - text: {cs: "„37,5“", en: "\"37.5\""}
+        why: {cs: "Číslo bez souvislostí jsou jen data.", en: "…"}      # nepovinné, ale doporučené
+      - text: {cs: "…", en: "…"}
+        correct: true
+        why: {cs: "…", en: "…"}
+    explanation: {cs: "…", en: "…"}  # celkové vysvětlení (po správné odpovědi a u Řešení)
+    multiple: true                   # nepovinné; výchozí = víc než jedna správná
+    shuffle: false                   # nepovinné; nemíchat (např. možnosti „obě“ / „žádná“)
+    hint: {cs: "…", en: "…"}         # nepovinné
+```
+
+| klíč | význam |
+|---|---|
+| `question`, `options` | povinné; možnost má `text`, `correct: true` u správných, `why` |
+| `multiple` | zaškrtávátka „vyberte všechny správné“; `false` smí mít jen jednu správnou |
+| `explanation`, `hint`, `shuffle` | nepovinné |
+
+Chování: **Zkontrolovat** obarví jen vybrané možnosti a ukáže u nich `why`. Při úplně správné odpovědi se ukáže
+`explanation` a cvičení je vyřešené. Při chybě **Zkusit znovu** nebo **Řešení** (všechny možnosti, všechna
+`why` a `explanation`). Kvíz nemá `solution` a do `tests/test_examples.py` nepatří; validaci testuje
+`tests/test_quiz.py`. Kód je v `app/ui/quiz_card.py`.
+
 ## 5. Menu (`content/menu.yaml`)
 
 Sekce → skupiny → položky `{id, title}`. Speciální stránky aplikace (`playground`, `settings`,

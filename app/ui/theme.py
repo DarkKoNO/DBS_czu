@@ -132,6 +132,26 @@ body.body--dark .st-card { background: #1d2127; }
 .task-text { font-weight: 500; }
 .solved-badge { color: #2E7D32; font-weight: 700; }
 
+/* quiz */
+.quiz-kind { font-size: .72em; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #7a8794; }
+.quiz-question { font-weight: 500; }
+.quiz-question p { margin: .2em 0; }
+.quiz-instr { font-size: .85em; color: #7a8794; font-style: italic; }
+.quiz-opt { padding: .3em .5em; border-radius: 6px; border: 1px solid transparent; }
+.quiz-opt:hover { background: rgba(46, 117, 182, .06); }
+.quiz-opt-text { cursor: pointer; display: block; padding-top: .1em; }
+.quiz-why { font-size: .88em; color: #444; margin-top: .15em; }
+.quiz-good { background: #E8F5E9; border-color: #81C784; }
+.quiz-bad { background: #FDECEC; border-color: #E57373; }
+.quiz-missed { background: #F3FAF3; border: 1px dashed #66BB6A; }
+.quiz-wrong { color: #C00000; font-weight: 600; padding: .3em 0; }
+body.body--dark .quiz-good { background: #1f3323; border-color: #3f7a45; }
+body.body--dark .quiz-bad { background: #3a1d1d; border-color: #803030; }
+body.body--dark .quiz-missed { background: #1b261c; border-color: #5a9a5f; }
+body.body--dark .quiz-why { color: #ccc; }
+body.body--dark .quiz-wrong { color: #ff9a9a; }
+body.body--dark .quiz-opt:hover { background: rgba(156, 195, 234, .08); }
+
 /* table chips */
 .table-chip { display: inline-block; background: #DDEBF7; color: #1F4E79; border: 1px solid #9fc3e7; border-radius: 10px;
   padding: 0 .55em; font-family: Consolas, monospace; font-size: .92em; cursor: pointer; line-height: 1.45; }

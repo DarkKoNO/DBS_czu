@@ -73,7 +73,8 @@ async def topic_page(state: AppState, topic_id: str) -> None:
             render_markdown(ctx.tr(topic.after))
         if topic.exercises:
             _section(ctx.t("topic.exercises"), len(topic.exercises))
-            ui.label(ctx.t("topic.exercises_info")).classes("section-info")
+            only_quiz = all(ex.is_quiz for ex in topic.exercises)
+            ui.label(ctx.t("topic.quiz_info" if only_quiz else "topic.exercises_info")).classes("section-info")
             for i, ex in enumerate(topic.exercises, 1):
                 render_exercise(ctx, ex, str(i), on_solved=lambda: ui.notify("✓", type="positive"))
 

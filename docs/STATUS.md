@@ -8,6 +8,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 **Výuka:**
 - stránky témat: „V kostce“, teorie, boxy, příklady s barevným zvýrazněním jako ve studijním dokumentu,
   cvičení s kontrolou, nápovědou a řešením;
+- **kvíz** (`type: quiz`) pro teorii bez SQL: jedna nebo více správných odpovědí, vysvětlení u možností
+  i celkové, Zkusit znovu / Řešení; počítá se do pokroku, *Všech cvičení* i *Smíšeného testu*;
 - vyhledávání;
 - procvičování: všechna cvičení a smíšený test.
 
@@ -79,14 +81,16 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   (SQL nad databází hospital: 4 příklady, 21 cvičení).
 - **Relační algebra** (Lecture 3 and 4, Lab 3, Lab 4, MidTermTest, výklad hospital): **hotová** včetně
   procvičování (25 cvičení). Prezentace v `Přednášky všechny/` jsou s podklady RA a SQL shodné, nic nechybí.
+- **Úvod** (fáze 2, 5. 12. 2026): `what-is-dbs` a `dbs-architecture` hotové (Lecture -1, L2 slide 3–4,
+  L11 slide 2, 5), každá s 2 příklady a 6 otázkami kvízu. Věcné nepřesnosti ve slidech jsou v
+  `docs/CONTENT_PLAN.md`, kap. 5.
 - **Chybí (stav „připravuje se“)**, pořadí podle `docs/CONTENT_PLAN.md`:
-  - fáze 2: typ cvičení *kvíz*, Úvod (co je DBS, architektura);
   - fáze 3–5: kreslení konceptuálního modelu (notace Data Modeleru), E-R model, kardinalita, slabé entity /
     ISA, převod E-R → relace;
   - fáze 6: funkční závislosti, uzávěr a klíče, normální formy, dekompozice;
   - fáze 7: ACID, rozvrhy, zamykání, zotavení (+ návrh úrovní izolace);
   - fáze 8: fyzická vrstva (Lecture 11, v menu zatím není), závěrečná kontrola.
-- **Další krok:** fáze 2, viz `docs/NEXT_CHAT_BRIEF.md`.
+- **Další krok:** fáze 3 (kreslení konceptuálního modelu, stránka E-R model), viz `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -103,7 +107,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |
-| 12 | věcné chyby v Lab 6 | `docs/CONTENT_PLAN.md`, kap. 5; nahlásit autorovi slidů |
+| 12 | věcné chyby v Lab 6, Lecture -1 a Lecture 11 | `docs/CONTENT_PLAN.md`, kap. 5; nahlásit autorovi slidů |
+| 13 | tlačítka s obrysem (Řešení, Nápověda, Zkusit znovu) mají v tmavém režimu nízký kontrast | týká se všech karet cvičení, ne jen kvízu |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)
 
@@ -126,8 +131,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Sekce | Skupina | id | Stránka | Stav | Přednáška | Příklady | Cvičení |
 |---|---|---|---|---|---|---|---|
 | Základy DBS | Úvod | `how-to-use` | Jak používat tento web | hotovo | Study material, chapter 1 | 1 | 1 |
-| Základy DBS | Úvod | `what-is-dbs` | Co je databázový systém | připravuje se |  | 0 | 0 |
-| Základy DBS | Úvod | `dbs-architecture` | Architektura DBS (ANSI/SPARC) | připravuje se |  | 0 | 0 |
+| Základy DBS | Úvod | `what-is-dbs` | Co je databázový systém | hotovo | Lecture -1, slides 3–7, 9 | 2 | 6 |
+| Základy DBS | Úvod | `dbs-architecture` | Architektura DBS (ANSI/SPARC) | hotovo | Lecture -1, slide 8; Lecture 2, slides 3–4; Lecture 11, slides 2, 5 | 2 | 6 |
 | Základy DBS | Konceptuální modelování | `er-model` | E-R model | připravuje se |  | 0 | 0 |
 | Základy DBS | Konceptuální modelování | `er-cardinality` | Kardinalita a parcialita | připravuje se |  | 0 | 0 |
 | Základy DBS | Konceptuální modelování | `er-weak-isa` | Slabé entity, ISA hierarchie | připravuje se |  | 0 | 0 |
@@ -210,4 +215,4 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Nástroje | Playground | `playground` | Playground (SQL a RA) | stránka aplikace |  | 0 | 0 |
 | Nástroje | Nastavení | `settings` | Nastavení | stránka aplikace |  | 0 | 0 |
 
-Hotových stránek: 66, připravuje se: 14, stránky aplikace: 4, s chybou: 0; příkladů 287, cvičení 194.
+Hotových stránek: 68, připravuje se: 12, stránky aplikace: 4, s chybou: 0; příkladů 291, cvičení 206.

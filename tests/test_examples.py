@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOC_JSON = ROOT / "tests" / "fixtures" / "study_material.json"
 CONTENT = load_content()
 EXAMPLES = [(t, ex) for t in CONTENT.topics.values() for ex in t.examples]
-EXERCISES = [(t, ex) for t in CONTENT.topics.values() for ex in t.exercises]
+EXERCISES = [(t, ex) for t in CONTENT.topics.values() for ex in t.exercises if not ex.is_quiz]   # quizzes: test_quiz.py
 
 
 def _key(sql: str) -> str:

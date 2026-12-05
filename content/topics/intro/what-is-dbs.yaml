@@ -1,0 +1,299 @@
+id: what-is-dbs
+group: intro
+title: {en: "What is a database system", cs: "Co je databázový systém"}
+tables: [movie]
+lecture: "Lecture -1, slides 3–7, 9"
+
+overview:
+  what:
+    en: "A **database system** (DBS) is a **database** (DB, the stored data and the data about them) together with the **database management system** (DBMS, the software that takes care of the data)."
+    cs: "**Databázový systém** (DBS) je **databáze** (DB, uložená data a data o nich) spolu se **systémem řízení báze dat** (SŘBD, anglicky DBMS – software, který se o data stará)."
+  why:
+    en: "Almost every information system – a school register, an e-shop, a hospital – keeps its data in a database. Knowing what the DBMS does for us explains why we do not simply store data in files."
+    cs: "Skoro každý informační systém – školní matrika, e-shop, nemocnice – má data v databázi. Když víme, co za nás SŘBD dělá, chápeme, proč data neukládáme jen tak do souborů."
+  when:
+    en: "Read this page first, before conceptual modelling and SQL. The terms (data, information, metadata, DBMS) are used everywhere else."
+    cs: "Přečti si ji jako první, před konceptuálním modelováním a SQL. Pojmy (data, informace, metadata, SŘBD) se používají všude dál."
+
+theory:
+  en: |
+    ## Data and information
+
+    **Data** are recorded facts: numbers, texts, dates, pictures. On their own they say little – `37.5` is just a number.
+
+    **Information** is data placed into a **context**, so that it changes what we know and helps us to decide:
+    "Patient ALLEN has a temperature of 37.5 °C" – that is a raised temperature, the doctor should see him.
+    A database stores data; information arises when we ask a sensible question (a query) and interpret the answer.
+
+    **Metadata** are *data about data*: which tables exist, which columns they have, their data types and
+    constraints, who may read them. The DBMS keeps them in the **data dictionary** (system catalog).
+
+    ## Database, DBMS, database system
+
+    | term | what it is | example |
+    |---|---|---|
+    | **database** (DB) | a set of related data stored in a structured way, together with their metadata | the tables `movie`, `copy`, `rental` of the cinema database |
+    | **DBMS** – database management system | the software that stores the data, answers queries, checks the rules and controls access | PostgreSQL, Oracle, SQLite, MySQL, Microsoft SQL Server |
+    | **DBS** – database system | DBS = DB + DBMS | the cinema database running in PostgreSQL |
+
+    The main idea of database technology: **the existence of the data does not depend on the application
+    programs**. Programs come and go (a web shop, a mobile app, a report), the data stay and all programs
+    share them through the DBMS.
+
+    By the data model, DBMSs are **relational** (RDBMS – tables; this course), **object** (ODBMS) and
+    **object-relational** (ORDBMS – relational with objects, e.g. PostgreSQL and Oracle today).
+
+    ## Why not simply files?
+
+    In the 1960s every program kept its data in its own files. The same customer was in the file of the
+    accounting program and in the file of the shipping program – with a different address in each
+    (**redundancy** and **inconsistency**). Every change of the file format meant rewriting the programs, two users
+    could overwrite each other's changes and after a crash nobody knew which data were valid.
+    The answer was to **separate the data from the programs** and give them to one manager – the DBMS.
+
+    ## What database technology takes care of
+
+    Data that are
+
+    - **large** – they do not fit into the main memory, so the DBMS works with the disk efficiently (indexes, buffers);
+    - **persistent** – they outlive the program that created them; a confirmed change stays even after the program
+      or the computer stops;
+    - **reliable** – after a failure (power cut, crash) the DBMS can restore a consistent state;
+    - **shared** – many users work at the same time; the DBMS controls who may do what (privileges) and makes sure
+      that concurrent users do not spoil each other's work.
+
+    ## Benefits of a database system
+
+    | benefit | what it means |
+    |---|---|
+    | data independence | programs do not depend on how the data are stored ([architecture](/topic/dbs-architecture)) |
+    | efficient access | a query language and indexes instead of reading files by hand |
+    | faster development | the DBMS already solves storing, searching, sharing and backup |
+    | integrity | rules (constraints) that the data must satisfy, checked by the DBMS ([constraints](/topic/constraints)) |
+    | backup and recovery | data can be restored after an error |
+    | transactions | a group of changes is done completely or not at all ([COMMIT and ROLLBACK](/topic/commit-rollback)) |
+    | concurrent work | many users at the same time without conflicts |
+
+    ## How we talk to a relational DBMS – SQL
+
+    A relational DBMS is controlled by **SQL** (Structured Query Language). Its commands form four groups:
+
+    | part | purpose | example | more |
+    |---|---|---|---|
+    | **DDL** – Data Definition Language | defines the structure | `CREATE TABLE teacher (id INT, name VARCHAR(255));` | [CREATE TABLE](/topic/create-table) |
+    | **DML** – Data Manipulation Language | inserts, changes, deletes and reads data | `INSERT INTO teacher VALUES (1, 'Novák');` `SELECT name FROM teacher WHERE id = 1;` | [SELECT](/topic/select-from), [INSERT](/topic/insert) |
+    | **TCL** – Transaction Control Language | confirms or cancels changes | `COMMIT;` `ROLLBACK;` | [COMMIT and ROLLBACK](/topic/commit-rollback) |
+    | **DCL** – Data Control Language | privileges | `GRANT INSERT, UPDATE ON teacher TO novak;` | [GRANT and REVOKE](/topic/grant-revoke) |
+  cs: |
+    ## Data a informace
+
+    **Data** jsou zaznamenané údaje: čísla, texty, data, obrázky. Sama o sobě říkají málo – `37,5` je jen číslo.
+
+    **Informace** jsou data zasazená do **souvislostí** tak, že mění to, co víme, a pomáhají rozhodnout:
+    „Pacient ALLEN má teplotu 37,5 °C“ – to je zvýšená teplota, měl by ho vidět lékař.
+    Databáze ukládá data; informace vznikne, když položíme smysluplnou otázku (dotaz) a odpověď vyložíme.
+
+    **Metadata** jsou *data o datech*: jaké tabulky existují, jaké mají sloupce, datové typy a integritní omezení,
+    kdo je smí číst. SŘBD je uchovává v **datovém slovníku** (systémovém katalogu, anglicky data dictionary).
+
+    ## Databáze, SŘBD, databázový systém
+
+    | pojem | co to je | příklad |
+    |---|---|---|
+    | **databáze** (DB) | množina souvisejících dat uložených strukturovaně, spolu s jejich metadaty | tabulky `movie`, `copy`, `rental` databáze Kino |
+    | **SŘBD** – systém řízení báze dat (DBMS) | software, který data ukládá, odpovídá na dotazy, hlídá pravidla a řídí přístup | PostgreSQL, Oracle, SQLite, MySQL, Microsoft SQL Server |
+    | **DBS** – databázový systém | DBS = DB + SŘBD | databáze Kino běžící v PostgreSQL |
+
+    Hlavní myšlenka databázové technologie: **existence dat nezávisí na aplikačních programech**. Programy přicházejí
+    a odcházejí (e-shop, mobilní aplikace, výkaz), data zůstávají a všechny programy je sdílejí přes SŘBD.
+
+    Podle datového modelu rozlišujeme SŘBD **relační** (RDBMS – tabulky; tento předmět), **objektové** (ODBMS)
+    a **objektově-relační** (ORDBMS – relační s objekty, dnes např. PostgreSQL a Oracle).
+
+    ## Proč ne obyčejné soubory?
+
+    V 60. letech měl každý program data ve vlastních souborech. Tentýž zákazník byl v souboru účetního programu
+    i v souboru programu pro expedici – v každém s jinou adresou (**redundance** a **nekonzistence**). Každá změna
+    formátu souboru znamenala přepsat programy, dva uživatelé si mohli navzájem přepsat změny a po havárii nikdo
+    nevěděl, která data platí. Řešením bylo **oddělit data od programů** a svěřit je jednomu správci – SŘBD.
+
+    ## O co se databázová technologie stará
+
+    O data, která jsou
+
+    - **velká** – nevejdou se do operační paměti, proto SŘBD efektivně pracuje s diskem (indexy, vyrovnávací paměť);
+    - **perzistentní** (trvalá) – přežijí program, který je vytvořil; potvrzená změna zůstane, i když se program
+      nebo počítač zastaví;
+    - **spolehlivá** – po poruše (výpadek proudu, pád systému) umí SŘBD obnovit konzistentní stav;
+    - **sdílená** – pracuje s nimi více uživatelů současně; SŘBD řídí, kdo smí co (oprávnění), a hlídá, aby si
+      souběžní uživatelé navzájem nepokazili práci.
+
+    ## Přínosy databázového systému
+
+    | přínos | co znamená |
+    |---|---|
+    | nezávislost dat | programy nezávisí na tom, jak jsou data uložena ([architektura](/topic/dbs-architecture)) |
+    | efektivní přístup | dotazovací jazyk a indexy místo ručního čtení souborů |
+    | rychlejší vývoj | ukládání, hledání, sdílení i zálohování už řeší SŘBD |
+    | integrita | pravidla (omezení), která musí data splňovat, hlídá SŘBD ([integritní omezení](/topic/constraints)) |
+    | zálohování a obnova | data jde po chybě obnovit |
+    | transakce | skupina změn proběhne celá, nebo vůbec ([COMMIT a ROLLBACK](/topic/commit-rollback)) |
+    | souběžná práce | mnoho uživatelů současně bez konfliktů |
+
+    ## Jak se s relačním SŘBD mluví – SQL
+
+    Relační SŘBD se ovládá jazykem **SQL** (Structured Query Language). Jeho příkazy tvoří čtyři skupiny:
+
+    | část | k čemu | příklad | více |
+    |---|---|---|---|
+    | **DDL** – Data Definition Language | definuje strukturu | `CREATE TABLE teacher (id INT, name VARCHAR(255));` | [CREATE TABLE](/topic/create-table) |
+    | **DML** – Data Manipulation Language | vkládá, mění, maže a čte data | `INSERT INTO teacher VALUES (1, 'Novák');` `SELECT name FROM teacher WHERE id = 1;` | [SELECT](/topic/select-from), [INSERT](/topic/insert) |
+    | **TCL** – Transaction Control Language | potvrzuje nebo ruší změny | `COMMIT;` `ROLLBACK;` | [COMMIT a ROLLBACK](/topic/commit-rollback) |
+    | **DCL** – Data Control Language | oprávnění | `GRANT INSERT, UPDATE ON teacher TO novak;` | [GRANT a REVOKE](/topic/grant-revoke) |
+
+boxes:
+  - type: remember
+    text:
+      en: "**DBS = DB + DBMS.** The database is the data (and metadata), the DBMS is the software that manages them. The data do not depend on the application programs."
+      cs: "**DBS = DB + SŘBD.** Databáze jsou data (a metadata), SŘBD je software, který je spravuje. Data nezávisí na aplikačních programech."
+  - type: warning
+    text:
+      en: "A spreadsheet or a folder of CSV files is not a database system: nothing checks the rules, two people overwrite each other's changes and after an error you cannot go back to a consistent state."
+      cs: "Tabulka v Excelu ani složka souborů CSV není databázový systém: nikdo nehlídá pravidla, dva lidé si přepíšou změny a po chybě se nedá vrátit ke konzistentnímu stavu."
+  - type: idea
+    text:
+      en: "Think of a library. The books are the data, the catalogue cards (author, shelf, number of copies) are the metadata, and the librarian who lends, returns and keeps order is the DBMS."
+      cs: "Představ si knihovnu. Knihy jsou data, katalogové lístky (autor, regál, počet výtisků) jsou metadata a knihovník, který půjčuje, přijímá vrácené knihy a udržuje pořádek, je SŘBD."
+
+examples:
+  - id: what-is-dbs-data
+    doc_check: false
+    title: {en: "Data", cs: "Data"}
+    task:
+      en: "The rows of a table are data – recorded facts about movies, without any question behind them."
+      cs: "Řádky tabulky jsou data – zaznamenané údaje o filmech, bez jakékoli otázky."
+    sql: SELECT name_m, year, director FROM movie;
+
+  - id: what-is-dbs-information
+    doc_check: false
+    title: {en: "Information: an answer to a question", cs: "Informace: odpověď na otázku"}
+    task:
+      en: "The cinema wants to show a festival of old movies. How many movies made before 1940 does it have? The same data, but now with a purpose – the answer helps to decide."
+      cs: "Kino chce uspořádat přehlídku starých filmů. Kolik má filmů natočených před rokem 1940? Stejná data, ale teď s účelem – odpověď pomáhá rozhodnout."
+    sql: SELECT COUNT(*) AS old_movies FROM movie WHERE year < 1940;
+
+exercises:
+  - id: what-is-dbs-quiz-information
+    type: quiz
+    question:
+      en: "Which of the following is **information**, not just data?"
+      cs: "Co z následujícího je **informace**, ne jen data?"
+    options:
+      - text: {en: "`37.5`", cs: "`37,5`"}
+        why: {en: "A number without context – we do not know what it means.", cs: "Číslo bez souvislostí – nevíme, co znamená."}
+      - text: {en: "`ALLEN; 1942-02-20; Wall Street 112`", cs: "`ALLEN; 1942-02-20; Wall Street 112`"}
+        why: {en: "A recorded row of a table: data. Nothing tells us what to conclude from it.", cs: "Zaznamenaný řádek tabulky: data. Nic neříká, co z něj plyne."}
+      - text: {en: "\"Patient ALLEN has 37.5 °C, i.e. a raised temperature.\"", cs: "„Pacient ALLEN má 37,5 °C, tedy zvýšenou teplotu.“"}
+        correct: true
+        why: {en: "The data are put into context (whose, what kind of value, what it means), so we can act on them.", cs: "Data jsou zasazena do souvislostí (čí, jaká hodnota, co znamená), takže podle nich můžeme jednat."}
+    explanation:
+      en: "Information = data + context + interpretation. It changes what we know and helps us to decide."
+      cs: "Informace = data + souvislosti + výklad. Mění to, co víme, a pomáhá nám rozhodnout."
+
+  - id: what-is-dbs-quiz-dbs
+    type: quiz
+    question:
+      en: "What does a database system (DBS) consist of?"
+      cs: "Z čeho se skládá databázový systém (DBS)?"
+    options:
+      - text: {en: "the database and the database management system (DB + DBMS)", cs: "z databáze a systému řízení báze dat (DB + SŘBD)"}
+        correct: true
+        why: {en: "Exactly: the data with their metadata, and the software that manages them.", cs: "Přesně tak: data s metadaty a software, který je spravuje."}
+      - text: {en: "the database and the application programs", cs: "z databáze a aplikačních programů"}
+        why: {en: "Applications use the DBS, but they are not part of it – the data must not depend on them.", cs: "Aplikace DBS používají, ale nejsou jeho součástí – data na nich nemají záviset."}
+      - text: {en: "the tables and the SQL language", cs: "z tabulek a jazyka SQL"}
+        why: {en: "SQL is the language to talk to a relational DBMS, not a part of the system.", cs: "SQL je jazyk, kterým s relačním SŘBD mluvíme, ne součást systému."}
+      - text: {en: "the data and the metadata", cs: "z dat a metadat"}
+        why: {en: "That is the database alone; the DBMS is missing.", cs: "To je jen databáze; chybí SŘBD."}
+    explanation:
+      en: "DBS = DB + DBMS. The database contains data and metadata (data dictionary); the DBMS (PostgreSQL, Oracle, …) stores them, answers queries and controls access."
+      cs: "DBS = DB + SŘBD. Databáze obsahuje data a metadata (datový slovník); SŘBD (PostgreSQL, Oracle, …) je ukládá, odpovídá na dotazy a řídí přístup."
+
+  - id: what-is-dbs-quiz-metadata
+    type: quiz
+    question:
+      en: "Which of the following are **metadata** of the cinema database?"
+      cs: "Co z následujícího jsou **metadata** databáze Kino?"
+    options:
+      - text: {en: "the table `movie` has the columns `name_m`, `year`, `director`", cs: "tabulka `movie` má sloupce `name_m`, `year`, `director`"}
+        correct: true
+        why: {en: "The structure of a table – data about data.", cs: "Struktura tabulky – data o datech."}
+      - text: {en: "the column `year` is of type `INTEGER`", cs: "sloupec `year` je typu `INTEGER`"}
+        correct: true
+        why: {en: "A data type is a description of the data, kept in the data dictionary.", cs: "Datový typ je popis dat, uložený v datovém slovníku."}
+      - text: {en: "the user `novak` may read the table `rental`", cs: "uživatel `novak` smí číst tabulku `rental`"}
+        correct: true
+        why: {en: "Privileges are also stored in the system catalog.", cs: "I oprávnění jsou uložena v systémovém katalogu."}
+      - text: {en: "the movie *Nevinná* was made in 1939", cs: "film *Nevinná* byl natočen v roce 1939"}
+        why: {en: "This is a fact about the world – a value in a row, i.e. data.", cs: "To je údaj o světě – hodnota v řádku, tedy data."}
+    explanation:
+      en: "Metadata describe the data: tables, columns, types, constraints, users, privileges. The DBMS keeps them in the data dictionary – see [System catalog](/topic/catalog)."
+      cs: "Metadata popisují data: tabulky, sloupce, typy, omezení, uživatele, oprávnění. SŘBD je uchovává v datovém slovníku – viz [Systémový katalog](/topic/catalog)."
+
+  - id: what-is-dbs-quiz-properties
+    type: quiz
+    question:
+      en: "Database technology takes care of data that are …"
+      cs: "Databázová technologie se stará o data, která jsou …"
+    options:
+      - text: {en: "large – they do not fit into the main memory", cs: "velká – nevejdou se do operační paměti"}
+        correct: true
+        why: {en: "That is why the DBMS works with the disk efficiently.", cs: "Proto SŘBD efektivně pracuje s diskem."}
+      - text: {en: "persistent – they outlive the program that created them", cs: "perzistentní – přežijí program, který je vytvořil"}
+        correct: true
+        why: {en: "A committed change stays even after the program stops.", cs: "Potvrzená změna zůstane i po skončení programu."}
+      - text: {en: "shared – many users work with them at the same time", cs: "sdílená – pracuje s nimi více uživatelů současně"}
+        correct: true
+        why: {en: "The DBMS controls privileges and concurrent access.", cs: "SŘBD řídí oprávnění a souběžný přístup."}
+      - text: {en: "private – each program has its own copy in its own files", cs: "soukromá – každý program má vlastní kopii ve vlastních souborech"}
+        why: {en: "This is exactly the situation before databases (redundancy, inconsistency) that the DBMS removes.", cs: "To je právě stav před databázemi (redundance, nekonzistence), který SŘBD odstraňuje."}
+    explanation:
+      en: "Large, persistent, reliable (recoverable after a failure) and shared data – that is the domain of database technology."
+      cs: "Velká, perzistentní, spolehlivá (obnovitelná po poruše) a sdílená data – to je doména databázové technologie."
+
+  - id: what-is-dbs-quiz-sql-parts
+    type: quiz
+    question:
+      en: "To which part of SQL does the command `ROLLBACK;` belong?"
+      cs: "Do které části SQL patří příkaz `ROLLBACK;`?"
+    shuffle: false
+    options:
+      - text: {en: "DDL", cs: "DDL"}
+        why: {en: "DDL defines structure: CREATE, ALTER, DROP.", cs: "DDL definuje strukturu: CREATE, ALTER, DROP."}
+      - text: {en: "DML", cs: "DML"}
+        why: {en: "DML works with data: SELECT, INSERT, UPDATE, DELETE.", cs: "DML pracuje s daty: SELECT, INSERT, UPDATE, DELETE."}
+      - text: {en: "TCL", cs: "TCL"}
+        correct: true
+        why: {en: "Transaction Control Language: COMMIT, ROLLBACK, SAVEPOINT.", cs: "Transaction Control Language: COMMIT, ROLLBACK, SAVEPOINT."}
+      - text: {en: "DCL", cs: "DCL"}
+        why: {en: "DCL controls privileges: GRANT, REVOKE.", cs: "DCL řídí oprávnění: GRANT, REVOKE."}
+    explanation:
+      en: "`ROLLBACK` cancels the changes of the current transaction – see [COMMIT and ROLLBACK](/topic/commit-rollback)."
+      cs: "`ROLLBACK` zruší změny aktuální transakce – viz [COMMIT a ROLLBACK](/topic/commit-rollback)."
+
+  - id: what-is-dbs-quiz-independence
+    type: quiz
+    question:
+      en: "The main idea of database technology is that \"the existence of the data does not depend on the application programs\". What does it mean in practice?"
+      cs: "Hlavní myšlenka databázové technologie zní „existence dat nezávisí na aplikačních programech“. Co to znamená v praxi?"
+    options:
+      - text: {en: "A new mobile app can work with the same data as the existing web shop, and deleting the old app does not delete the data.", cs: "Nová mobilní aplikace může pracovat se stejnými daty jako stávající e-shop a smazání staré aplikace data nesmaže."}
+        correct: true
+        why: {en: "Programs share the data through the DBMS; the data live on their own.", cs: "Programy sdílejí data přes SŘBD; data žijí samostatně."}
+      - text: {en: "Applications cannot change the data at all.", cs: "Aplikace nemohou data vůbec měnit."}
+        why: {en: "They can (INSERT, UPDATE, DELETE) – but through the DBMS, which checks the rules.", cs: "Mohou (INSERT, UPDATE, DELETE) – ale přes SŘBD, který hlídá pravidla."}
+      - text: {en: "Every application stores its own copy of the data.", cs: "Každá aplikace si ukládá vlastní kopii dat."}
+        why: {en: "That is the old file approach the DBMS replaced.", cs: "To je starý souborový přístup, který SŘBD nahradil."}
+    explanation:
+      en: "Separating data from programs was the reason why database technology appeared in the 1960s."
+      cs: "Oddělení dat od programů bylo důvodem, proč v 60. letech vznikla databázová technologie."

@@ -23,7 +23,7 @@ text jako `RA/MidTermTest.pptx`.
 
 | prezentace | témata | stránky v aplikaci | stav |
 |---|---|---|---|
-| Lecture -1 Introduction | data × informace, DB/DBMS/DBS, vlastnosti DB technologie, přínosy, rozhraní SQL (DDL/DML/TCL/DCL), architektura DBMS, slovník dat | `what-is-dbs`, `dbs-architecture` | chybí (fáze 2) |
+| Lecture -1 Introduction | data × informace, DB/DBMS/DBS, vlastnosti DB technologie, přínosy, rozhraní SQL (DDL/DML/TCL/DCL), architektura DBMS, slovník dat | `what-is-dbs`, `dbs-architecture` | **hotovo (fáze 2)** |
 | Lecture 2 Conceptual modelling | 3 úrovně pohledu, proč konceptuální model, OO návrh/UML, entita, atribut, IO, kardinalita 1:1/1:N/M:N, parcialita, notace, slabá entita (2 situace), atributy vztahu, rozklad M:N, rekurzivní vztah, ISA, XOR | `dbs-architecture` (úrovně), `er-model`, `er-cardinality`, `er-weak-isa` | chybí (fáze 3, 4) |
 | Lab 1 | Data Modeler, Student/Badge/Teacher, Person–Car, identifikační vztah, DUNA, knihovna, autopůjčovna | cvičení k `er-model`, `er-cardinality` | chybí (fáze 3, 4) |
 | Lab 2 | Employee/Teacher (ISA), role Person–Teacher/Student, Zebra (smyčka), Shop (smyčka a IO), pacient–pokoj, videopůjčovna, T1 budova–místnost–nábytek, T2 rozvrh | `er-weak-isa`, `er-cardinality` | chybí (fáze 4) |
@@ -144,5 +144,17 @@ Lab 6 (SQL I):
   používá `pna`, `pat`, `doc`.
 - Dotaz „Patients visited ALL doctor“ vrací na datech hospital **prázdný výsledek** (doktor Simon nemá
   pacienta). Není to chyba, ale je dobré to studentům říct (na stránce `sql-hospital` je to vysvětlené).
+
+Lecture -1 (Introduction):
+- Slide 5: „persistent => data are preserved from start transformation till end of transformation“ nepopisuje
+  perzistenci. Perzistentní data přežijí program (proces), který je vytvořil; na stránce `what-is-dbs` je to
+  napsané takto.
+- Slide 3: „row data“ má být „raw data“.
+- Slide 7: v příkladech jsou typografické apostrofy (`’Pavlicek’`), které SQL nepřijme, a v `GRANT … TO ’Pavlicek’`
+  je jméno uživatele v apostrofech; v PostgreSQL je to identifikátor (`TO pavlicek`), apostrofy jsou chyba syntaxe.
+
+Lecture 11:
+- Slide 5 „Two and multilayer architecture“ ukazuje jen klienty a jeden server (dvouvrstvou architekturu);
+  vícevrstvá (aplikační server) na obrázku není. Na stránce `dbs-architecture` je dopsaná.
 
 Lecture 9 a další: doplní další fáze.

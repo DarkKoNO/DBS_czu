@@ -14,8 +14,8 @@ import yaml
 from .. import highlight
 from .markdown import render as render_markdown
 from ..db.engine import DATASETS, SAMPLE_TABLES
-from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, Section, Step, StoredResult,
-                    TableSpec, Text, Topic, Variant)
+from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, QuizOption, Section, Step,
+                    StoredResult, TableSpec, Text, Topic, Variant)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONTENT_DIR = ROOT / "content"
@@ -206,6 +206,11 @@ def _exercise(d: Any, where: str, errors: list[str], language: str = "sql") -> E
         errors.append(f"{where}: missing field 'id'")
         return None
     w = f"{where} ({d['id']})"
+    if d.get("type", "query") == "quiz":
+        return _quiz(d, w, errors)
+    if d.get("type", "query") != "query":
+        errors.append(f"{w}: type must be 'query' or 'quiz'")
+        return None
     if not isinstance(d.get("solution"), str):
         errors.append(f"{w}: missing field 'solution'")
         return None
@@ -223,6 +228,57 @@ def _exercise(d: Any, where: str, errors: list[str], language: str = "sql") -> E
         engines=_engines(d.get("engines"), f"{w}.engines", errors),
         doc_check=bool(d.get("doc_check", True)),
         language=d.get("language", language) if d.get("language", language) in LANGUAGES else "sql",
+    )
+
+
+QUIZ_KEYS = {"id", "type", "question", "options", "explanation", "multiple", "shuffle", "hint"}
+
+
+def _bilingual(value: Any, field: str, errors: list[str], required: bool = False) -> Text | None:
+    """Quiz text: must be given in both languages (cs and en) and must not be empty."""
+    text = _visible(_text(value, field, errors, required), field, errors)
+    if text is not None and not {"cs", "en"} <= set(text):
+        errors.append(f"field '{field}' needs both cs: and en:")
+    return text
+
+
+def _quiz(d: dict, w: str, errors: list[str]) -> Exercise | None:
+    for key in sorted(set(d) - QUIZ_KEYS):
+        errors.append(f"{w}: unknown field '{key}' in a quiz")
+    raw = d.get("options")
+    if not isinstance(raw, list) or len(raw) < 2:
+        errors.append(f"{w}: a quiz needs 'options' – a list of at least 2 options")
+        return None
+    options = []
+    for i, o in enumerate(raw):
+        ow = f"{w}.options[{i}]"
+        if not isinstance(o, dict) or "text" not in o:
+            errors.append(f"{ow}: expected text: / correct: / why:")
+            continue
+        for key in sorted(set(o) - {"text", "correct", "why"}):
+            errors.append(f"{ow}: unknown field '{key}'")
+        options.append(QuizOption(text=_bilingual(o["text"], f"{ow}.text", errors, required=True) or {},
+                                  correct=o.get("correct") is True,
+                                  why=_bilingual(o.get("why"), f"{ow}.why", errors)))
+    n_correct = sum(o.correct for o in options)
+    if not n_correct:
+        errors.append(f"{w}: no option is marked 'correct: true'")
+    multiple = d.get("multiple", n_correct > 1)
+    if not isinstance(multiple, bool):
+        errors.append(f"{w}: multiple must be true or false")
+        multiple = n_correct > 1
+    if not multiple and n_correct > 1:
+        errors.append(f"{w}: multiple: false, but {n_correct} options are correct")
+    return Exercise(
+        id=str(d["id"]),
+        task=_bilingual(d.get("question"), f"{w}.question", errors, required=True) or {},
+        solution="",
+        hint=_bilingual(d.get("hint"), f"{w}.hint", errors),
+        type="quiz",
+        options=options,
+        explanation=_bilingual(d.get("explanation"), f"{w}.explanation", errors),
+        multiple=multiple,
+        shuffle=bool(d.get("shuffle", True)),
     )
 
 
