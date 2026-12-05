@@ -27,6 +27,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "limits": {"query_timeout_s": 5, "max_rows": 500, "sandbox_max_age_days": 30},
     "auth": {"provider": "password"},
+    "support": {"email": ""},
 }
 
 
@@ -97,6 +98,10 @@ class Config:
     @property
     def auth(self) -> dict:
         return self.data["auth"]
+
+    @property
+    def support(self) -> dict:
+        return self.data["support"]
 
     def resolve(self, relative: str) -> Path:
         """Path from config, relative to the project root."""

@@ -99,6 +99,10 @@ Heslo k PostgreSQL patří do `secrets.toml` nebo do `SQLTRAINER_PG_PASSWORD`, n
 - `doc_check: false` u příkladu/cvičení, které není ve studijním dokumentu (jinak test porovná výsledek i barvy s dokumentem).
 - Testy: `.venv\Scripts\python -m pytest` (spustí všechny příklady a řešení).
 
+### Dokumentace
+Technická dokumentace a stav projektu jsou v `docs/`: `STATUS.md` (stav, otevřené body), `ARCHITECTURE.md`
+(jak aplikace funguje), `CONTENT.md` (formát obsahu), `OPERATIONS.md` (provoz, konfigurace, chybové kódy).
+
 ## English
 
 ### Run locally

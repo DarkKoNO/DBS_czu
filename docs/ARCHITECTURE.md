@@ -1,0 +1,297 @@
+# Technická dokumentace – architektura
+
+Tento dokument popisuje, **kde co je, jak to funguje a proč je to tak udělané**. Je určený pro vyučujícího
+i pro další práci s AI asistentem. Doplňuje:
+
+- `SPEC.md`: původní zadání (cíle, formát obsahu, plán kroků). Aktuální stav ale popisuje `docs/STATUS.md`.
+- `docs/CONTENT.md`: jak psát a upravovat obsah (YAML).
+- `docs/OPERATIONS.md`: provoz, konfigurace, nasazení, chybové kódy.
+- `docs/STATUS.md`: co je hotové, co chybí a co se rozhodlo.
+
+---
+
+## 1. Přehled
+
+SQL Trainer je webová aplikace v Pythonu nad frameworkem **NiceGUI 4** (FastAPI + Vue/Quasar v prohlížeči,
+komunikace přes WebSocket). Má dva režimy:
+
+| | **local** (výchozí) | **web** (server, Docker, NAS) |
+|---|---|---|
+| spuštění | `start.bat` / `start.sh` → `start.py` | Docker image `ghcr.io/darkkono/dbs_czu` |
+| uživatelé | jeden (`local`), bez přihlášení | účty s přihlášením, role student / učitel / admin |
+| pokrok | `data/progress.json` | tabulka `progress` v `data/app.db` (per účet) |
+| vlastní databáze | `data/sandboxes/local.db` | `data/sandboxes/u<id účtu>.db` |
+| nastavení DB | kdokoli | jen administrátor |
+
+**Hlavní zásady:**
+1. **Obsah je jen v YAML** (`content/`), Python obsah nezná. Nová stránka znamená nový YAML soubor a řádek v menu.
+2. **UI nesahá na databázi přímo**, jen přes rozhraní `Engine` (`app/db/engine.py`). Díky tomu funguje SQLite i PostgreSQL.
+3. **Každý příklad a každé řešení se spouští v testech** (`tests/test_examples.py`). Výsledky se porovnávají
+   se studijním dokumentem (`tests/fixtures/study_material.json`).
+4. **Výuková databáze je jen pro čtení:** každý příkaz nad ní skončí ROLLBACK. Zapisovat jde jen do vlastní
+   databáze uživatele.
+
+## 2. Mapa adresářů
+
+```
+start.py, start.bat, start.sh   bootstrap: Python, venv, balíčky, kontrola aktualizace, spuštění
+updater.py                      aktualizace z GitHubu (git fast-forward / ZIP přes GitHub API)
+config.toml                     výchozí konfigurace (přepíše ji env SQLTRAINER_<SEKCE>_<KLÍČ>)
+app/
+  main.py                       routy (@ui.page), ochrana přihlášením (guard), /healthz, start serveru
+  state.py                      AppState: konfigurace, engine, obsah, auth, účty, site settings
+  config.py                     načtení config.toml + env, malý TOML writer
+  site_settings.py              nastavení měněná v aplikaci (data/site.json), např. e-mail administrátora
+  errors.py                     chybové kódy E#### a hlášky „kontaktujte administrátora“
+  auth.py, accounts.py          přihlášení (NoAuth / PasswordAuth), účty v data/app.db (scrypt)
+  progress.py                   pokrok ve cvičeních (soubor / účet)
+  checker.py                    kontrola řešení cvičení (SQL i RA)
+  highlight.py                  pravidla barevného zvýraznění tabulek (registry)
+  tables.py                     výpočet tabulek příkladů (cache nad výukovou DB)
+  i18n.py                       překlady UI (i18n/cs.yaml, i18n/en.yaml)
+  content/  loader.py           načtení a validace YAML (chyby → stránka s chybou, aplikace běží dál)
+            model.py            dataclasses obsahu (Topic, Example, Exercise, MenuItem …)
+            markdown.py         Markdown + rozšíření ([[tabulka]], {{g|barva}}, ```sql, ```ra, ```rel)
+  db/       engine.py           rozhraní Engine, Sandbox, výsledky, společné funkce
+            sqlite_engine.py    SQLite (výchozí): šablona data/cinema.db, sandboxy = kopie souboru
+            postgres_engine.py  PostgreSQL (volitelné): schéma <pg_schema>, sandboxy <pg_schema>_sb_<user>
+            datasets.py         ukázkové databáze jako složky
+            datasets/<název>/   dataset.yaml, sqlite.sql, postgres.sql, data.sql, erd_layout.yaml
+            collation.py        česká collation pro SQLite (chová se jako ICU cs-CZ v PostgreSQL)
+  ra/       parser.py           parser relační algebry (notace RA Query editoru portálu DBS)
+            translate.py        RA → SQL (čitelné SQL; kroky X := … → WITH)
+            from_sql.py         SQL → RA (tlačítko „Převést do RA“ v playgroundu)
+            errors.py           chybové hlášky RA pro studenty
+  ui/       layout.py           rámec stránky: záhlaví, menu (s oblíbenými), okna tabulek
+            context.py          PageContext: jazyk, uživatel, databáze stránky, pokrok, oblíbené
+            topic_page.py       stránka tématu (teorie, boxy, příklady, cvičení)
+            example_card.py     karta příkladu (výsledek, zvýraznění, „Upravit a spustit“)
+            exercise_card.py    karta cvičení (editor, Zkontrolovat, Nápověda, Řešení)
+            card_tools.py       tlačítka Tabulky + ERD u karet
+            sql_editor.py, ra_editor.py   editory (CodeMirror) a spouštění
+            schema_panel.py     seznam tabulek a sloupců (klik vloží název do editoru)
+            table_window.py     plovoucí okna (data tabulky, datový model)
+            erd.py, erd_editor.py   model datového modelu pro prohlížeč, editor rozmístění
+            playground_page.py  playground SQL + RA, výběr databáze, převod SQL → RA
+            practice_page.py    všechna cvičení, smíšený test
+            transactions.py     TCL: časová osa scénáře, konzole dvou relací
+            settings_page.py, account_pages.py, mydb.py, search_page.py …
+            theme.py            globální CSS a JavaScript (drag oken, menu, vkládání názvů)
+  static/   erd.js              kreslení datového modelu v prohlížeči
+            vendor/viz-standalone.js   Graphviz (viz.js 3.4.0, MIT) pro automatické rozmístění
+content/  menu.yaml, topics/<skupina>/<id>.yaml
+i18n/     cs.yaml, en.yaml
+tests/    pytest; fixtures/ = kopie podkladů potřebné pro testy
+tools/    content_report.py  přehled pokrytí obsahu
+docs/     tato dokumentace
+Dockerfile, docker-entrypoint.sh, docker-compose.yml, portainer-stack.yml, .github/workflows/docker.yml
+data/     (není v gitu) databáze, účty, sandboxy, nastavení; v Dockeru je to volume
+```
+
+## 3. Běh aplikace
+
+1. **`start.py`** ověří Python (3.11+) a zkontroluje novou verzi (`updater.py`). Najde nebo vytvoří venv: `.venv`,
+   nebo `%LOCALAPPDATA%\SQLTrainer\venv`, když je `.venv` z jiného počítače přes OneDrive. Doinstaluje
+   `requirements.txt` a spustí `python -m app.main`. V Dockeru se volá `app.main` přímo.
+2. **`app/main.py: main()`**:
+   - načte konfiguraci a ve webovém režimu odmítne start bez silného `storage_secret`;
+   - vytvoří `AppState` (`state.create_state`): engine, obsah, účty, prvního administrátora a úklid starých sandboxů;
+   - nainstaluje CSS a JS (`theme.install`), zaregistruje `/static` a globální zachycení chyb a spustí `ui.run`.
+3. **Každá stránka** je funkce s `@ui.page`. Ve webovém režimu nejdřív projde `guard()`: bez přihlášení
+   přesměruje na `/login`, při vynucené změně hesla na `/account`, podle role omezí přístup. Pak se zavolá
+   `xxx_page(state, …)`, která uvnitř `with frame(...) as ctx:` staví obsah.
+4. **`frame()`** (`ui/layout.py`) vytvoří `PageContext` a postaví záhlaví, levé menu a vrstvu plovoucích oken.
+   Zaregistruje události z prohlížeče:
+   - `table_click`: otevřít okno tabulky;
+   - `tw_moved`: poloha a velikost okna;
+   - `erd_pos`: přesun tabulky v datovém modelu;
+   - `fav_toggle`: oblíbené.
+
+   Ve webovém režimu každých 30 s kontroluje, že je přihlášení platné.
+
+**Stav na straně prohlížeče:** NiceGUI drží pro každého klienta elementy na serveru. Plain-HTML části
+(menu, tabulky, datový model) jsou kvůli rychlosti generované jako HTML a jejich chování obstarává JavaScript
+v `theme.py` a `static/erd.js`. Ten se serverem mluví přes `emitEvent(...)`.
+
+**Úložiště prohlížeče:** `app.storage.user` je per prohlížeč (cookie podepsaná `storage_secret`). Data leží
+v `.nicegui/` (v Dockeru `data/.nicegui`). Obsahuje jazyk, písmo, tmavý režim, rozepsané dotazy v playgroundu,
+polohu oken, posuny tabulek v diagramu a oblíbené. Přihlášení je tam jako `account_id` + `account_token`.
+
+## 4. Databáze
+
+### 4.1 Engine a sandboxy
+`Engine` (Protocol v `db/engine.py`) poskytuje `run(sql, session, rollback=…)`, `tables(session)`,
+`create_sandbox(user_id)`, `pristine()`, `load_datasets(session, selected, with_data)`, `drop_sandbox(user_id)`,
+`open_session()` (živé spojení pro TCL), `reset(...)` a `describe()`.
+
+| databáze | co to je | zápis |
+|---|---|---|
+| **výuková** (`engine.pristine()`) | šablona se všemi ukázkovými databázemi; stránky s výkladem | každé spuštění končí ROLLBACK (`run` vynutí `rollback` pro pristine) |
+| **moje databáze** (`ctx.my_db`) | sandbox uživatele (`local`, `u<id>`) | trvalý; „Vymazat a nahrát…“ = `load_datasets` |
+| **dočasná kopie** (`ctx.scratch_db("tx")`) | konzole transakcí | nová při každém otevření konzole |
+
+O tom, kterou databázi stránka používá, rozhoduje `ctx.db_choice` (`teaching` / `mine`). Obsahové stránky
+používají výukovou databázi, playground si ji nechá vybrat.
+
+**SQLite:**
+- šablona `data/cinema.db` (vytvoří se ze všech datasetů);
+- sandbox = kopie souboru v `data/sandboxes/`;
+- ve webovém režimu `set_authorizer` zakáže `ATTACH`, `load_extension` a nebezpečné PRAGMA;
+- timeout přes progress handler, limit řádků `max_rows`;
+- česká collation `cs` (`db/collation.py`).
+
+**PostgreSQL:** výuková data jsou ve schématu `<pg_schema>`, sandboxy ve schématech `<pg_schema>_sb_<user>`.
+Engine nikdy nesahá mimo tato schémata. Nahrávání datasetů a mazání účtů s PostgreSQL **není ověřené** (viz STATUS).
+
+### 4.2 Ukázkové databáze (datasety)
+Ukázkové databáze jsou ve složkách `app/db/datasets/<název>/`:
+
+| soubor | obsah |
+|---|---|
+| `dataset.yaml` | pořadí, název a popis (cs/en) |
+| `sqlite.sql`, `postgres.sql` | struktura |
+| `data.sql` | data, společná pro oba enginy |
+| `erd_layout.yaml` | výchozí rozmístění tabulek v diagramu |
+
+Tabulky datasetu = `CREATE TABLE` v `sqlite.sql`. Nová ukázková databáze je jen nová složka, Python se nemění.
+Funkce `dataset_of(tabulka)` vrací dataset tabulky (pro filtr „Zobrazit“, seskupení v panelu tabulek a diagram).
+
+## 5. Obsah
+
+`content/loader.py` načte `content/menu.yaml` a `content/topics/**/<id>.yaml` a obsah validuje:
+- povinná pole a dvojjazyčné texty;
+- známé tabulky;
+- typy boxů;
+- pravidla zvýraznění;
+- žádné prázdné texty.
+
+Chybný soubor aplikaci nezastaví: stránka místo obsahu ukáže chybu (kód E4001). `tests/test_content.py`
+vyžaduje nulový počet chyb. Formát popisuje `docs/CONTENT.md` (a `SPEC.md`, kap. 7).
+
+**Příklady:** `tables.py` spočítá výsledky nad výukovou databází (cache) a aplikuje pravidla
+`highlight.py`. Podmínky pravidel vyhodnocuje databáze (`SELECT *, (podmínka) AS _hl FROM (…)`), nikdy
+Python z obsahu.
+
+**Cvičení:** `checker.py` spustí řešení studenta i referenční řešení se zapnutým rollbackem a porovná
+počet sloupců a hodnoty (čísla normalizovaně, názvy sloupců ne). Pořadí řádků porovnává jen u
+`check: ordered`. U DML cvičení se porovná výsledek `check_query` po provedení příkazu. RA řešení se
+nejdřív přeloží do SQL (`app/ra`).
+
+## 6. Relační algebra
+
+- **`ra/parser.py`** zná notaci RA Query editoru:
+  - selekce `R(podmínka)`, projekce `R[a, b->c]`;
+  - spojení `*` a `[podmínka]`, polospojení a antispojení `<*`, `*>`, `!<*`, `<p]`, `!<p]`;
+  - množinové operace `× ∪ ∩ \ ÷`, kroky `X := …`.
+
+  Binární operace se vyhodnocují zleva doprava.
+- **`ra/translate.py`** překládá RA do čitelného SQL (SELECT DISTINCT, NATURAL JOIN, EXISTS, dvojité NOT EXISTS
+  pro dělení, WITH pro kroky). RA se tedy spouští jako SQL přes normální Engine.
+- **`ra/from_sql.py`** převádí opačně, SQL → RA (playground). Nepodporované konstrukce hlásí klíčem
+  `sql2ra.err.*`, ORDER BY ignoruje s poznámkou.
+
+## 7. Uživatelské rozhraní – důležité mechanismy
+
+- **Menu** (`layout._menu`) je plain HTML (`<details>`): filtr, stav otevření v `localStorage` a sekce
+  **Oblíbené** nahoře. Hvězdička na konci řádku se ukáže při najetí myší. Stejná hvězdička je za nadpisem
+  stránky (`fav_star_html`). `stFav` v JS přepne všechny hvězdičky, upraví seznam a pošle `fav_toggle`.
+  Oblíbené jsou v `app.storage.user["favorites"]` (web: `favorites:u<id>`). `stMenuRestore` rozbalí cestu
+  k aktuální stránce a posune menu, aby byla uprostřed.
+- **Karty příkladů a cvičení** nesou `data-erd-tables` (tabulky jejich SQL). Tlačítka z `card_tools.py`:
+  - **Tabulky:** rozdělí kartu na levý sloupec se seznamem tabulek a pravý s obsahem (elementy se
+    přesunou přes `element.move`);
+  - **ERD:** otevře plovoucí datový model se zvýrazněnými tabulkami karty.
+
+  Klik na název v seznamu vloží text do editoru **té karty** (`stInsertName` v `theme.py`).
+- **Plovoucí okna** (`table_window.py`) se přesouvají a mění velikost v prohlížeči. Výsledná geometrie
+  se posílá na server (`tw_moved`), aby nový render okno neposunul. Okno datového modelu si geometrii
+  pamatuje v `app.storage.user["erd_window"]`.
+- **Datový model (ERD)** se kreslí v prohlížeči (`static/erd.js`). Server pošle model
+  (`erd.erd_model`: tabulky, sloupce, cizí klíče s kardinalitami, pozice) v `data-model` a
+  MutationObserver ho vykreslí.
+  - Čáry jsou esíčka z řádku FK do řádku PK, u tabulek nad sebou tvar „C“.
+  - Kardinality se odvozují z omezení:
+    - odkazovaná strana: max 1; min 1, když je FK NOT NULL nebo součást PK;
+    - strana s FK: min 0; max 1, když je FK celý PK.
+
+    UNIQUE se zatím nečte.
+  - Zvýraznění (oranžově) = tabulky aktivního editoru nebo karty.
+  - Tabulky jdou přetáhnout. Posun se uloží uživateli (`erd_pos`), tlačítko ↺ ho zruší.
+  - Výchozí rozmístění nastavuje administrátor v `/erd-editor`. Automatické rozmístění počítá Graphviz
+    `dot` v prohlížeči: závislé tabulky vlevo, nejvýš 3 tabulky ve sloupci.
+- **Vkládání názvů:** `stInsertName(table, column)` vybere editor v tomto pořadí: editor karty, ve které se
+  klikalo → aktivní editor → naposledy použitý → jediný viditelný. Shift+klik vloží `tabulka.sloupec`.
+- **Tmavý režim** řídí jen aplikace (`body--dark`). Pozadí stránky je nastavené výslovně, protože prohlížeč
+  v tmavém režimu OS by průhlednou stránku podbarvil černě.
+
+## 8. Účty, role, pokrok (web)
+
+- **Účty** (`accounts.py`): `data/app.db` (SQLite), tabulky `users` a `progress`.
+  - Hesla jsou uložená jako hash scrypt (n=2^14).
+  - Session token se při změně hesla nebo zablokování změní, a tím odhlásí ostatní prohlížeče.
+  - Throttling: 5 chybných pokusů na jméno, 30 na IP adresu, zámek na 5 min.
+  - Musí zůstat aspoň jeden aktivní administrátor.
+  - Import CSV vygeneruje hesla.
+- **První administrátor** vznikne z proměnných `SQLTRAINER_ADMIN_USER` / `SQLTRAINER_ADMIN_PASSWORD`. Bez nich
+  se založí `admin` s vygenerovaným heslem, které se vypíše do logu a při prvním přihlášení se musí změnit.
+- **Role:**
+  - student: výuka, cvičení, vlastní databáze;
+  - učitel: navíc `/users` jen ke čtení, s pokrokem;
+  - admin: navíc správa účtů, nastavení DB, editor rozmístění, e-mail pro chybové hlášky.
+- **Úklid sandboxů:** sandboxy existujících účtů (`u<číslo>`) a `local` se nemažou, dočasné kopie ano.
+  Smazání účtu smaže i jeho databázi (`drop_sandbox`).
+
+## 9. Chybové hlášky
+
+Technické chyby (ne chyby ve studentově SQL) mají **jedinečný kód** `E####` (`app/errors.py`, tabulka
+v `docs/OPERATIONS.md`). Každé místo v kódu má vlastní kód, i když je text stejný. Test
+`tests/test_errors.py` hlídá, že každý kód je registrovaný a použitý právě jednou.
+
+Hláška obsahuje výzvu kontaktovat administrátora s uvedením kódu. E-mail nastaví administrátor v Nastavení
+(uloží se do `data/site.json`). Neočekávané výjimky v událostech stránky zachytí `main._on_exception` (E9001).
+Hlášky databáze (např. `no such table`) zůstávají v jazyce databáze, tedy anglicky.
+
+## 10. Aktualizace, Docker, CI
+
+- **`updater.py`:**
+  - git klon: `git fetch` + fast-forward;
+  - ZIP: porovná soubory s posledním commitem přes git blob hash (repozitář je veřejný) a stáhne jen
+    změněné.
+
+  Nikdy nepřepíše `config.toml`, `data/` ani `.venv`.
+- **Docker:**
+  - `python:3.12-slim`, `tzdata`;
+  - entrypoint nastaví vlastníka `data/` na `PUID:PGID` a spustí aplikaci bez roota (`setpriv`);
+  - healthcheck `GET /healthz`;
+  - `NICEGUI_STORAGE_PATH=/app/data/.nicegui`, takže přihlášení přežije restart.
+- **CI** (`.github/workflows/docker.yml`): při každém pushi do `master` proběhne pytest, pak se sestaví image
+  pro amd64 a arm64 a nahraje do `ghcr.io/darkkono/dbs_czu:latest` (+ `sha-…`, tagy `v*` → verze).
+  Portainer stack (`portainer-stack.yml`) image jen stahuje.
+
+## 11. Testy
+
+`pytest` (konfigurace v `pytest.ini`) testuje:
+- **obsah:** validaci, menu podle SPEC a všechny příklady a řešení na SQLite. Výsledky se porovnávají se
+  studijním dokumentem, pokud příklad nemá `doc_check: false`;
+- **RA:** parser, překlad, round trip a převod SQL → RA;
+- **engine:** sandboxy, read-only výuková DB, datasety, kolace, limity;
+- **checker, transakce;**
+- **účty:** hesla, role, throttling, CSV;
+- **chybové kódy, updater, bootstrap:** soubory se dají zkompilovat, CRLF ve `start.bat`, LF v entrypointu.
+
+PostgreSQL testy se spustí jen s `SQLTRAINER_TEST_PG_*`. **Před každým commitem musí `pytest` projít.**
+
+## 12. Rozhodnutí a jejich důvody (stručně)
+
+| rozhodnutí | proč |
+|---|---|
+| NiceGUI místo SPA + API | jeden jazyk (Python), rychlý vývoj, WebSocket stav pro editory |
+| obsah v YAML, ne v Pythonu | obsah edituje vyučující; validace a testy hlídají chyby |
+| SQLite jako výchozí engine | funguje bez serveru na každém PC; PostgreSQL jen volitelně |
+| výuková DB jen pro čtení + vlastní DB | studenti nic nerozbijí; zapisovat se dá jen do vlastní DB |
+| datový model kreslený v prohlížeči | plynulé tažení tabulek; klikání vkládá do editoru |
+| Graphviz jen pro výchozí rozmístění, čáry vlastní | esíčka kolmá na tabulky i po ručním přesunu (neato je kreslí rovně) |
+| kardinality z omezení | odpovídají skutečné databázi, nejsou natvrdo |
+| zvýraznění podle aktivního editoru | stránka má cvičení na různé tabulky; pevné zvýraznění mátlo |
+| ukládání v `data/` | `data/` přežije aktualizace (lokálně i jako Docker volume) |
+| jedinečné kódy chyb | uživatel nahlásí číslo → vede právě na jedno místo v kódu |

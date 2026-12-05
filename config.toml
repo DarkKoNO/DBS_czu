@@ -34,6 +34,9 @@ sandbox_max_age_days = 30 # web: sandboxes not used for this long are deleted at
 # otherwise 'admin' with a generated password printed to the log
 provider = "password"
 
+[support]                 # contact shown in error messages; the administrator can change it in Settings
+email = ""                # (saved in data/site.json, which wins over this value)
+
 [update]                  # local mode: start.bat / start.sh check GitHub for a newer version
 check = true
 mode = "ask"              # "ask" (Y/n question) | "auto" (update without asking) | "off"

@@ -10,6 +10,7 @@ from .. import __version__, i18n, tables
 from ..db.engine import SQLError
 from ..state import AppState, build_engine
 from . import mydb
+from ..errors import error_message, notify_error
 from .layout import fav_star_html, frame
 
 
@@ -37,7 +38,7 @@ def section(title: str):
 
 
 async def settings_page(state: AppState) -> None:
-    with frame(state, active="settings", crumbs=["Settings"], title="Settings") as ctx:
+    with frame(state, active="settings", title_key="settings.title") as ctx:
         cfg = state.config
         ui.html(f"<h1>{ctx.t('settings.title')}{fav_star_html(ctx, 'settings')}</h1>", sanitize=False)
 
@@ -87,6 +88,27 @@ async def settings_page(state: AppState) -> None:
                 ui.button(ctx.t("erd_editor.title"), icon="schema",
                           on_click=lambda: ui.navigate.to("/erd-editor")).props("outline no-caps")
 
+        # contact of the administrator, shown in error messages (admin only)
+        if ctx.can_admin:
+            with section(ctx.t("settings.support_title")):
+                ui.label(ctx.t("settings.support_info")).classes("text-sm text-grey-8")
+                with ui.row().classes("items-center gap-2"):
+                    email_in = ui.input(ctx.t("settings.support_email"), value=ctx.support_email)
+                    email_in.props("outlined dense type=email").classes("w-80")
+
+                    def save_support() -> None:
+                        value = (email_in.value or "").strip()
+                        try:
+                            state.site.set("support_email", value)
+                        except OSError as e:
+                            notify_error(ctx, "E2006", "settings.support_failed", error=str(e))
+                            return
+                        ui.notify(ctx.t("settings.support_saved"), type="positive")
+                    ui.button(ctx.t("users.save"), icon="save", on_click=save_support).props("unelevated no-caps")
+                example = error_message(ctx.t, "E0000", ctx.t("mydb.failed", error="…"), ctx.support_email)
+                ui.label(ctx.t("settings.support_example", example=example)) \
+                    .classes("text-xs text-grey-7 whitespace-pre-line")
+
         # 4. my database (the teaching database is read-only and needs no reset)
         with section(ctx.t("mydb.title")):
             ui.label(ctx.t("mydb.info")).classes("text-sm text-grey-8")
@@ -118,7 +140,7 @@ async def settings_page(state: AppState) -> None:
                         n = ctx.progress.import_json(await e.file.text())
                         ui.notify(ctx.t("settings.progress_imported", n=n), type="positive")
                     except (ValueError, UnicodeDecodeError) as ex:
-                        ui.notify(ctx.t("settings.progress_import_failed", error=str(ex)), type="negative")
+                        notify_error(ctx, "E2005", "settings.progress_import_failed", error=str(ex))
 
                 if not cfg.is_web:     # web: the progress is seen by the teacher, so it is not imported
                     ui.upload(label=ctx.t("settings.progress_import"), auto_upload=True, on_upload=on_upload) \
@@ -169,7 +191,7 @@ def _database_section(ctx, state: AppState) -> None:
                     await run.io_bound(create_database, path)
                 engine = await run.io_bound(build_engine, cfg)
             except Exception as e:
-                ui.notify(ctx.t("settings.db_failed", error=str(e)), type="negative", multi_line=True)
+                notify_error(ctx, "E2001", "settings.db_failed", error=str(e))
                 return
             state.switch_engine(engine)
             cfg.save()
@@ -211,22 +233,23 @@ def _database_section(ctx, state: AppState) -> None:
                 status.text = "✓ " + ctx.t("settings.pg_ok", version=version.split(",")[0])
                 status.classes(replace="text-sm text-positive")
             except (SQLError, ValueError, RuntimeError) as e:
-                status.text = ctx.t("settings.pg_fail", error=getattr(e, "message", str(e)))
-                status.classes(replace="text-sm text-negative")
+                status.text = error_message(ctx.t, "E2002", ctx.t("settings.pg_fail", error=getattr(e, "message", str(e))),
+                                            ctx.support_email)
+                status.classes(replace="text-sm text-negative whitespace-pre-line")
 
         async def initialize() -> None:
             try:
                 engine = make_engine()
                 exists = await run.io_bound(engine.schema_exists)
             except Exception as e:
-                status.text = ctx.t("settings.pg_fail", error=str(e))
+                notify_error(ctx, "E2003", "settings.pg_fail", error=str(e))
                 return
 
             async def go() -> None:
                 try:
                     await run.io_bound(engine.initialize)
                 except Exception as e:
-                    ui.notify(ctx.t("settings.pg_fail", error=str(e)), type="negative", multi_line=True)
+                    notify_error(ctx, "E2007", "settings.pg_fail", error=str(e))
                     return
                 ui.notify(ctx.t("settings.pg_initialized", schema=engine.schema), type="positive")
 
@@ -242,7 +265,7 @@ def _database_section(ctx, state: AppState) -> None:
                     ui.notify(ctx.t("settings.pg_not_initialized"), type="warning")
                     return
             except Exception as e:
-                ui.notify(ctx.t("settings.pg_fail", error=str(e)), type="negative", multi_line=True)
+                notify_error(ctx, "E2004", "settings.pg_fail", error=str(e))
                 return
             store_values()
             db["engine"] = "postgres"

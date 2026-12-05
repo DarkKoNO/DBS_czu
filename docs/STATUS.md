@@ -1,0 +1,205 @@
+# Stav projektu (k 5. 12. 2026)
+
+Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
+obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
+
+## 1. Hotové funkce aplikace
+
+**Výuka:**
+- stránky témat: „V kostce“, teorie, boxy, příklady s barevným zvýrazněním jako ve studijním dokumentu,
+  cvičení s kontrolou, nápovědou a řešením;
+- vyhledávání;
+- procvičování: všechna cvičení a smíšený test.
+
+**Relační algebra:**
+- parser a překlad do SQL;
+- RA editor s panelem symbolů;
+- převod SQL → RA v playgroundu.
+
+**Playground:**
+- SQL a RA na jedné stránce;
+- výběr databáze: výuková (jen čtení) nebo moje;
+- filtr ukázkové databáze;
+- panel tabulek a sloupců, klik vloží název do editoru;
+- tlačítko ERD.
+
+**Databáze:**
+- **výuková DB:** jen pro čtení, každý příkaz končí ROLLBACK;
+- **moje databáze:** trvalá; „Vymazat a nahrát…“ nahraje vybrané ukázkové databáze (strukturu, nebo i data);
+- **TCL:** konzole dvou relací na dočasné kopii;
+- **ukázkové databáze jako složky:** Kino (cinema), Nemocnice (hospital);
+- **SQLite** (výchozí) a **PostgreSQL** (volitelné).
+
+**Datový model (ERD):**
+- **vykreslení:** v plovoucím okně, kreslí ho prohlížeč; tabulky jde přetahovat, čáry jsou esíčka
+  z řádku FK do PK;
+- **kardinality:** odvozené z omezení;
+- **tlačítka u karet:** u každého příkladu a cvičení jsou tlačítka **Tabulky** (panel vlevo v kartě) a
+  **ERD**; oranžově se zvýrazní tabulky aktivního editoru nebo karty;
+- **rozmístění:**
+  - výchozí rozmístění nastavuje administrátor v editoru (Graphviz automaticky + ruční úpravy);
+  - uživatel si tabulky může posunout pro sebe, ↺ vrátí výchozí;
+- **okno:** zapamatuje si polohu a velikost.
+
+**Menu:**
+- víceúrovňové, s filtrem;
+- **Oblíbené:** hvězdička v menu i u nadpisu;
+- po otevření stránky se menu rozbalí a posune na aktuální položku.
+
+**Účty (web):**
+- přihlášení, role student / učitel / admin;
+- správa uživatelů, import CSV s generovanými hesly;
+- pokrok per účet;
+- vynucená změna hesla, throttling, odhlášení při změně hesla nebo zablokování.
+
+**Provoz:**
+- bootstrap pro Windows (venv mimo OneDrive, nabídka instalace Pythonu);
+- aktualizace z GitHubu: git i ZIP; repozitář je **veřejný**, ZIP aktualizace je ověřená vyučujícím;
+- Docker:
+  - běží bez roota, healthcheck;
+  - GitHub Actions sestaví image pro amd64 a arm64 do GHCR;
+  - stack pro Portainer.
+
+**Chyby:**
+- jedinečné kódy `E####`;
+- výzva kontaktovat administrátora;
+- e-mail administrátora se nastavuje v Nastavení.
+
+**Vzhled:**
+- světlý i tmavý režim aplikace (nezávislý na OS);
+- velikost písma pro projektor;
+- čeština i angličtina.
+
+## 2. Obsah – souhrn
+
+- **SQL** (sekce SQL, přednášky L6–L8 a studijní dokument): **všechny stránky podle SPEC jsou hotové**
+  (DQL, DML, DDL, TCL, DCL, katalog, procvičování).
+- **Relační algebra** (Lecture 3 and 4, Lab 3, Lab 4, MidTermTest, výklad hospital): **hotová** včetně
+  procvičování (25 cvičení).
+- **Chybí (stav „připravuje se“):**
+  - Základy DBS: co je DBS, architektura, E-R model, kardinalita, slabé entity / ISA, převod E-R → relace;
+  - Pokročilé DBS: funkční závislosti, uzávěr a klíče, normální formy, dekompozice, ACID, rozvrhy, zamykání,
+    zotavení.
+
+  Zdroje jsou v `podklady_dokumenty/Přednášky všechny/` (Lecture -1, 2, 5, 9, 10, 11, Lab 1, 2, 5, 7, 8).
+- **Další krok:** projít znovu všechny prezentace, doplnit chybějící stránky a zkontrolovat úplnost SQL a RA.
+  Viz `docs/NEXT_CHAT_BRIEF.md`.
+
+## 3. Otevřené body
+
+| # | bod | poznámka |
+|---|---|---|
+| 1 | **nasazení na NAS** přes Portainer | připravené (README, `portainer-stack.yml`), zatím nenasazené |
+| 2 | okna tabulek na stránce o transakcích ukazují výukovou DB, ne kopii konzole | změny z konzole v nich nejsou vidět |
+| 3 | konzole transakcí ve dvou záložkách jednoho uživatele sdílí kopii | okrajové |
+| 4 | diagram nečte UNIQUE (vztah 1:1 jen když je FK celý PK) | v ukázkových DB nevadí |
+| 5 | webová verze v Dockeru po posledních změnách neověřená | editor rozmístění (`data/erd_layouts`), karty s tlačítky, chybové kódy |
+| 6 | PostgreSQL: nahrávání datasetů do vlastní DB, mazání účtu | kód je, test chybí (není server) |
+| 7 | mobil: panel tabulek v kartě na úzké obrazovce | CSS je, neověřené |
+| 8 | throttling podle IP za reverse proxy | limit 30 pokusů na IP by platil pro proxy; doplnit čtení skutečné adresy podle použité proxy |
+| 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
+| 10 | stránky a obsah „připravuje se“ | viz kap. 2 |
+
+## 4. Rozhodnutí s vyučujícím (výběr)
+
+| rozhodnutí | |
+|---|---|
+| výuková DB bez resetu, jen pro čtení; zápis jen do „Moje databáze“ s vymazáním a nahráním ukázkových DB kdykoli | ano |
+| web jen s přihlášením; účty zakládá admin (i CSV); učitel vidí seznam jen ke čtení | ano |
+| datový model varianta B6 (Graphviz rozmístění, esíčka, ruční přesun); rozmístění Kina podle vyučujícího | ano |
+| zvýraznění v diagramu podle aktivního editoru; u cvičení tabulky z řešení (záměrná nápověda) | ano |
+| tlačítka Tabulky a ERD u každé karty; tlačítko v záhlaví zrušené | ano |
+| oblíbené v menu, hvězdička i u nadpisu | ano |
+| chybové hlášky dvojjazyčně (UI v jazyce uživatele, hlášky databáze anglicky), kód chyby a kontakt na admina | ano |
+| repozitář GitHub `DarkKoNO/DBS_czu`, větev `master`, veřejný | ano |
+| nasazení na NAS přes Portainer stack z GitHubu (image z GHCR) | ano |
+
+## 5. Pokrytí obsahu (výstup `tools/content_report.py`)
+
+| Sekce | Skupina | id | Stránka | Stav | Přednáška | Příklady | Cvičení |
+|---|---|---|---|---|---|---|---|
+| Základy DBS | Úvod | `how-to-use` | Jak používat tento web | hotovo | Study material, chapter 1 | 1 | 1 |
+| Základy DBS | Úvod | `what-is-dbs` | Co je databázový systém | připravuje se |  | 0 | 0 |
+| Základy DBS | Úvod | `dbs-architecture` | Architektura DBS (ANSI/SPARC) | připravuje se |  | 0 | 0 |
+| Základy DBS | Konceptuální modelování | `er-model` | E-R model | připravuje se |  | 0 | 0 |
+| Základy DBS | Konceptuální modelování | `er-cardinality` | Kardinalita a parcialita | připravuje se |  | 0 | 0 |
+| Základy DBS | Konceptuální modelování | `er-weak-isa` | Slabé entity, ISA hierarchie | připravuje se |  | 0 | 0 |
+| Základy DBS | Konceptuální modelování | `er-to-relational` | Převod E-R modelu na relace | připravuje se |  | 0 | 0 |
+| Relační algebra | Úvod do relační algebry | `ra-relational-model` | Relační model – základní pojmy | hotovo | Lecture 3 and 4, slides 2–14, 38–40 | 1 | 1 |
+| Relační algebra | Úvod do relační algebry | `ra-hospital` | Databáze hospital | hotovo | Lab 3, Lab 4 | 3 | 0 |
+| Relační algebra | Úvod do relační algebry | `ra-notation` | Notace, závorky a priority | hotovo | Lecture 3 and 4, slides 15–25; Lab 3 | 3 | 2 |
+| Relační algebra | Unární operace | `ra-projection` | Projekce R[A] | hotovo | Lecture 3 and 4, slide 21; Lab 3; study text 4.1 | 4 | 3 |
+| Relační algebra | Unární operace | `ra-selection` | Selekce R(podmínka) | hotovo | Lecture 3 and 4, slide 20; Lab 3, Lab 4; study text 4.2 | 6 | 4 |
+| Relační algebra | Unární operace | `ra-renaming` | Přejmenování R[A->B] | hotovo | Lecture 3 and 4, slide 23; Lab 3, Lab 4; study text 4.3 | 3 | 2 |
+| Relační algebra | Spojení | `ra-product` | Kartézský součin R×S | hotovo | Lecture 3 and 4, slides 17–19; study text 5.1 | 2 | 2 |
+| Relační algebra | Spojení | `ra-natural-join` | Přirozené spojení R*S | hotovo | Lecture 3 and 4, slides 22–24; Lab 3, Lab 4; study text 5.2 | 6 | 3 |
+| Relační algebra | Spojení | `ra-theta-join` | Θ-spojení R[p]S | hotovo | Lecture 3 and 4, slides 17–19; Lab 4; study text 5.3, 5.4 | 3 | 2 |
+| Relační algebra | Množinové operace | `ra-union` | Sjednocení R∪S | hotovo | Lecture 3 and 4, slides 3, 17; study text 6, 6.1 | 3 | 2 |
+| Relační algebra | Množinové operace | `ra-intersection` | Průnik R∩S | hotovo | Lecture 3 and 4, slides 3, 17; study text 6.2 | 3 | 2 |
+| Relační algebra | Množinové operace | `ra-difference` | Rozdíl R\S | hotovo | Lecture 3 and 4, slides 3, 17; Lab 3; study text 6.3 | 3 | 3 |
+| Relační algebra | Polospojení a antispojení | `ra-semijoin` | Přirozené polospojení R<*S, R*>S | hotovo | Lecture 3 and 4, slides 26–28; Lab 3; study text 7.1 | 5 | 3 |
+| Relační algebra | Polospojení a antispojení | `ra-antijoin` | Antispojení R!<*S, R!*>S | hotovo | Lecture 3 and 4, slide 29; Lab 3, Lab 4; study text 7.2 | 4 | 2 |
+| Relační algebra | Polospojení a antispojení | `ra-theta-semijoin` | Θ-polospojení a Θ-antispojení | hotovo | Lecture 3 and 4, slides 26–29; MidTermTest; study text 7.3, 7.4 | 3 | 2 |
+| Relační algebra | Negace a kvantifikátory | `ra-exists` | „Aspoň jeden“ a „žádný“ | hotovo | Lecture 3 and 4, slides 30–35; Lab 4; study text 8, 8.1, 8.2 | 6 | 3 |
+| Relační algebra | Negace a kvantifikátory | `ra-only` | „Některý ne“ a „pouze“ | hotovo | Lecture 3 and 4, slides 32, 35; Lab 4; study text 8.3–8.5 | 6 | 3 |
+| Relační algebra | Negace a kvantifikátory | `ra-for-all` | „Všechny“ (∀) | hotovo | Lecture 3 and 4, slides 33–37; Lab 4; study text 8.6, 8.7 | 3 | 2 |
+| Relační algebra | Dělení | `ra-divide` | Relační dělení R÷S | hotovo | Lecture 3 and 4, slides 3, 33–37; Lab 4; study text 9 | 7 | 4 |
+| Relační algebra | Shrnutí a procvičování | `ra-cheat-sheet` | Shrnutí a tahák | hotovo | Lecture 3 and 4, slide 40; study text 10 | 0 | 0 |
+| Relační algebra | Shrnutí a procvičování | `ra-practice` | Procvičování | hotovo | Lab 3, Lab 4, MidTermTest | 0 | 25 |
+| SQL | Začínáme | `what-is-sql` | Co je SQL | hotovo | L6, slides 2–3 | 1 | 1 |
+| SQL | Začínáme | `sample-db` | Ukázková databáze | hotovo | Study material, chapter 3 | 10 | 0 |
+| SQL | Základy | `syntax` | Pravidla zápisu | hotovo | L6, slides 2–5 | 3 | 2 |
+| SQL | Základy | `data-types` | Datové typy | hotovo | L8 (CREATE TABLE); study material 17.2 | 1 | 1 |
+| SQL | Základy | `null` | NULL a tříhodnotová logika | hotovo | L6–L7 (NULL); study material chapter 5 | 5 | 4 |
+| SQL | Základy | `processing-order` | Pořadí zpracování dotazu | hotovo | L7 (Q17); study material 4.13 and 9.5 | 2 | 1 |
+| SQL | Základy | `ra-to-sql` | Relační algebra → SQL | hotovo | L6; study material chapter 7 | 2 | 2 |
+| SQL | Dotazy – DQL (SELECT) | `select-from` | SELECT a FROM | hotovo | L6, Q1–Q3; study material 4.1–4.3, 4.12 | 4 | 3 |
+| SQL | Dotazy – DQL (SELECT) | `distinct` | DISTINCT | hotovo | L6, Q2; study material 4.4 | 1 | 3 |
+| SQL | Dotazy – DQL (SELECT) | `where` | WHERE | hotovo | L6, Q4–Q6; study material 4.6–4.8 | 3 | 3 |
+| SQL | Dotazy – DQL (SELECT) | `predicates` | BETWEEN, IN, LIKE, IS NULL | hotovo | L6, Q7–Q9; study material 4.9–4.11 | 6 | 4 |
+| SQL | Dotazy – DQL (SELECT) | `order-by` | ORDER BY | hotovo | L6, Q3; study material 4.5 | 3 | 2 |
+| SQL | Dotazy – DQL (SELECT) | `limit` | LIMIT / FETCH FIRST | hotovo |  | 4 | 2 |
+| SQL | Dotazy – DQL (SELECT) | `join-inner` | JOIN – vnitřní | hotovo | L6, Q10–Q14; study material 6.1–6.6, 6.8 | 7 | 4 |
+| SQL | Dotazy – DQL (SELECT) | `join-outer` | JOIN – vnější, křížové, self-join | hotovo | L6–L7; study material 6.7, 6.9, 6.10 | 9 | 3 |
+| SQL | Dotazy – DQL (SELECT) | `aggregates` | Agregační funkce | hotovo | L7, Q15–Q16; study material chapter 8 | 9 | 6 |
+| SQL | Dotazy – DQL (SELECT) | `group-by` | GROUP BY a HAVING | hotovo | L7, Q17–Q18; study material chapter 9 | 11 | 6 |
+| SQL | Dotazy – DQL (SELECT) | `subqueries` | Poddotazy | hotovo | L7; study material chapter 10 | 12 | 5 |
+| SQL | Dotazy – DQL (SELECT) | `quantifiers` | EXISTS, ANY / ALL | hotovo | L7; study material 11.1–11.4, 11.7 | 6 | 4 |
+| SQL | Dotazy – DQL (SELECT) | `division` | Dotazy „pro všechny“ (dělení) | hotovo | L7; study material 11.5–11.6, 14.2 | 4 | 2 |
+| SQL | Dotazy – DQL (SELECT) | `set-operations` | UNION, INTERSECT, EXCEPT | hotovo | L7; study material chapter 13 | 8 | 4 |
+| SQL | Dotazy – DQL (SELECT) | `expressions` | CASE, COALESCE, CAST | hotovo | L7; study material chapter 12 | 8 | 3 |
+| SQL | Dotazy – DQL (SELECT) | `cte` | WITH (CTE) | hotovo | Study material chapter 14 | 4 | 2 |
+| SQL | Změna dat – DML | `insert` | INSERT | hotovo | L8; study material 15.1 | 7 | 3 |
+| SQL | Změna dat – DML | `update` | UPDATE | hotovo | L8; study material 15.2 | 4 | 3 |
+| SQL | Změna dat – DML | `delete` | DELETE | hotovo | L8; study material 15.3 | 4 | 3 |
+| SQL | Změna dat – DML | `upsert` | UPSERT (ON CONFLICT) | hotovo | Study material 15.4 | 4 | 2 |
+| SQL | Struktura – DDL | `create-table` | CREATE TABLE | hotovo | L8; study material 17.1–17.2 | 3 | 2 |
+| SQL | Struktura – DDL | `constraints` | Integritní omezení | hotovo | L8; study material 17.3, 17.5 | 7 | 1 |
+| SQL | Struktura – DDL | `foreign-keys` | Cizí klíče a referenční akce | hotovo | L8; study material 17.4 | 4 | 1 |
+| SQL | Struktura – DDL | `alter-table` | ALTER TABLE | hotovo | L8; study material 17.6 | 5 | 2 |
+| SQL | Struktura – DDL | `drop` | DROP a TRUNCATE | hotovo | L8; study material 17.7 | 4 | 2 |
+| SQL | Struktura – DDL | `views` | CREATE VIEW | hotovo | L8; study material chapter 16 | 5 | 2 |
+| SQL | Struktura – DDL | `indexes` | CREATE INDEX | hotovo |  | 5 | 1 |
+| SQL | Transakce – TCL | `commit-rollback` | COMMIT a ROLLBACK | hotovo | L8; study material 18, 18.1–18.2 | 3 | 2 |
+| SQL | Transakce – TCL | `savepoint` | SAVEPOINT | hotovo | L8; study material 18.3 | 2 | 1 |
+| SQL | Transakce – TCL | `autocommit` | Autocommit a DDL | hotovo | L8; study material 18, 18.4 | 2 | 0 |
+| SQL | Oprávnění – DCL | `users-roles` | Uživatelé a role | hotovo | L8; study material 19, 19.1 | 3 | 2 |
+| SQL | Oprávnění – DCL | `grant-revoke` | GRANT a REVOKE | hotovo | L8; study material 19.1–19.2 | 5 | 3 |
+| SQL | Oprávnění – DCL | `dcl-setup` | Modelový scénář | hotovo | L8; study material 19.3–19.4 | 10 | 2 |
+| SQL | Systémový katalog | `catalog` | Systémový katalog | hotovo | L8; study material 20 | 8 | 3 |
+| SQL | Procvičování | `all-exercises` | Všechna cvičení | stránka aplikace |  | 0 | 0 |
+| SQL | Procvičování | `mixed-test` | Smíšený test | stránka aplikace |  | 0 | 0 |
+| SQL | Procvičování | `cheat-sheet` | Tahák | hotovo | Study material, Appendix B | 0 | 0 |
+| SQL | Procvičování | `dialects` | PostgreSQL vs Oracle vs SQLite | hotovo | Study material, Appendix B; boxes Oracle on the topic pages | 0 | 0 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `functional-dependencies` | Funkční závislosti | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `closure-keys` | Uzávěr, klíče, Armstrongova pravidla | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `normal-forms` | Normální formy (1NF – BCNF) | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `decomposition` | Dekompozice a syntéza | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Teorie transakcí | `acid` | Vlastnosti ACID | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Teorie transakcí | `schedules` | Rozvrhy a serializovatelnost | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Teorie transakcí | `locking` | Zamykání a 2PL | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Teorie transakcí | `recovery` | Zotavení z chyb | připravuje se |  | 0 | 0 |
+| Nástroje | Playground | `playground` | Playground (SQL a RA) | stránka aplikace |  | 0 | 0 |
+| Nástroje | Nastavení | `settings` | Nastavení | stránka aplikace |  | 0 | 0 |
+
+Hotových stránek: 65, připravuje se: 14, stránky aplikace: 4, s chybou: 0; příkladů 283, cvičení 173.

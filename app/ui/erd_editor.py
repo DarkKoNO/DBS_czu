@@ -12,6 +12,7 @@ from __future__ import annotations
 from nicegui import run, ui
 
 from ..db import datasets
+from ..errors import notify_error
 from ..state import AppState
 from .erd import erd_html, erd_model, only_dataset
 from .layout import frame
@@ -22,7 +23,7 @@ async def erd_editor_page(state: AppState, ds_name: str = "") -> None:
     all_sets = datasets.load()
     if ds_name not in all_sets:
         ds_name = next(iter(all_sets), "")
-    with frame(state, active="settings", crumbs=["ERD"], title="ERD") as ctx:
+    with frame(state, active="settings", title_key="erd_editor.title") as ctx:
         lang = ctx.lang
         ui.html(f"<h1>{ctx.t('erd_editor.title')}</h1>", sanitize=False)
         ui.markdown(ctx.t("erd_editor.info_web" if ctx.is_web else "erd_editor.info_local")).classes("text-sm")
@@ -62,7 +63,11 @@ async def erd_editor_page(state: AppState, ds_name: str = "") -> None:
             if not pos:
                 ui.notify(ctx.t("erd_editor.nothing"), type="warning")
                 return
-            path = await run.io_bound(all_sets[select.value].save_layout, pos, ctx.is_web)
+            try:
+                path = await run.io_bound(all_sets[select.value].save_layout, pos, ctx.is_web)
+            except OSError as e:                         # e.g. a read-only folder
+                notify_error(ctx, "E5001", "erd_editor.save_failed", error=str(e))
+                return
             ui.notify(ctx.t("erd_editor.saved", path=str(path)), type="positive", multi_line=True)
             status.text = ctx.t("erd_editor.saved_layout", path=str(path))
 

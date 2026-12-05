@@ -152,6 +152,23 @@ async def users(request: Request):
     await users_page(get_state())
 
 
+def _on_exception(e: Exception) -> None:
+    """E9001: an error nobody expected (a bug): written to the log and shown to the user with the code."""
+    import logging
+    from . import i18n
+    from .errors import error_message
+    logging.getLogger("sqltrainer").error("E9001 unexpected error", exc_info=e)
+    try:
+        state = get_state()
+        lang = app.storage.user.get("lang") or state.config.ui.get("default_language", "cs")
+        t = lambda key, **p: i18n.t(key, lang, **p)          # noqa: E731
+        email = str(state.site.get("support_email", "") or "") if state.site else ""
+        ui.notify(error_message(t, "E9001", t("error.unexpected", error=f"{type(e).__name__}: {e}"), email),
+                  type="negative", multi_line=True, close_button=t("common.close"), timeout=0)
+    except Exception:          # no page to show it on (e.g. a background task)
+        pass
+
+
 def main() -> None:
     os.chdir(ROOT)
     cfg = load_config()
@@ -168,6 +185,7 @@ def main() -> None:
         for e in state.content.errors:
             print("  -", e, file=sys.stderr)
     theme.install()
+    app.on_exception(_on_exception)
     app.add_static_files("/static", ROOT / "app" / "static")      # erd.js, vendor/viz-standalone.js
     host = cfg.server["host"]
     port = int(cfg.server["port"])

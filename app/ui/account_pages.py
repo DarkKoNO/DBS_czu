@@ -16,6 +16,7 @@ from nicegui import app, run, ui
 from .. import i18n
 from ..accounts import ROLES, AccountError, AccountStore, passwords_csv
 from ..auth import PasswordAuth
+from ..errors import notify_error
 from ..state import AppState
 from .layout import frame
 from .settings_page import confirm, section
@@ -246,7 +247,11 @@ def _import_dialog(ctx, on_done) -> None:
                          label=ctx.t("users.import_role")).props("outlined dense").classes("w-60")
 
         async def go() -> None:
-            rows = await run.io_bound(store.import_csv, text.value or "", role.value)
+            try:
+                rows = await run.io_bound(store.import_csv, text.value or "", role.value)
+            except Exception as e:                       # e.g. a broken CSV
+                notify_error(ctx, "E3001", "users.import_failed", error=str(e))
+                return
             dialog.close()
             if not rows:
                 ui.notify(ctx.t("users.import_empty"), type="warning")

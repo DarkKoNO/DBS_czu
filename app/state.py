@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from . import tables
 from .accounts import AccountStore
 from .auth import AuthProvider, make_auth
+from .site_settings import SiteSettings
 from .config import Config, load_config
 from .content.loader import load_content
 from .content.model import Content
@@ -39,6 +40,7 @@ class AppState:
     auth: AuthProvider
     engine_error: str | None = None
     accounts: AccountStore | None = None          # web mode: user accounts (data/app.db)
+    site: SiteSettings | None = None              # settings changed in the app (data/site.json)
     extra: dict = field(default_factory=dict)
 
     def reload_content(self) -> None:
@@ -73,4 +75,5 @@ def create_state(cfg: Config | None = None) -> AppState:
         # the databases of existing accounts stay; old scratch copies and orphans are removed
         engine.cleanup_sandboxes(cfg.limits.get("sandbox_max_age_days", 30),
                                  keep=lambda name: name == "local" or name.startswith("u") and name[1:].isdigit())
-    return AppState(cfg, engine, load_content(), auth, error, accounts=accounts)
+    site = SiteSettings(cfg.data_dir / "site.json", {"support_email": cfg.support.get("email", "")})
+    return AppState(cfg, engine, load_content(), auth, error, accounts=accounts, site=site)

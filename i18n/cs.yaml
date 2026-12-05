@@ -23,13 +23,10 @@ box.why: Proč?
 box.engine: "V {engine}"
 
 erd.title: Datový model (ERD)
-erd.used: "tabulky na této stránce: {tables}"
 erd.hint: "Klik na název tabulky nebo atributu ho vloží do editoru, kde jsi měl kurzor (Shift+klik: tabulka.atribut). ▦ v záhlaví zobrazí data. Tabulky můžeš přesouvat myší, ↺ vrátí výchozí rozmístění."
 erd.reset_layout: Vrátit výchozí rozmístění
 erd.edit_link: Upravit výchozí rozmístění
 erd.hl_editor: "Oranžově: tabulky aktivního editoru ({tables})"
-erd.show: Datový model
-erd.show_tooltip: Zobrazit datový model (ERD)
 
 topic.not_found: "Stránka '{id}' neexistuje."
 topic.coming: Tato stránka se připravuje.
@@ -432,3 +429,16 @@ fav.empty: "Hvězdičkou ☆ u položky menu nebo u nadpisu stránky si přidát
 card.tables: Tabulky
 card.tables_hint: Seznam tabulek a sloupců vlevo – klik vloží název do editoru
 card.erd_hint: Datový model (ERD) v plovoucím okně, tabulky tohoto zadání oranžově
+
+# ---- error codes, administrator contact
+error.contact: "Pokud problém trvá, kontaktujte administrátora a uveďte kód {code} a text této hlášky."
+error.contact_email: "Pokud problém trvá, napište administrátorovi na {email} a uveďte kód {code} a text této hlášky."
+error.unexpected: "Neočekávaná chyba aplikace: {error}"
+users.import_failed: "Import se nepodařil: {error}"
+erd_editor.save_failed: "Rozmístění se nepodařilo uložit: {error}"
+settings.support_title: Kontakt na administrátora
+settings.support_info: E-mail, který se zobrazí v chybových hláškách (u každé hlášky je číslo chyby, které má uživatel uvést).
+settings.support_email: E-mail administrátora
+settings.support_saved: Kontakt je uložený.
+settings.support_failed: "Kontakt se nepodařilo uložit: {error}"
+settings.support_example: "Ukázka hlášky: {example}"

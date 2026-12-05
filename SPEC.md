@@ -4,7 +4,8 @@ Interaktivní webová aplikace pro výuku SQL v předmětu **Databáze** (PEF Č
 Nahrazuje dlouhý výukový dokument `SQL_Lectures_6-8_Study_Material.docx` (123 stran): obsah zůstává, jen je rozdělený do stránek a doplněný o možnost si všechno hned vyzkoušet.
 
 Autor zadání / vyučující: Ing. Jakub Konopásek, Ph.D.
-Stav: **schváleno, začíná se krokem 1** (viz kap. 14). Po kroku 1 se zastavit a počkat na zpětnou vazbu.
+Stav: původní schválené zadání. **Aktuální stav projektu, rozhodnutí a změny oproti zadání jsou v `docs/STATUS.md`**,
+technická dokumentace v `docs/ARCHITECTURE.md` (kde se zadání a STATUS liší, platí STATUS).
 
 ---
 

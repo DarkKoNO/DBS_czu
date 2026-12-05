@@ -1,0 +1,113 @@
+# Obsah – jak psát a upravovat
+
+Obsah webu je **jen v YAML** v `content/`. Python ani HTML se nepíše. Loader (`app/content/loader.py`) soubory
+validuje a test `tests/test_content.py` vyžaduje nulový počet chyb. Každý příklad a řešení se spouští
+v `tests/test_examples.py`. Původní popis formátu je v `SPEC.md`, kap. 7; tento dokument je aktuální přehled.
+
+## 1. Postup: nová stránka
+
+1. Najdi v `content/menu.yaml` položku (sekce → skupina → `topics`). Položka bez souboru se v menu ukazuje
+   jako „připravuje se“.
+2. Vytvoř `content/topics/<skupina>/<id>.yaml`. `id` musí odpovídat položce v menu. Vzor:
+   `content/topics/dql/distinct.yaml` (SQL), `content/topics/ra-unary/ra-selection.yaml` (RA).
+3. Spusť `python -m pytest tests/test_content.py tests/test_examples.py`.
+4. Spusť aplikaci a stránku projdi v prohlížeči: světlý i tmavý režim, šířka nad 1440 px i úzké okno.
+5. Pro přehled pokrytí spusť `python tools/content_report.py`.
+6. Commit (malý, popisný, anglicky).
+
+## 2. Stránka (`topics/<skupina>/<id>.yaml`)
+
+| klíč | povinné | význam |
+|---|---|---|
+| `id`, `group` | ano | id stránky (jako v menu) a skupina |
+| `title` | ano | `{en: …, cs: …}` |
+| `tables` | – | tabulky, se kterými stránka pracuje (dokumentační; zvýraznění v diagramu se počítá z SQL karet) |
+| `lecture` | – | odkaz na přednášku / slidy / studijní materiál (zobrazí se pod nadpisem) |
+| `overview` | ano* | `what`, `why`, `when` – „V kostce“ (*nepovinné ve skupinách intro, start, practice) |
+| `theory` | – | Markdown výklad |
+| `more` | – | rozbalovací „Podrobněji“ |
+| `boxes` | – | seznam boxů (viz níže) |
+| `examples` | – | příklady |
+| `after` | – | text za příklady (před cvičeními) |
+| `exercises` | – | cvičení |
+| `language` | – | `sql` (výchozí) nebo `ra` pro všechny příklady a cvičení stránky |
+| `dataset` | – | `cinema` (výchozí) / `hospital`: ukázková databáze stránky (diagram, panel tabulek) |
+| `show_erd`, `erd_expanded` | – | rozbalený datový model nahoře zobrazí jen stránka s `erd_expanded: true` (stránky o databázi). Jinak se diagram otevírá tlačítkem ERD u karet |
+
+Všechny texty jsou dvojjazyčné `{en: …, cs: …}`. Texty Markdownu mohou obsahovat:
+- `[[movie]]`: klikací název tabulky (otevře okno s daty);
+- `{{g|text}}`: barevný text (g, r, y, b, o, p, t, gr, k), funguje i v SQL příkladu;
+- `` ```sql ``, `` ```ra ``, `` ```rel `` bloky (`rel` = malé abstraktní relace vedle sebe).
+
+**Boxy** (`boxes`): `{type: remember|warning|oracle|tip|idea|why|engine, title?: {…}, text: {…}, engine?: sqlite|postgres}`.
+Box bez smysluplného obsahu do stránky nedávej (validace hlídá prázdný text).
+
+## 3. Příklad (`examples[]`)
+
+| klíč | význam |
+|---|---|
+| `id` | jedinečné id (např. `distinct-1`) |
+| `task` | zadání (povinné) |
+| `title`, `intro` | nadpis karty a úvodní text (bez nadpisů) |
+| `sql` / `ra` | dotaz (SQL nebo relační algebra) |
+| `source` | tabulka „před“: `{sql|ra, caption, highlight, legend}` |
+| `result` | tabulka výsledku: `{caption, highlight, legend}` |
+| `layout` | `stacked` (výchozí) nebo `side-by-side` |
+| `after`, `boxes` | text a boxy za výsledkem |
+| `engines` | např. `[postgres]`: jen pro daný engine. Pro SQLite pak musí mít `stored_result` |
+| `stored_result` | uložený výsledek `{columns, rows, error?, message?}` pro engine, kde dotaz nejde |
+| `expect_error` | příklad má skončit chybou (ukázka chybné syntaxe) |
+| `show_result` | `false` = bez výsledku (např. DCL, které na webu nejde spustit) |
+| `doc_check` | `false` = příklad není ve studijním dokumentu (test ho nesrovnává s dokumentem) |
+| `steps` | scénář dvou relací (TCL): `[{session: A|B, sql, note?, expect_error?}]` |
+| `variants` | RA: další zápisy téhož (`[{ra, note?}]`) |
+| `show_steps` | RA: ukázat tabulky mezikroků `X := …` |
+| `rows` | očekávaný počet řádků (kontrola) |
+
+**Zvýraznění** (`highlight`), viz `app/highlight.py` a SPEC 7.3:
+- `{rows: "<SQL podmínka>", color: green, else: removed}`: obarví řádky splňující podmínku, ostatní přeškrtne;
+- `{groups: [sloupce], only_duplicates: true}`: skupiny se stejnými hodnotami mají stejnou barvu;
+- `{cells: {column, where, color}}`: jednotlivé buňky.
+
+**Každá barva musí mít `legend`**, tedy vysvětlení, co je vyznačené a proč. Validace to vynucuje.
+
+## 4. Cvičení (`exercises[]`)
+
+| klíč | význam |
+|---|---|
+| `id`, `task`, `solution` | povinné; `solution` je SQL nebo RA |
+| `check` | `unordered` (výchozí) / `ordered` (záleží na pořadí řádků) |
+| `hint`, `note` | nápověda (tlačítko se ukáže jen když existuje), poznámka po vyřešení |
+| `check_query` | DML: dotaz, jehož výsledek se po provedení řešení porovná |
+| `engines` | omezení na engine |
+| `doc_check` | jako u příkladu |
+| `language` | `ra` pro cvičení v relační algebře |
+
+Kontrola (`app/checker.py`) porovná počet sloupců a hodnoty. Názvy sloupců neporovnává (aliasy jsou na
+studentovi), čísla porovnává normalizovaně (80 = 80.0).
+V diagramu se při práci v editoru cvičení zvýrazní tabulky z `solution`. Je to záměrná drobná nápověda.
+
+## 5. Menu (`content/menu.yaml`)
+
+Sekce → skupiny → položky `{id, title}`. Speciální stránky aplikace (`playground`, `settings`,
+`all-exercises`, `mixed-test`) mají pevné adresy (`loader.SPECIAL_PAGES`). Test `test_menu_has_all_items_of_spec`
+hlídá pořadí SQL stránek podle SPEC.
+
+## 6. Ukázkové databáze
+
+Nová ukázková databáze = nová složka `app/db/datasets/<název>/` (`dataset.yaml`, `sqlite.sql`, `postgres.sql`,
+`data.sql`, volitelně `erd_layout.yaml`). Rozmístění tabulek v diagramu se nastaví v aplikaci:
+*Nastavení → Rozmístění datového modelu*. Názvy tabulek musí být jedinečné napříč datasety.
+
+## 7. Zdroje obsahu
+
+| zdroj | kde | použití |
+|---|---|---|
+| studijní dokument SQL | `podklady_dokumenty/SQL/SQL_Lectures_6-8_Study_Material.docx` | výsledky příkladů musí odpovídat dokumentu; kopie dat pro testy je v `tests/fixtures/study_material.json` |
+| přednášky SQL L6–L8 | `podklady_dokumenty/SQL/*.pptx` | zdroj SQL obsahu |
+| relační algebra | `podklady_dokumenty/RA/` (Lecture 3 and 4, Lab 3, Lab 4, MidTermTest, `Relacni_algebra_vyklad_hospital_v2.0.docx`) | zdroj RA obsahu |
+| všechny přednášky a laby | `podklady_dokumenty/Přednášky všechny/` | konceptuální modelování, normalizace, transakce, fyzická vrstva (sekce Základy DBS a Pokročilé DBS) |
+| podklady generátoru dokumentu | `podklady/` (jen lokálně, není v gitu) | `docx_generator/content.json`, skripty c01–c21, seznam chyb ve slidech |
+
+Věcné chyby v podkladech se hlásí vyučujícímu zvlášť (`podklady/chyby_v_prezentacich.md`). Do obsahu se
+neopravují potichu.

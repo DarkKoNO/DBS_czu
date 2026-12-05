@@ -6,6 +6,7 @@ from typing import Callable
 from nicegui import run, ui
 
 from ..db import datasets
+from ..errors import notify_error
 from .context import PageContext
 
 
@@ -29,7 +30,7 @@ def reload_dialog(ctx: PageContext, on_done: Callable[[], None] | None = None) -
             try:
                 await run.io_bound(ctx.engine.load_datasets, ctx.my_db, chosen, mode.value == "data")
             except Exception as e:                         # shown to the user
-                ui.notify(ctx.t("mydb.failed", error=str(e)), type="negative", multi_line=True)
+                notify_error(ctx, "E1001", "mydb.failed", error=str(e))
                 return
             dialog.close()
             from .. import ra

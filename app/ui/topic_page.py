@@ -12,6 +12,7 @@ from .boxes import render_boxes, render_markdown
 from .erd import render_erd
 from .example_card import render_example
 from .exercise_card import render_exercise
+from ..errors import contact_text
 from .layout import fav_star_html, frame
 
 
@@ -34,11 +35,13 @@ async def topic_page(state: AppState, topic_id: str) -> None:
                 ui.label(ctx.t("topic.coming_info")).classes("text-grey-7")
             return
         if topic.errors:
+            code = "E4001"
             with ui.card().props("flat bordered").classes("w-full bg-red-1"):
-                ui.label(ctx.t("topic.content_error", file=topic.file.name if topic.file else "")) \
+                ui.label(f"[{code}] " + ctx.t("topic.content_error", file=topic.file.name if topic.file else "")) \
                     .classes("text-negative font-bold")
                 for e in topic.errors:
                     ui.label("• " + e).classes("text-sm font-mono")
+                ui.label(contact_text(ctx.t, code, ctx.support_email)).classes("text-sm text-grey-8")
             return
         if topic.lecture:
             ui.label(ctx.t("topic.lecture", ref=topic.lecture)).classes("page-subtitle")

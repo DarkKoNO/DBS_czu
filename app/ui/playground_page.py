@@ -31,7 +31,7 @@ DATASET = {"sql": "cinema", "ra": "hospital"}
 
 async def playground_page(state: AppState, lang: str = "sql") -> None:
     mode = {"value": "ra" if lang == "ra" else "sql"}
-    with frame(state, active="playground", crumbs=["Playground"], title="Playground") as ctx:
+    with frame(state, active="playground", title_key="playground.title") as ctx:
         ctx.erd_dataset = DATASET[mode["value"]]
         ctx.db_choice = "teaching" if ctx.storage.get("playground_db") == "teaching" else "mine"
         ui.html(f"<h1>{ctx.t('playground.title')}{fav_star_html(ctx, 'playground')}</h1>", sanitize=False)

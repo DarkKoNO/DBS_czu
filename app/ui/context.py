@@ -98,6 +98,12 @@ class PageContext:
         return tr(text, self.lang)
 
     @property
+    def support_email(self) -> str:
+        """The administrator's e-mail shown in error messages (Settings, data/site.json)."""
+        site = self.state.site
+        return str(site.get("support_email", "") or "") if site is not None else ""
+
+    @property
     def is_web(self) -> bool:
         return self.state.config.is_web
 

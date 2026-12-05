@@ -42,7 +42,7 @@ def search(state: AppState, query: str, lang: str) -> list[tuple[str, str, str]]
 
 
 async def search_page(state: AppState, q: str = "") -> None:
-    with frame(state, crumbs=["Search"], title="Search") as ctx:
+    with frame(state, title_key="search.title") as ctx:
         ui.html(f"<h1>{html.escape(ctx.t('search.title'))}</h1>", sanitize=False)
         box = ui.input(ctx.t("search.placeholder"), value=q).props("outlined dense clearable autofocus").classes("w-96")
         results = ui.column().classes("w-full gap-2 mt-2")

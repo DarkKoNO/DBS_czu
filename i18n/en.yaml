@@ -23,13 +23,10 @@ box.why: Why?
 box.engine: "In {engine}"
 
 erd.title: Data model (ERD)
-erd.used: "tables on this page: {tables}"
 erd.hint: "Click a table or column name to insert it into the editor where your cursor was (Shift+click: table.column). ▦ in the header shows the data. Drag tables with the mouse, ↺ restores the default layout."
 erd.reset_layout: Restore the default layout
 erd.edit_link: Edit the default layout
 erd.hl_editor: "Orange: tables of the active editor ({tables})"
-erd.show: Data model
-erd.show_tooltip: Show the data model (ERD)
 
 topic.not_found: "Page '{id}' does not exist."
 topic.coming: This page is coming soon.
@@ -432,3 +429,16 @@ fav.empty: "Add a page here with the ☆ star next to a menu item or a page head
 card.tables: Tables
 card.tables_hint: List of tables and columns on the left – a click inserts the name into the editor
 card.erd_hint: Data model (ERD) in a floating window, the tables of this task in orange
+
+# ---- error codes, administrator contact
+error.contact: "If the problem persists, contact the administrator and quote the code {code} and the text of this message."
+error.contact_email: "If the problem persists, write to the administrator at {email} and quote the code {code} and the text of this message."
+error.unexpected: "Unexpected application error: {error}"
+users.import_failed: "The import failed: {error}"
+erd_editor.save_failed: "The layout could not be saved: {error}"
+settings.support_title: Administrator contact
+settings.support_info: The e-mail shown in error messages (every message has an error number the user should quote).
+settings.support_email: Administrator e-mail
+settings.support_saved: The contact is saved.
+settings.support_failed: "The contact could not be saved: {error}"
+settings.support_example: "Example message: {example}"

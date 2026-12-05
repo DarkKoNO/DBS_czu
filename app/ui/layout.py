@@ -10,6 +10,7 @@ from urllib.parse import quote
 from nicegui import app, ui
 
 from .. import i18n
+from ..errors import notify_error
 from ..state import AppState
 from .context import PageContext
 from .table_window import TableWindows
@@ -142,8 +143,12 @@ def _fav_args(args) -> tuple[str, bool]:
 
 @contextmanager
 def frame(state: AppState, active: str | None = None, crumbs: list[str] | None = None,
-          title: str | None = None) -> Iterator[PageContext]:
+          title: str | None = None, title_key: str | None = None) -> Iterator[PageContext]:
+    """title_key: an i18n key used as the page title and the breadcrumb (pages outside the menu content)."""
     ctx = PageContext(state)
+    if title_key:
+        title = ctx.t(title_key)
+        crumbs = [title]
     app_title = ctx.t("app.title")
     ui.page_title(f"{title} – {app_title}" if title else app_title)
     ui.dark_mode(ctx.dark)
@@ -194,7 +199,7 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
     ui.on("table_click", lambda e: ctx.windows.open(e.args if isinstance(e.args, str) else
                                                       (e.args[0] if e.args else "")))
     if state.engine_error:
-        ui.notify(ctx.t("db.fallback", error=state.engine_error), type="warning", timeout=8000)
+        notify_error(ctx, "E1002", "db.fallback", warning=True, error=state.engine_error)
 
     with ui.column().classes("content-col gap-1 px-2 pb-16"):
         yield ctx
