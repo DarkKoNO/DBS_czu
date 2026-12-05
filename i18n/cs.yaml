@@ -27,6 +27,7 @@ erd.used: "tabulky na této stránce: {tables}"
 erd.hint: "Klik na název tabulky nebo atributu ho vloží do editoru, kde jsi měl kurzor (Shift+klik: tabulka.atribut). ▦ v záhlaví zobrazí data. Tabulky můžeš přesouvat myší, ↺ vrátí výchozí rozmístění."
 erd.reset_layout: Vrátit výchozí rozmístění
 erd.edit_link: Upravit výchozí rozmístění
+erd.hl_editor: "Oranžově: tabulky aktivního editoru ({tables})"
 erd.show: Datový model
 erd.show_tooltip: Zobrazit datový model (ERD)
 

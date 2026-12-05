@@ -11,6 +11,7 @@ from ..content.model import TableSpec, Topic
 from ..db.engine import strip_marks
 from ..tables import PreparedExample, TableData
 from .boxes import render_boxes, render_markdown
+from .erd import erd_tables_attr
 from .context import PageContext
 from .result_table import render_table
 from .ra_editor import RaEditor, ra_error_html, sql_panel, step_tables
@@ -60,7 +61,9 @@ def _table(ctx: PageContext, data: TableData | None, caption: str | None, legend
 
 def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number: int) -> None:
     ex = prep.example
-    with ui.card().props("flat bordered").classes("st-card st-card-example w-full gap-1"):
+    # the data model highlights the tables of the example while its editor ("Edit and run") is active
+    card_props = f'flat bordered data-erd-tables="{erd_tables_attr(ex.sql)}"'
+    with ui.card().props(card_props).classes("st-card st-card-example w-full gap-1"):
         badge = ctx.t("example.title", n=number)
         if ex.title:
             card_head(badge, html.escape(ctx.tr(ex.title)))

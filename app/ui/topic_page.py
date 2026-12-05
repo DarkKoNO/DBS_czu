@@ -43,9 +43,8 @@ async def topic_page(state: AppState, topic_id: str) -> None:
         if topic.lecture:
             ui.label(ctx.t("topic.lecture", ref=topic.lecture)).classes("page-subtitle")
         ctx.erd_dataset = topic.dataset
-        ctx.erd_highlight = list(topic.tables or [])
         if topic.show_erd:
-            render_erd(ctx, topic.tables, expanded=topic.erd_expanded, dataset=topic.dataset)
+            render_erd(ctx, expanded=topic.erd_expanded, dataset=topic.dataset)
         if topic.overview:
             render_overview(ctx, topic.overview)
         if topic.theory:

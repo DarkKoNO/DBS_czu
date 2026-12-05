@@ -211,6 +211,8 @@ body.body--dark .ra-var { color: #9cc3ea; }
 .erd-host .erd-name:hover text { text-decoration: underline; }
 .erd-host .erd-open:hover rect:last-of-type { fill: rgba(255,255,255,.45); }
 .erd-host .erd-edge:hover path { stroke-width: 2.4; }
+.erd-hl { position: absolute; left: 4px; top: 2px; font-size: 11px; color: #C55A11; background: rgba(255,255,255,.85);
+  padding: 0 6px; border-radius: 4px; z-index: 1; pointer-events: none; }
 .erd-reset { position: absolute; right: 4px; top: 2px; border: 1px solid #9fc3e7; background: #fff; color: #1F4E79;
   border-radius: 4px; cursor: pointer; padding: 0 7px; font-size: 14px; line-height: 20px; z-index: 1; }
 

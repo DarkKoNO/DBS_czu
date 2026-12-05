@@ -5,7 +5,10 @@
  * the foreign key row and enter the primary key row horizontally (a "C" when the tables are above each
  * other), with crow's foot cardinalities derived from the constraints.
  *
- * model: { key, mode: "view" | "edit", hl: [table], tables: [{name, view, cols: [{n, t, pk, fk}]}],
+ * Highlighted (orange) are the tables of the editor the user works in: an exercise / example card carries
+ * data-erd-tables="movie,copy"; an editor outside such a card (playground) highlights nothing.
+ *
+ * model: { key, mode: "view" | "edit", hl: [table], hlTitle, tables: [{name, view, cols: [{n, t, pk, fk}]}],
  *          fks: [{from, col, to, tcol, parentMin1, childMax1}], pos: {table: [x, y]}, custom: bool,
  *          resetTitle }
  * view mode: a click on a name inserts it into the editor (stErdInsert), the ▦ icon opens the table data,
@@ -18,6 +21,21 @@
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const boxH = t => G.hh + G.rh * t.cols.length + 3;
   const byName = (m, n) => m.tables.find(t => t.name === n);
+
+  // ------------------------------------------------------------------ highlight = tables of the active editor
+  let active = [];
+  function editorActivated(ev) {
+    const cm = ev.target && ev.target.closest && ev.target.closest('.nicegui-codemirror');
+    if (!cm) return;
+    const card = cm.closest('[data-erd-tables]');
+    const tables = card && card.dataset.erdTables ? card.dataset.erdTables.split(',').filter(Boolean) : [];
+    if (tables.join() === active.join()) return;
+    active = tables;
+    document.querySelectorAll('.erd-host').forEach(h => {
+      if (h._model && h._model.mode !== 'edit') { h._model.hl = active.slice(); render(h); }
+    });
+  }
+  ['focusin', 'pointerdown'].forEach(t => document.addEventListener(t, editorActivated, true));
 
   // ------------------------------------------------------------------ automatic layout (Graphviz dot)
   let vizPromise = null;
@@ -171,7 +189,9 @@
     const reset = (m.mode !== 'edit' && host._custom)
       ? `<button type="button" class="erd-reset" title="${esc(m.resetTitle || 'Reset')}">↺</button>` : '';
     // fills the width, but a small diagram is not blown up more than 1.4×
-    host.innerHTML = reset + `<svg viewBox="${vb.join(' ')}" style="max-width:${Math.round(vb[2] * 1.4)}px" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif" font-size="11">` +
+    const caption = (m.hl.length && m.hlTitle)
+      ? `<div class="erd-hl">${esc(m.hlTitle.replace('{tables}', m.hl.join(', ')))}</div>` : '';
+    host.innerHTML = caption + reset + `<svg viewBox="${vb.join(' ')}" style="max-width:${Math.round(vb[2] * 1.4)}px" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif" font-size="11">` +
       `<g class="erd-edges"></g>${m.tables.filter(t => pos[t.name]).map(t => tableSvg(m, t, ...pos[t.name])).join('')}</svg>`;
     const svg = host.querySelector('svg'), edges = svg.querySelector('.erd-edges');
     const drawEdges = () => { edges.innerHTML = m.fks.map(e => edgeSvg(m, pos, e)).join(''); };
@@ -235,6 +255,7 @@
     if (!raw || host._raw === raw) return;
     host._raw = raw;
     const m = JSON.parse(raw);
+    if (m.mode !== 'edit') m.hl = active.slice();       // the server does not know the active editor
     host._model = m;
     host._custom = !!m.custom;
     let pos = Object.assign({}, m.pos || {});

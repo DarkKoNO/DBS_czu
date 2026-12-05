@@ -12,6 +12,7 @@ from ..db.engine import strip_marks
 from ..tables import TableData
 from .boxes import render_markdown
 from .context import PageContext
+from .erd import erd_tables_attr
 from .example_card import card_head, not_runnable_text, task_bar
 from .result_table import error_html, table_html
 from .ra_editor import RaEditor
@@ -23,7 +24,9 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                     prefill: bool = True) -> None:
     """on_solved: first time solved ever; on_checked(ok): after every check (e.g. the score of a test)."""
     runnable = ex.engines is None or ctx.engine.name in ex.engines
-    with ui.card().props("flat bordered").classes("st-card st-card-exercise w-full gap-1"):
+    # the data model highlights the tables of the exercise while its editor is active
+    card_props = f'flat bordered data-erd-tables="{erd_tables_attr(ex.solution)}"'
+    with ui.card().props(card_props).classes("st-card st-card-exercise w-full gap-1"):
         with card_head(title or ctx.t("exercise.title", n=number)):
             ui.space()
             status = ui.label().classes("text-sm")

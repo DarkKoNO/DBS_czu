@@ -152,12 +152,10 @@ class ErdWindow(FloatWindow):
     async def refresh(self) -> None:
         from .erd import ctx_model, erd_html, only_dataset      # erd imports this module's PageContext users
         ctx = self.manager.ctx
-        hl = set(ctx.erd_highlight or [])
-        self.meta.text = ctx.t("erd.used", tables=", ".join(sorted(hl))) if hl else ""
         tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.sandbox), ctx.erd_dataset)
         self.body.clear()
         with self.body:
-            ui.html(erd_html(ctx_model(ctx, tables, hl, ctx.erd_dataset)), sanitize=False).classes("w-full erd")
+            ui.html(erd_html(ctx_model(ctx, tables, ctx.erd_dataset)), sanitize=False).classes("w-full erd")
             with ui.row().classes("w-full items-center gap-2 no-wrap"):
                 ui.label(ctx.t("erd.hint")).classes("text-xs text-grey-7")
                 if ctx.can_admin:

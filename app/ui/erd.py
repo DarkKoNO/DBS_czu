@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 
 from nicegui import background_tasks, run, ui
 
@@ -70,19 +71,30 @@ def default_positions(tables: list[TableInfo]) -> dict[str, list[int]]:
     return out
 
 
+def tables_in(text: str) -> list[str]:
+    """The sample tables a SQL (or relational algebra) text uses, in their dataset order."""
+    words = {w.lower() for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text or "")}
+    return [t for ds in datasets.load().values() for t in ds.tables if t in words]
+
+
+def erd_tables_attr(text: str) -> str:
+    """Value of the data-erd-tables attribute of an exercise / example card (erd.js reads it)."""
+    return html.escape(",".join(tables_in(text)), quote=True)
+
+
 def diagram_key(dataset: str | None) -> str:
     return dataset or "all"
 
 
 def erd_model(tables: list[TableInfo], highlighted: set[str] | list[str] | None = None, *,
               key: str = "all", user_pos: dict | None = None, mode: str = "view",
-              reset_title: str = "") -> dict:
+              reset_title: str = "", hl_title: str = "") -> dict:
     defaults = default_positions(tables)
     names = {t.name for t in tables}
     custom = {k: [int(v[0]), int(v[1])] for k, v in (user_pos or {}).items()
               if k in names and isinstance(v, (list, tuple)) and len(v) == 2}
     return {
-        "key": key, "mode": mode, "hl": sorted(set(highlighted or [])), "resetTitle": reset_title,
+        "key": key, "mode": mode, "hl": sorted(set(highlighted or [])), "resetTitle": reset_title, "hlTitle": hl_title,
         "tables": [{"name": t.name, "view": t.is_view,
                     "cols": [{"n": c.name, "t": c.type.lower(), "pk": c.pk, "fk": list(c.fk) if c.fk else None}
                              for c in t.columns]} for t in tables],
@@ -98,10 +110,11 @@ def erd_html(model: dict) -> str:
     return f'<div class="erd-host" data-model="{html.escape(json.dumps(model, ensure_ascii=False), quote=True)}"></div>'
 
 
-def ctx_model(ctx: PageContext, tables: list[TableInfo], highlighted, dataset: str | None) -> dict:
+def ctx_model(ctx: PageContext, tables: list[TableInfo], dataset: str | None) -> dict:
+    """The model of a page diagram; the highlight follows the editor the user works in (erd.js)."""
     key = diagram_key(dataset)
-    return erd_model(tables, highlighted, key=key, user_pos=(ctx.storage.get(POS_KEY) or {}).get(key),
-                     reset_title=ctx.t("erd.reset_layout"))
+    return erd_model(tables, key=key, user_pos=(ctx.storage.get(POS_KEY) or {}).get(key),
+                     reset_title=ctx.t("erd.reset_layout"), hl_title=ctx.t("erd.hl_editor"))
 
 
 def save_user_positions(ctx: PageContext, args) -> None:
@@ -126,13 +139,9 @@ def only_dataset(tables: list[TableInfo], dataset: str | None) -> list[TableInfo
     return [t for t in tables if dataset_of(t.name) in (dataset, None)]
 
 
-def render_erd(ctx: PageContext, highlighted: list[str] | None = None, *, expanded: bool = False,
-               dataset: str | None = "cinema") -> None:
-    """Collapsible ERD panel. Tables of the page are highlighted."""
-    hl = set(highlighted or [])
+def render_erd(ctx: PageContext, *, expanded: bool = False, dataset: str | None = "cinema") -> None:
+    """Collapsible ERD panel."""
     caption = ctx.t("erd.title")
-    if hl:
-        caption += " – " + ctx.t("erd.used", tables=", ".join(sorted(hl)))
     key = "erd_open"
     with ui.expansion(caption, icon="schema", value=expanded or bool(ctx.storage.get(key, False))) \
             .classes("w-full erd-panel").props("dense header-class=text-weight-medium") as exp:
@@ -144,7 +153,7 @@ def render_erd(ctx: PageContext, highlighted: list[str] | None = None, *, expand
         tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.sandbox), dataset)
         holder.clear()
         with holder:
-            ui.html(erd_html(ctx_model(ctx, tables, hl, dataset)), sanitize=False).classes("w-full")
+            ui.html(erd_html(ctx_model(ctx, tables, dataset)), sanitize=False).classes("w-full")
 
     ui.timer(0, draw, once=True)
     ctx.on_change(lambda: background_tasks.create(draw()))

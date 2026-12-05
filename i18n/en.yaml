@@ -27,6 +27,7 @@ erd.used: "tables on this page: {tables}"
 erd.hint: "Click a table or column name to insert it into the editor where your cursor was (Shift+click: table.column). ▦ in the header shows the data. Drag tables with the mouse, ↺ restores the default layout."
 erd.reset_layout: Restore the default layout
 erd.edit_link: Edit the default layout
+erd.hl_editor: "Orange: tables of the active editor ({tables})"
 erd.show: Data model
 erd.show_tooltip: Show the data model (ERD)
 
