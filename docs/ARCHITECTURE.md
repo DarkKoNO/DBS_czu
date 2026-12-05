@@ -51,8 +51,10 @@ app/
   i18n.py                       překlady UI (i18n/cs.yaml, i18n/en.yaml)
   content/  loader.py           načtení a validace YAML (chyby → stránka s chybou, aplikace běží dál)
             model.py            dataclasses obsahu (Topic, Example, Exercise, MenuItem …)
-            markdown.py         Markdown + rozšíření ([[tabulka]], {{g|barva}}, ```sql, ```ra, ```rel, {{er:id}})
-            diagram.py          konceptuální (E-R) diagramy: validace `diagrams:` a model pro cm.js
+            markdown.py         Markdown + rozšíření ([[tabulka]], {{g|barva}}, ```sql, ```ra, ```rel, ```relschema, {{er:id}})
+            diagram.py          konceptuální (E-R) diagramy: validace `diagrams:` a model pro cm.js;
+                                `notation: relational` = relační schéma (text + obrázek přes erd.js)
+            relschema.py        textový zápis relačního schématu jako v testu: rel(#klíč, *povinný), r[a] ⊆ s[b]
   db/       engine.py           rozhraní Engine, Sandbox, výsledky, společné funkce
             sqlite_engine.py    SQLite (výchozí): šablona data/cinema.db, sandboxy = kopie souboru
             postgres_engine.py  PostgreSQL (volitelné): schéma <pg_schema>, sandboxy <pg_schema>_sb_<user>
@@ -177,6 +179,15 @@ nakreslí (MutationObserver jako u ERD). Notace: `barker` (Data Modeler, výchoz
 `chen`; ISA a XOR oblouk jen v `barker`. Entity jde přetáhnout (neukládá se), ⤢ otevře velký náhled, v režimu
 local ⧉ zkopíruje souřadnice (`window.stCmAuthor`, nastavuje `theme.install(author=…)`). Barvy jsou CSS
 proměnné, tmavý režim přes `body--dark`. Nezávisí na databázi.
+
+**Relační schéma v obsahu** (`content/relschema.py`): zápis jako v testu – `rel(#klíč, *povinný, nepovinný)` a
+`r[a] ⊆ s[b]`; `#` se vykreslí jako podtržení (sousední klíčové atributy jedním podtržením), cizí klíče modře.
+Použití: blok ```` ```relschema ```` v Markdownu, nebo diagram `notation: relational` (`diagram._parse_relational`),
+který ukáže text a vedle něj obrázek relačního modelu. Obrázek kreslí `erd.js` v režimu `static` (stejná notace
+jako datový model z DB, ale bez databáze: žádné klikání, zvýraznění ani ukládání poloh; sloupec může mít `uq`
+→ značka `U` a vztah 1:1). Model staví `diagram.relational_model`. Parser hlásí neznámé relace a atributy,
+cizí klíč, který neodkazuje na celý klíč, a klíč nezapsaný souvisle; loader kontroluje i bloky v textech
+(`relschema.check_texts`).
 
 Chybný soubor aplikaci nezastaví: stránka místo obsahu ukáže chybu (kód E4001). `tests/test_content.py`
 vyžaduje nulový počet chyb. Formát popisuje `docs/CONTENT.md` (a `SPEC.md`, kap. 7).
@@ -311,6 +322,7 @@ Hlášky databáze (např. `no such table`) zůstávají v jazyce databáze, ted
 - **checker, transakce;**
 - **účty:** hesla, role, throttling, CSV;
 - **konceptuální diagramy** (`test_diagram.py`): validace, vkládání do Markdownu, stránka `er-model`;
+- **relační schéma** (`test_relschema.py`): parser, podtržení složeného klíče, chyby, diagram `relational`;
 - **chybové kódy, updater, bootstrap:** soubory se dají zkompilovat, CRLF ve `start.bat`, LF v entrypointu.
 
 PostgreSQL testy se spustí jen s `SQLTRAINER_TEST_PG_*`. **Před každým commitem musí `pytest` projít.**

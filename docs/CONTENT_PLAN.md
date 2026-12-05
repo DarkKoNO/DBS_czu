@@ -27,14 +27,14 @@ text jako `RA/MidTermTest.pptx`.
 | Lecture 2 Conceptual modelling | 3 úrovně pohledu, proč konceptuální model, OO návrh/UML, entita, atribut, IO, kardinalita 1:1/1:N/M:N, parcialita, notace, slabá entita (2 situace), atributy vztahu, rozklad M:N, rekurzivní vztah, ISA, XOR | `dbs-architecture` (úrovně), `er-model`, `er-cardinality`, `er-weak-isa` | `er-model` **hotovo (fáze 3)**, `er-cardinality`, `er-weak-isa` **hotovo (fáze 4)** |
 | Lab 1 | Data Modeler, Student/Badge/Teacher, Person–Car, identifikační vztah, DUNA, knihovna, autopůjčovna | `er-model` (Student, notace), `er-cardinality` | **hotovo (fáze 3, 4)** |
 | Lab 2 | Employee/Teacher (ISA), role Person–Teacher/Student, Zebra (smyčka), Shop (smyčka a IO), pacient–pokoj, videopůjčovna, T1 budova–místnost–nábytek, T2 rozvrh | `er-weak-isa`, `er-cardinality` | **hotovo (fáze 4)** |
-| MidTermTest, slide 2–3 | E-R model ZOO, transformace Region–Place–Rabbit | `er-weak-isa`, `er-to-relational` | slide 2 **hotovo (fáze 4)**, slide 3 fáze 5 |
+| MidTermTest, slide 2–3 | E-R model ZOO, transformace Region–Place–Rabbit | `er-weak-isa`, `er-to-relational-advanced` | **hotovo (fáze 4, 5)** |
 | MidTermTest, slide 4–5 | RA dotazy (e-shop) | `ra-practice` | hotovo |
 | Lecture 3 and 4, Lab 3, Lab 4 | relační algebra | sekce Relační algebra | hotovo |
-| Lecture 5 Transformation | CREATE/ALTER/DROP, IO, referenční akce, datové typy (→ sekce SQL, hotovo); postup transformace, silná entita, 1:1 (3 varianty parciality), 1:N (2), rekurzivní vztah, M:N (silná / slabá entita), slabá entita, ISA (varianty), migrace klíče, smyčky | `er-to-relational` (+ odkazy na `create-table`, `constraints`, `foreign-keys`) | transformace chybí (fáze 5) |
-| Lab 5 | zápis `R(…)`, `R[a] ⊆ S[b]`; Person, Driver–Car, Zoo, Cinema–Program, Badge–Name–Testing, Hotels, Bank | `er-to-relational` | chybí (fáze 5) |
+| Lecture 5 Transformation | CREATE/ALTER/DROP, IO, referenční akce, datové typy (→ sekce SQL, hotovo); postup transformace, silná entita, 1:1 (3 varianty parciality), 1:N (2), rekurzivní vztah, M:N (silná / slabá entita), slabá entita, ISA (varianty), migrace klíče, smyčky | `er-to-relational` (postup, zápis, silná entita, 1:1, 1:N, rekurze, M:N), `er-to-relational-advanced` (slabá entita, migrace klíče, ISA, víc vztahů, smyčky) | **hotovo (fáze 5)** |
+| Lab 5 | zápis `R(…)`, `R[a] ⊆ S[b]`; Person, Driver–Car, Zoo, Cinema–Program, Badge–Name–Testing, Hotels, Bank | `er-to-relational` (Person, Driver–Car, Cinema–Program), `er-to-relational-advanced` (Zoo, Badge, Hotels, Bank) | **hotovo (fáze 5)**; slide 7 (ukázka Data Modeleru Osoba/Auto/Muž/Žena) vynechán |
 | Lab 6 SQL I | 25 dotazů SQL nad databází hospital | `sql-hospital` (SQL › Procvičování) | **hotovo v tomto kroku** |
 | L6, L7, L8 | SQL | sekce SQL | hotovo |
-| Lab 7 | DDL z Data Modeleru, připojení k PostgreSQL, klienti, Mockaroo, záloha | jen box/odstavec v `er-to-relational` (praktické rady: rezervovaná slova, krátké názvy klíčů) | fáze 5 |
+| Lab 7 | DDL z Data Modeleru, připojení k PostgreSQL, klienti, Mockaroo, záloha | odstavec v `er-to-relational` (praktické rady: rezervovaná slova, krátké názvy klíčů) | **hotovo (fáze 5)** |
 | Lecture 9 Normalization | návrh schématu, kvalita, FZ, odvozování (Armstrong), uzávěr, klíč, 1NF–BCNF, 4NF | `functional-dependencies`, `closure-keys`, `normal-forms`, `decomposition` | chybí (fáze 6) |
 | Lab 8 | 1NF–3NF na příkladech, Task 1 a 2 (klíče, uzávěr, 3NF) | totéž | chybí (fáze 6) |
 | Lecture 10 Transactions | požadavky, transakce, hranice, stavový diagram, ACID, žurnál, obnova, checkpoint, rozvrh, ztráta aktualizace, dirty read, úrovně izolace, zamykání, legální rozvrh, deadlock, 2PL, striktní 2PL | `acid`, `schedules`, `locking`, `recovery` (+ návrh `isolation-levels`) | chybí (fáze 7) |
@@ -55,6 +55,8 @@ transformace, normální formy, klíče a uzávěr, transakce (diagram, ACID, iz
 | datový model (ERD) v RA a SQL překreslit do stejné notace Data Modeleru, klikání zachovat | ano (fáze 3) |
 | na stránce `er-model` srovnání notací: Data Modeler, vraní noha (IE), UML, Chen | ano (fáze 3) |
 | každá fáze v novém chatu | ano |
+| převod E-R → relace na **dvou** stránkách (`er-to-relational`, `er-to-relational-advanced`) | ano (fáze 5) |
+| relační schéma: textový zápis podle testu (klíč podtržený, `*` u každého povinného atributu mimo klíč, složený klíč podtržený vcelku, malá písmena, přejmenování `id_nazevrelace`) **a** obrázek relačního modelu v notaci Data Modeleru | ano (fáze 5) |
 | výklad k teorii dopsat (slidy jsou heslovité), vlastními slovy, s příklady na databázi Kino nebo hospital, kde to jde | ano |
 
 ## 4. Fáze
@@ -101,7 +103,7 @@ Společné pro všechny fáze:
 - `er-weak-isa` (L2 slide 19–20, 25–27; Lab 2 slide 2–5; MidTerm slide 2): slabá entita (obě situace),
   ISA × role (Person–Teacher/Student), XOR, smyčky (Zebra, Shop) a dodatečná IO, ZOO z MidTermu.
 
-### Fáze 5 – převod E-R → relace
+### Fáze 5 – převod E-R → relace (hotovo 5. 12. 2026)
 - `er-to-relational` (L5 slide 10–26, Lab 5, MidTerm slide 3, Lab 7 slide 2): postup, zápis `R(…)` a
   `R[a] ⊆ S[b]`, každý případ (silná entita, 1:1 ×3, 1:N ×2, rekurzivní, M:N ×2, slabá entita, ISA – varianty
   a jejich výhody, migrace složeného klíče, smyčky) s diagramem před a relacemi + SQL po;
@@ -200,5 +202,35 @@ MidTermTest (fáze 4):
 - Slide 2, řešení: 1. řešení určuje zvíře jménem a datem narození (zadání dává zvířeti ID), 2. řešení má `# animalid`
   bez identifikačního vztahu (ID by bylo jedinečné v celé ZOO). Zadání odpovídá jen 3. řešení (nickname) nebo slabá
   entita `# id` + Species (tak je to v aplikaci).
+
+Lecture 5 (fáze 5) – obecně: relační zápis na slidech nemá `*` u povinných atributů, test ho ale vyžaduje (v aplikaci
+doplněno všude).
+- Slide 5: `FOREING KEY` (2×), chybí čárka za `CONSTRAINT PROGRAM_PK PRIMARY KEY (…)`.
+- Slide 14: `emp_name` je v diagramu povinné (`*`), v SQL chybí `NOT NULL` i čárka; `type(40)` bez datového typu;
+  název omezení `employee_ca_fk`; nadpis „Relational algebra“ místo „Relational notation“.
+- Slide 15: relace se v zápisu jmenuje `employee_id`, v SQL `employee_car`; překlepy „displyed“, „tranformation“.
+- Slide 16: `num_of_beds` je v diagramu nepovinné (`o`), v SQL `number_of_beds … NOT NULL` (jiný název i povinnost);
+  v `ALTER TABLE … REFERENCES room(room_id));` je závorka navíc.
+- Slide 18: `peson_manager_fk`, závorka navíc.
+- Slide 19: `REFERENCES cinema (cin_id)`, `movie (mov_id)` – sloupce se jmenují `cinema_id`, `movie_id`; „sinema“,
+  „loosing“.
+- Slide 20: atribut `date` v diagramu × `show_date` v zápisu.
+- Slide 21: `CREATE TABLE move`; sloupec `datum`, ale klíč `show_date`; `CONSTRAINT PRIMARY KEY show_pk (…)` je chybná
+  syntaxe (správně `CONSTRAINT show_pk PRIMARY KEY (…)`).
+- Slide 22: „builidng“; v SQL chybí čárka mezi `room_number integer` a `building_id`.
+- Slide 23: „comertial“ / „commertia_space“, „aatributes“; `num_rooms` × `num_room`. V aplikaci je u varianty 1
+  doplněný doporučený rozlišovací atribut `place_type`.
+- Slide 24: atribut `date` v diagramu × `date_from` v zápisu.
+
+Lab 5 (fáze 5):
+- Slide 3: `Car[driver_id] ⊆ Driver[ID]` (velikost písmen); podle pravidla testu se přejmenovaný cizí klíč jmenuje
+  `id_driver` (v aplikaci tak, s poznámkou).
+- Slide 4: názvy relací `AnimalSpecies`, `AnimalInTheZoo` × diagram `Animals_in_the_zoo` (test chce malá písmena
+  a názvy z diagramu); klíčové atributy `zoo_id` a `id` nejsou vedle sebe, takže složený klíč nejde podtrhnout vcelku.
+- Slide 6: `Teacher.name` má typ `serial` (jméno jako automatické číslo), `myname: integer`, `score: varchar(256)`.
+- Slide 9, 11: názvy relací velkým písmenem (`Hotels`, `Bank` …), test chce malá písmena.
+
+MidTermTest (fáze 5):
+- Slide 3: překlep „conisits_of“ v diagramu.
 
 Lecture 9 a další: doplní další fáze.

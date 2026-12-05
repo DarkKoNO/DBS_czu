@@ -13,6 +13,10 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 - **konceptuální (E-R) diagramy** v obsahu (`diagrams:`, `{{er:id}}`): notace Data Modeleru (atributy `# * o U`,
   plná / čárkovaná půlčára, vraní noha, identifikační vztah, ISA, XOR oblouk) a pro srovnání vraní noha (IE), UML
   a Chen; světlý i tmavý režim, zvětšení ⤢, přesun entit, v režimu local kopírování souřadnic ⧉;
+- **relační schéma** v obsahu: textový zápis jako v testu (```` ```relschema ````: klíč podtržený, `*` povinné,
+  `R[a] ⊆ S[b]`, cizí klíče modře) a diagram `notation: relational` = text + obrázek relačního modelu v notaci
+  Data Modeleru (`P`/`F`/`U`, kreslí `erd.js` v režimu `static`, bez databáze); loader hlídá neznámé atributy,
+  cizí klíč na celý klíč a souvislý zápis složeného klíče;
 - vyhledávání;
 - procvičování: všechna cvičení a smíšený test.
 
@@ -90,7 +94,6 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   L11 slide 2, 5), každá s 2 příklady a 6 otázkami kvízu. Věcné nepřesnosti ve slidech jsou v
   `docs/CONTENT_PLAN.md`, kap. 5.
 - **Chybí (stav „připravuje se“)**, pořadí podle `docs/CONTENT_PLAN.md`:
-  - fáze 5: převod E-R → relace;
   - fáze 6: funkční závislosti, uzávěr a klíče, normální formy, dekompozice;
   - fáze 7: ACID, rozvrhy, zamykání, zotavení (+ návrh úrovní izolace);
   - fáze 8: fyzická vrstva (Lecture 11, v menu zatím není), závěrečná kontrola.
@@ -107,7 +110,16 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   vztahů jedné entity (smyčky v různých rozích), větší rozestup souběžných vztahů, `[[` v datech diagramu (oblouk)
   se už nečte jako odkaz na tabulku. Nové nálezy ve slidech (L2, Lab 1, Lab 2, MidTerm) jsou v `docs/CONTENT_PLAN.md`,
   kap. 5, a v dokumentu pro autora slidů.
-- **Další krok:** fáze 5 (převod E-R → relace), viz `docs/NEXT_CHAT_BRIEF.md`.
+- **Převod E-R → relace** (fáze 5, 5. 12. 2026): dvě stránky (schváleno). `er-to-relational`: postup, zápis podle testu
+  (klíč podtržený, `*` u každého povinného atributu mimo klíč – slidy ji vynechávají), silná entita, 1:1 ve 3 variantách,
+  1:N ve 2, rekurzivní vztah, M:N (prostý, rozklad silnou i slabou entitou, odkaz na `movie_cast` a `performance`),
+  ztracená informace, rady z Lab 7; řešené Lab 5 Person, Driver–Car, Cinema–Program; 7 příkladů, 1 cvičení SQL,
+  6 otázek kvízu. `er-to-relational-advanced`: slabá entita (obě situace), migrace složeného klíče, ISA ve 3 variantách
+  s tabulkou výhod, víc vztahů mezi entitami, smyčky (Region–Place–Rabbit z MidTermu), řešené Lab 5 Zoo (cvičení),
+  Badge–Name–Testing, Hotels, Bank; 5 příkladů, 1 cvičení SQL, 6 otázek kvízu. Každý případ: E-R diagram „před“,
+  relační schéma textem i obrázkem „po“, SQL. 17 nových nálezů ve slidech (L5, Lab 5, MidTerm) je v
+  `docs/CONTENT_PLAN.md`, kap. 5.
+- **Další krok:** fáze 6 (normalizace), viz `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -124,8 +136,9 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |
-| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest a Lecture 11 (28 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
+| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest, Lecture 11, Lecture 5 a Lab 5 (45 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
 | 14 | stránka `er-model` na mobilu | diagramy se zmenší na šířku stránky (čitelné přes ⤢) |
+| 15 | obrázek relačního schématu (`notation: relational`) nemá zvětšení ⤢ | na mobilu malý; tabulky jde přetáhnout |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)
@@ -155,7 +168,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Základy DBS | Konceptuální modelování | `er-model` | E-R model | hotovo | Lecture 2, slides 2–12, 28; Lab 1, slides 9–10, 12 | 0 | 7 |
 | Základy DBS | Konceptuální modelování | `er-cardinality` | Kardinalita a parcialita | hotovo | Lecture 2, slides 13–18, 21–24; Lab 1, slides 10, 12, 14–15; Lab 2, slides 6–11 | 0 | 7 |
 | Základy DBS | Konceptuální modelování | `er-weak-isa` | Slabé entity, ISA hierarchie | hotovo | Lecture 2, slides 19–20, 25–27; Lab 1, slides 10–11; Lab 2, slides 2–5; MidTermTest, slide 2 | 0 | 7 |
-| Základy DBS | Konceptuální modelování | `er-to-relational` | Převod E-R modelu na relace | připravuje se |  | 0 | 0 |
+| Základy DBS | Konceptuální modelování | `er-to-relational` | Převod E-R modelu na relace | hotovo | Lecture 5, slides 10–21, 26; Lab 5, slides 2–5; Lab 7, slide 2 | 7 | 7 |
+| Základy DBS | Konceptuální modelování | `er-to-relational-advanced` | Převod slabých entit, ISA a smyček | hotovo | Lecture 5, slides 22–26; Lab 5, slides 4, 6, 8–11; MidTermTest, slide 3 | 5 | 7 |
 | Relační algebra | Úvod do relační algebry | `ra-relational-model` | Relační model – základní pojmy | hotovo | Lecture 3 and 4, slides 2–14, 38–40 | 1 | 1 |
 | Relační algebra | Úvod do relační algebry | `ra-hospital` | Databáze hospital | hotovo | Lab 3, Lab 4 | 3 | 0 |
 | Relační algebra | Úvod do relační algebry | `ra-notation` | Notace, závorky a priority | hotovo | Lecture 3 and 4, slides 15–25; Lab 3 | 3 | 2 |
@@ -234,4 +248,4 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Nástroje | Playground | `playground` | Playground (SQL a RA) | stránka aplikace |  | 0 | 0 |
 | Nástroje | Nastavení | `settings` | Nastavení | stránka aplikace |  | 0 | 0 |
 
-Hotových stránek: 71, připravuje se: 9, stránky aplikace: 4, s chybou: 0; příkladů 291, cvičení 227.
+Hotových stránek: 73, připravuje se: 8, stránky aplikace: 4, s chybou: 0; příkladů 303, cvičení 241.

@@ -38,7 +38,9 @@ v `tests/test_examples.py`. Původní popis formátu je v `SPEC.md`, kap. 7; ten
 Všechny texty jsou dvojjazyčné `{en: …, cs: …}`. Texty Markdownu mohou obsahovat:
 - `[[movie]]`: klikací název tabulky (otevře okno s daty);
 - `{{g|text}}`: barevný text (g, r, y, b, o, p, t, gr, k), funguje i v SQL příkladu;
-- `` ```sql ``, `` ```ra ``, `` ```rel `` bloky (`rel` = malé abstraktní relace vedle sebe).
+- `` ```sql ``, `` ```ra ``, `` ```rel `` bloky (`rel` = malé abstraktní relace vedle sebe);
+- `` ```relschema `` blok: relační schéma zápisem z testu (kap. 4b);
+- `<u>…</u>` pro podtržený klíč v krátkém textu (např. v možnosti kvízu).
 
 **Boxy** (`boxes`): `{type: remember|warning|oracle|tip|idea|why|engine, title?: {…}, text: {…}, engine?: sqlite|postgres}`.
 Box bez smysluplného obsahu do stránky nedávej (validace hlídá prázdný text).
@@ -160,11 +162,46 @@ vztahů jedné entity (Zebra: matka, otec) se kreslí jako smyčky v různých r
 3. vpravo nahoře, 4. vlevo dole. Popisek diagramu (`caption`) je prostý text, ne Markdown. Vzory se slabými entitami,
 ISA, XOR a rekurzí: `content/topics/modeling/er-cardinality.yaml`, `er-weak-isa.yaml`.
 
+Cvičení nemá `intro`; diagram ke cvičení dej do textu `after` stránky nad cvičení.
+
 Atribut = příznaky a název: `#` identifikátor (vždy povinný), `*` povinný, `o` nepovinný, `U` unikátní.
 Každý atribut musí mít `#`, `*` nebo `o`. Stejný model lze ukázat v několika notacích přes YAML kotvy
 (`entities: &e …`, `entities: *e`). Souřadnice: v režimu local entity přetáhni a tlačítko ⧉ zkopíruje
 `at` všech entit. Loader hlásí neznámé entity, špatné příznaky, `card` bez uvozovek, chybnou slabou entitu,
 XOR bez společné entity a odkaz `{{er:…}}` na neexistující diagram.
+
+## 4b. Relační schéma (`relschema`, `notation: relational`)
+
+Zápis je stejný jako v testu předmětu: klíč podtržený (ve zdroji prefix `#`), každý další povinný atribut `*`,
+cizí klíč jako inkluze, názvy malými písmeny, `UNIQUE` ani `CHECK` se nepíšou. Vzor:
+`content/topics/modeling/er-to-relational.yaml`.
+
+```relschema
+person(#person_id, *person_name, address)
+car(#car_id, *type, model, *person_id)
+car[person_id] ⊆ person[person_id]
+```
+
+Klíčové atributy piš **vedle sebe** (složený klíč se podtrhává vcelku); cizí klíč musí odkazovat na **celý** klíč
+druhé relace; místo `⊆` jde psát `<=`. Chyby hlásí loader.
+
+Diagram se stejným schématem jako textem **a** obrázkem (tabulky v notaci Data Modeleru, `P`/`F`/`U`, `*`/`o`):
+
+```yaml
+diagrams:
+  p11-car-rel:
+    notation: relational
+    caption: {cs: "…", en: "…"}          # nepovinné
+    unique: [car.person_id]              # sloupce UNIQUE: značka U, vztah se nakreslí jako 1:1
+    at: {person: [0, 0], car: [300, 0]}  # nepovinné; chybějící tabulky rozmístí Graphviz
+    text: false                          # nepovinné: jen obrázek (výchozí text + obrázek vedle sebe)
+    schema: |
+      person(#person_id, *person_name, address)
+      car(#car_id, *type, model, *person_id)
+      car[person_id] ⊆ person[person_id]
+```
+
+Schéma s víc než 4 relacemi se kreslí pod textem, menší vedle něj. Tabulky jde přetáhnout (neukládá se).
 
 ## 5. Menu (`content/menu.yaml`)
 
