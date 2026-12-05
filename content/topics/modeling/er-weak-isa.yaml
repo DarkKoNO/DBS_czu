@@ -1,0 +1,627 @@
+id: er-weak-isa
+group: modeling
+title: {en: "Weak entities, ISA hierarchy", cs: "Slabé entity, ISA hierarchie"}
+lecture: "Lecture 2, slides 19–20, 25–27; Lab 1, slides 10–11; Lab 2, slides 2–5; MidTermTest, slide 2"
+show_erd: false
+
+overview:
+  what:
+    en: "A **weak entity** cannot be identified by its own attributes – it is identified (partly or wholly) by the relationship to another entity (**identification dependency**). An **ISA hierarchy** divides an entity into **subtypes** (a movie *is a* cartoon or a documentary). An **arc (XOR)** says that an instance takes part in only one of several relationships."
+    cs: "**Slabá entita** nejde určit vlastními atributy – určuje ji (zčásti nebo úplně) vztah k jiné entitě (**identifikační závislost**). **ISA hierarchie** dělí entitu na **podtypy** (film *je* animovaný nebo dokumentární). **Oblouk (XOR)** říká, že se instance účastní jen jednoho z několika vztahů."
+  why:
+    en: "Rooms numbered 1, 2, 3 in every building, animals numbered within their species, specializations and roles of people – the reality is full of them. The model must say how they are identified, and which combinations are allowed; the relational schema then follows almost mechanically."
+    cs: "Místnosti číslované 1, 2, 3 v každé budově, zvířata číslovaná v rámci druhu, specializace a role osob – realita je jich plná. Model musí říct, jak se určují a jaké kombinace jsou dovolené; relační schéma pak z modelu vyplyne téměř mechanicky."
+  when:
+    en: "After [Cardinality and optionality](/topic/er-cardinality); typical exam task (MidTermTest, 6 points). The conversion to tables is on [From E-R model to relations](/topic/er-to-relational)."
+    cs: "Po stránce [Kardinalita a parcialita](/topic/er-cardinality); typická úloha písemky (MidTermTest, 6 bodů). Převod na tabulky je na stránce [Převod E-R modelu na relace](/topic/er-to-relational)."
+
+diagrams:
+  weak-1n:
+    caption: {en: "Situation 1: the weak entity has its own attribute in the identifier – 1:N (Lecture 2, slide 19)", cs: "Situace 1: slabá entita má vlastní atribut v identifikátoru – 1:N (Lecture 2, slide 19)"}
+    entities:
+      - {name: Block, at: [0, 0], attrs: ["# * block_number"]}
+      - {name: Room, at: [290, 0], attrs: ["# * room_number"]}
+      - {name: Animal_species, at: [560, 0], attrs: ["# * id", "U * name_of_species"]}
+      - {name: Animal_in_zoo, at: [900, 0], attrs: ["# * zoo_id", "* name", "o note", "* gender", "* date_of_birth"]}
+    relationships:
+      - {ends: [Block, Room], card: "1:N", mandatory: [no, yes], identifying: Room}
+      - {ends: [Animal_species, Animal_in_zoo], card: "1:N", mandatory: [no, yes], identifying: Animal_in_zoo}
+  weak-11:
+    caption: {en: "Situation 2: no own attribute in the identifier – only 1:1; a person has at most one profile (slide 20)", cs: "Situace 2: žádný vlastní atribut v identifikátoru – jen 1:1; osoba má nejvýš jeden profil (slide 20)"}
+    entities:
+      - {name: Person, at: [0, 0], attrs: ["# * person_id", "* name"]}
+      - {name: Profile, at: [340, 0], attrs: ["o photo", "o about_me"]}
+    relationships:
+      - {ends: [Person, Profile], card: "1:1", mandatory: [no, yes], identifying: Profile}
+
+  isa:
+    caption: {en: "ISA hierarchy: subtypes inside the supertype (Lecture 2, slide 25, corrected)", cs: "ISA hierarchie: podtypy uvnitř nadtypu (Lecture 2, slide 25, opraveno)"}
+    entities:
+      - name: Movie
+        at: [0, 0]
+        attrs: ["# * id_title", "* title"]
+        subtypes:
+          - {name: Cartoon, attrs: ["* animation_studio"]}
+          - {name: Documentary, attrs: ["* topic"]}
+  isa-decomp:
+    caption: {en: "The same ISA hierarchy decomposed: two 1:1 identification dependencies in an XOR arc (slide 26)", cs: "Tatáž ISA hierarchie rozložená: dvě identifikační závislosti 1:1 v oblouku XOR (slide 26)"}
+    entities: &mcd
+      - {name: Movie, at: [0, 60], attrs: ["# * id_title", "* title"]}
+      - {name: Cartoon, at: [400, 0], attrs: ["* animation_studio"]}
+      - {name: Documentary, at: [400, 160], attrs: ["* topic"]}
+    relationships: &mcd-rels
+      - {id: r1, ends: [Movie, Cartoon], card: "1:1", mandatory: [no, yes], identifying: Cartoon}
+      - {id: r2, ends: [Movie, Documentary], card: "1:1", mandatory: [no, yes], identifying: Documentary}
+    arcs:
+      - [r1, r2]
+  not-isa:
+    caption: {en: "Without the arc it is not ISA: a movie can be a cartoon and a documentary at the same time (slide 27)", cs: "Bez oblouku to není ISA: film může být zároveň animovaný i dokumentární (slide 27)"}
+    entities: *mcd
+    relationships: *mcd-rels
+
+  employee-teacher:
+    caption: {en: "An employee may be a teacher (Lab 2, slide 2)", cs: "Zaměstnanec může být učitel (Lab 2, slide 2)"}
+    entities:
+      - {name: Employee, at: [0, 0], attrs: ["# * id", "* name"]}
+      - {name: Teacher, at: [340, 0], attrs: ["* degree"]}
+    relationships:
+      - {ends: [Employee, Teacher], card: "1:1", mandatory: [no, yes], identifying: Teacher}
+  roles:
+    caption: {en: "Roles: a person can be a teacher, a student, both or nothing (Lab 2, slide 3, corrected)", cs: "Role: osoba může být učitel, student, obojí nebo nic (Lab 2, slide 3, opraveno)"}
+    entities:
+      - {name: Teacher, at: [0, 0], attrs: ["* degree"]}
+      - {name: Person, at: [300, 0], attrs: ["# * person_id", "* name"]}
+      - {name: Student, at: [620, 0], attrs: ["o study_subject"]}
+    relationships:
+      - {ends: [Person, Teacher], card: "1:1", mandatory: [no, yes], identifying: Teacher}
+      - {ends: [Person, Student], card: "1:1", mandatory: [no, yes], identifying: Student}
+
+  xor-account:
+    caption: {en: "Exclusive OR: an account is owned by a person or by a company, never by both", cs: "Výlučné NEBO: účet vlastní osoba, nebo firma, nikdy obě"}
+    entities:
+      - {name: Person, at: [0, 0], attrs: ["# * person_id", "* name"]}
+      - {name: Company, at: [0, 190], attrs: ["# * company_id", "* name"]}
+      - {name: Account, at: [420, 90], attrs: ["# * account_number", "* balance"]}
+    relationships:
+      - {id: r1, ends: [Person, Account], card: "1:N", mandatory: [no, yes], name: owns}
+      - {id: r2, ends: [Company, Account], card: "1:N", mandatory: [no, yes], name: owns}
+    arcs:
+      - [r1, r2]
+
+  zebra:
+    caption: {en: "Zebra – two recursive relationships (Lab 2, slide 4, corrected to 1:N)", cs: "Zebra – dva rekurzivní vztahy (Lab 2, slide 4, opraveno na 1:N)"}
+    entities:
+      - {name: Zebra, at: [0, 0], attrs: ["# * id", "* name", "* stripes_amount"]}
+    relationships:
+      - {ends: [Zebra, Zebra], card: "1:N", mandatory: [no, no], name: is_mother_of}
+      - {ends: [Zebra, Zebra], card: "1:N", mandatory: [no, no], name: is_father_of}
+  shop:
+    caption: {en: "Shop – a loop Store – Cart – Item (Lab 2, slide 5)", cs: "Obchod – smyčka Store – Cart – Item (Lab 2, slide 5)"}
+    entities:
+      - {name: Cart, at: [220, 0], attrs: ["# * id", "* capacity"]}
+      - {name: Store, at: [0, 200], attrs: ["# * id", "* floors"]}
+      - {name: Item, at: [440, 200], attrs: ["# * id", "* expiration", "* minimal_age"]}
+    relationships:
+      - {ends: [Store, Cart], card: "1:N", mandatory: [no, yes], name: has}
+      - {ends: [Store, Item], card: "1:N", mandatory: [no, yes], name: offers}
+      - {ends: [Cart, Item], card: "1:N", mandatory: [no, no], name: contains}
+
+  zoo:
+    caption: {en: "ZOO – a solution of the MidTermTest task", cs: "ZOO – řešení úlohy z MidTermTestu"}
+    entities:
+      - {name: Species, at: [0, 0], attrs: ["# * id", "* name", "* description"]}
+      - {name: Animal, at: [400, 0], attrs: ["# * id", "* name", "* date_of_birth", "U * nickname"]}
+      - {name: Employee, at: [0, 230], attrs: ["# * id", "* name", "* address", "o age"]}
+      - {name: Object, at: [400, 230], attrs: ["# * id", "* address", "o description"]}
+    relationships:
+      - {ends: [Species, Animal], card: "1:N", mandatory: [no, yes], identifying: Animal}
+      - {ends: [Object, Animal], card: "1:N", mandatory: [no, yes], name: lives_in}
+      - {ends: [Employee, Object], card: "1:N", mandatory: [yes, yes], name: takes_care_of}
+
+theory:
+  en: |
+    ## Weak entity and identification dependency
+
+    A **strong** entity is identified by its own attributes (a movie by *id_title*). A **weak** entity is identified
+    (partly or wholly) by the **relationship to another entity** – its *owner*. This is the **identification
+    dependency**; the relationship is **identifying**. In Data Modeler it is drawn as a **bar across the line** at the
+    weak entity (Lecture 2, slide 19).
+
+    {{er:weak-1n}}
+
+    The rooms of every block are numbered 1, 2, 3 …: *room_number* alone does not identify a room, the block is needed
+    too. The identifier of Room is therefore **(block_number, room_number)** – later the primary key of the table
+    `room`. The animals of the zoo are numbered within their species: elephant 1, elephant 2, camel 1 – the identifier
+    of Animal_in_zoo is (id of the species, zoo_id).
+
+    Properties of every weak entity:
+
+    - its participation in the identifying relationship is **mandatory** (a room without a block cannot be identified);
+    - it is on the **"N"** (or "1:1") side: one owner identifies more weak instances, never the other way round;
+    - it cannot exist without its owner – when a block is demolished, its rooms disappear too (**existence
+      dependency**; in tables `ON DELETE CASCADE`).
+
+    ### Two situations
+
+    **Situation 1 – the weak entity has its own attribute in the identifier** (*room_number*, *zoo_id*; called a
+    *partial identifier* or *discriminator*). The relationship can be **1:N**: the own attribute tells the rooms of one
+    block apart.
+
+    **Situation 2 – the weak entity has no own attribute in the identifier.** Then it is identified by the owner
+    alone, so **at most one** weak instance can belong to one owner: the relationship can only be **1:1**. Each person
+    may have at most one profile (slide 20).
+
+    {{er:weak-11}}
+
+    ### Which way the bar goes (Lab 1, slides 10–11)
+
+    A building identifies its flats (flat 3 *in building* 12), but a flat cannot identify a building: one owner
+    identifies many weak instances, never one weak instance many owners. Data Modeler lets you put the identification
+    bar anywhere, **even where it is logical nonsense** (on the "1" side or on an M:N relationship). Always check that
+    the bar is at the entity on the "N" side with a solid half.
+
+    Identification dependency is also the tool for **decomposition of M:N** (the page
+    [Cardinality and optionality](/topic/er-cardinality)) and for **roles** (below).
+
+    ## ISA hierarchy
+
+    **ISA** ("is a") divides an entity – the **supertype** – into **subtypes**: a movie *is a* cartoon or *is a*
+    documentary. A subtype **inherits** everything from the supertype – the identifier, the attributes and the
+    relationships – and adds its own attributes (*animation_studio*, *topic*) and relationships. In Data Modeler the
+    subtypes are drawn **inside** the supertype (Lecture 2, slide 25).
+
+    {{er:isa}}
+
+    In strict E-R modelling, **each instance of the supertype is exactly one instance of a subtype** (the subtypes are
+    disjoint and together cover the supertype). A movie is either a cartoon or a documentary – never both, never
+    neither. If some movies are neither, a subtype *Other_movie* is added, or the hierarchy is decomposed (below).
+
+    ### Decomposition of ISA and the XOR arc
+
+    The relationships between the supertype and the subtypes are hidden in the ISA picture, but they exist. Decomposed,
+    the hierarchy is a **1:1 identification dependency** of each subtype on the supertype (a cartoon is identified by
+    its movie) and an **arc** across the relationships: the arc with dots is an **exclusive OR (XOR)** – a movie is
+    connected through **at most one** of them (slide 26).
+
+    {{er:isa-decomp}}
+
+    **Without the arc it is not ISA** (slide 27): the relationships are independent and a movie can be a cartoon and a
+    documentary at the same time. This model is suitable for a **specialization** that may overlap.
+
+    {{er:not-isa}}
+
+    | | ISA (subtypes inside) | decomposed with XOR arc | decomposed without arc |
+    |---|---|---|---|
+    | movie is cartoon **and** documentary | no | no | **yes** |
+    | movie is **neither** | no (strict ISA) | yes (dashed halves at Movie) | yes |
+
+    ## ISA × roles
+
+    ISA is **not suitable for roles** (Lecture 2, slide 25). A person can be a teacher, a student, **both** (a PhD student
+    teaching a lab) or **nothing** (Lab 2, slide 3) – that contradicts "exactly one subtype". Roles are modelled by
+    identification dependency **without** an arc: each role is a weak entity 1:1 identified by the person.
+
+    {{er:roles}}
+
+    The same holds for one optional specialization: an employee may or may not be a teacher; if they are, the degree
+    must be filled in (Lab 2, slide 2). Strict ISA with the only subtype Teacher would make every employee a teacher.
+
+    {{er:employee-teacher}}
+
+    ## The XOR arc in general
+
+    An arc can join any relationships that share one entity, not only ISA. An account is owned either by a person or
+    by a company:
+
+    {{er:xor-account}}
+
+    The halves of the relationships in an arc are, at the shared entity, all solid or all dashed:
+
+    - **solid** = the instance takes part in **exactly one** of the relationships (every account has exactly one owner,
+      a person or a company);
+    - **dashed** = **at most one** (a movie is a cartoon, or a documentary, or neither).
+
+    ## Loops and additional integrity constraints
+
+    When relationships form a **loop** (a cycle in the diagram), the model often allows data that cannot happen in
+    reality. The diagram cannot forbid them; they need **additional integrity constraints** written next to the model
+    and checked by the application or a trigger. The lab tasks show two typical cases.
+
+    ### Zebra (Lab 2, slide 4)
+
+    A family tree of zebras: a child has a mother and a father. Both are **recursive** relationships of Zebra. A mother
+    can have more foals, so each relationship is **1:N** (one mother – many children), optional on both sides (the
+    first zebras have no parents in the database).
+
+    {{er:zebra}}
+
+    Additional integrity constraints:
+
+    - the same zebra cannot be the mother and the father of the same child (in general: a mother is female, a father
+      male – the model would need the attribute *gender*);
+    - a zebra cannot be its own parent or the parent of its ancestors (no cycle in the family tree).
+
+    ### Shop (Lab 2, slide 5)
+
+    A store has carts and offers items; a cart contains items. *Can a cart of store 1 contain an item of store 2?* In
+    reality no – you cannot pay for goods of store 1 in store 2. **In the model yes**: the paths Cart → Store and
+    Cart → Item → Store may lead to different stores, and such data can be inserted.
+
+    {{er:shop}}
+
+    Additional integrity constraints:
+
+    - an item may be put into a cart only if it is offered by the store of the cart (both paths of the loop lead to the
+      same store);
+    - the number of items in a cart must not exceed its *capacity*.
+
+    The database does not enforce such constraints by itself (a foreign key checks only one relationship). In practice
+    they are checked by the application or a trigger; in this course it is enough to **see them and write them down**.
+
+    ## MidTermTest: ZOO (6 points)
+
+    *There are animal Species in the zoo (ID, mandatory name and description); species without animals are registered
+    too. An Animal has an ID unique only within its species, a mandatory name and dateOfBirth and a unique nickname;
+    each animal belongs to exactly one species. Objects have an ID, a mandatory address and an optional description.
+    Each animal lives in exactly one object, an object can hold more animals, empty objects are registered too. Each
+    object has exactly one responsible employee; an employee takes care of one or more objects (employees without an
+    object are not allowed). An Employee has a special ID, a name and an address (mandatory) and an age.*
+
+    {{er:zoo}}
+
+    How the sentences of the task become the diagram:
+
+    | sentence | in the diagram |
+    |---|---|
+    | the ID of an animal is unique only within its species | Animal is a **weak entity** identified by Species + `# id` |
+    | species without animals are registered | dashed half at Species |
+    | each animal belongs to exactly one species / lives in exactly one object | solid halves at Animal, no crow's foot at Species and Object |
+    | each animal has a unique nickname | `U * nickname` (unique, but not the identifier) |
+    | empty objects are registered | dashed half at Object on *lives_in* |
+    | each object has exactly one employee, an employee one or more objects, no employee without an object | *takes_care_of* 1:N, solid on both sides |
+    | the age is not said to be mandatory | `o age` |
+
+    Other correct solutions exist (the slide shows three). The nickname is unique and mandatory, so it could also be
+    the identifier of Animal – then Animal is a strong entity with an ordinary relationship to Species. But an
+    identifier made of the name and the date of birth, or an *animalid* without the identifying relationship, does not
+    match the assignment.
+  cs: |
+    ## Slabá entita a identifikační závislost
+
+    **Silná** entita se určuje vlastními atributy (film podle *id_title*). **Slabá** entita je určená (zčásti nebo
+    úplně) **vztahem k jiné entitě** – svému *vlastníkovi*. To je **identifikační závislost**; vztah je
+    **identifikační**. V Data Modeleru se kreslí **příčkou přes čáru** u slabé entity (Lecture 2, slide 19).
+
+    {{er:weak-1n}}
+
+    Místnosti každého bloku jsou číslované 1, 2, 3 …: samotné *room_number* místnost neurčí, potřebujeme i blok.
+    Identifikátor Room je proto **(block_number, room_number)** – později primární klíč tabulky `room`. Zvířata v ZOO
+    jsou číslovaná v rámci druhu: slon 1, slon 2, velbloud 1 – identifikátor Animal_in_zoo je (id druhu, zoo_id).
+
+    Vlastnosti každé slabé entity:
+
+    - její členství v identifikačním vztahu je **povinné** (místnost bez bloku nejde určit);
+    - je na straně **„N“** (nebo „1:1“): jeden vlastník určuje více slabých instancí, nikdy naopak;
+    - bez vlastníka nemůže existovat – když se blok zbourá, zmizí i jeho místnosti (**existenční závislost**;
+      v tabulkách `ON DELETE CASCADE`).
+
+    ### Dvě situace
+
+    **Situace 1 – slabá entita má v identifikátoru vlastní atribut** (*room_number*, *zoo_id*; říká se mu *částečný
+    identifikátor* nebo *diskriminátor*). Vztah může být **1:N**: vlastní atribut rozliší místnosti jednoho bloku.
+
+    **Situace 2 – slabá entita nemá v identifikátoru žádný vlastní atribut.** Pak ji určuje jen vlastník, takže k jednomu
+    vlastníkovi může patřit **nejvýš jedna** slabá instance: vztah může být jen **1:1**. Každá osoba může mít nejvýš
+    jeden profil (slide 20).
+
+    {{er:weak-11}}
+
+    ### Kterým směrem příčka (Lab 1, slide 10–11)
+
+    Budova určuje své byty (byt 3 *v budově* 12), ale byt nemůže určovat budovu: jeden vlastník určuje mnoho slabých
+    instancí, nikdy jedna slabá instance mnoho vlastníků. Data Modeler dovolí dát příčku kamkoli, **i tam, kde je to
+    logický nesmysl** (na stranu „1“ nebo na vztah M:N). Vždy zkontroluj, že je příčka u entity na straně „N“ s plnou
+    půlkou čáry.
+
+    Identifikační závislost je také nástroj pro **rozklad M:N** (stránka [Kardinalita a parcialita](/topic/er-cardinality))
+    a pro **role** (níže).
+
+    ## ISA hierarchie
+
+    **ISA** („is a“, *je*) dělí entitu – **nadtyp** – na **podtypy**: film *je* animovaný, nebo *je* dokumentární.
+    Podtyp **dědí** všechno z nadtypu – identifikátor, atributy i vztahy – a přidává vlastní atributy
+    (*animation_studio*, *topic*) a vztahy. V Data Modeleru se podtypy kreslí **uvnitř** nadtypu (Lecture 2, slide 25).
+
+    {{er:isa}}
+
+    Ve striktním E-R modelování je **každá instance nadtypu právě jednou instancí podtypu** (podtypy jsou disjunktní
+    a dohromady pokrývají nadtyp). Film je buď animovaný, nebo dokumentární – nikdy obojí, nikdy nic. Pokud některé
+    filmy nejsou ani jedno, přidá se podtyp *Other_movie*, nebo se hierarchie rozloží (níže).
+
+    ### Rozklad ISA a oblouk XOR
+
+    Vztahy mezi nadtypem a podtypy jsou v obrázku ISA skryté, ale existují. Rozložená hierarchie je **identifikační
+    závislost 1:1** každého podtypu na nadtypu (animovaný film je určený svým filmem) a **oblouk** přes vztahy: oblouk
+    s tečkami je **výlučné NEBO (XOR)** – film je spojený **nejvýš jedním** z nich (slide 26).
+
+    {{er:isa-decomp}}
+
+    **Bez oblouku to není ISA** (slide 27): vztahy jsou nezávislé a film může být zároveň animovaný i dokumentární.
+    Takový model se hodí pro **specializaci**, která se může překrývat.
+
+    {{er:not-isa}}
+
+    | | ISA (podtypy uvnitř) | rozklad s obloukem XOR | rozklad bez oblouku |
+    |---|---|---|---|
+    | film je animovaný **i** dokumentární | ne | ne | **ano** |
+    | film **není ani jedno** | ne (striktní ISA) | ano (čárkované půlky u Movie) | ano |
+
+    ## ISA × role
+
+    ISA se **nehodí pro role** (Lecture 2, slide 25). Osoba může být učitel, student, **obojí** (doktorand, který vede
+    cvičení) nebo **nic** (Lab 2, slide 3) – to odporuje „právě jednomu podtypu“. Role se modelují identifikační
+    závislostí **bez** oblouku: každá role je slabá entita 1:1 určená osobou.
+
+    {{er:roles}}
+
+    Totéž platí pro jednu nepovinnou specializaci: zaměstnanec může, ale nemusí být učitel; pokud je, musí mít vyplněný
+    titul (Lab 2, slide 2). Striktní ISA s jediným podtypem Teacher by z každého zaměstnance udělala učitele.
+
+    {{er:employee-teacher}}
+
+    ## Oblouk XOR obecně
+
+    Oblouk může spojit jakékoli vztahy se společnou entitou, nejen ISA. Účet vlastní buď osoba, nebo firma:
+
+    {{er:xor-account}}
+
+    Poloviny vztahů v oblouku jsou u společné entity všechny plné, nebo všechny čárkované:
+
+    - **plné** = instance se účastní **právě jednoho** ze vztahů (každý účet má právě jednoho vlastníka, osobu nebo
+      firmu);
+    - **čárkované** = **nejvýš jednoho** (film je animovaný, nebo dokumentární, nebo nic).
+
+    ## Smyčky a dodatečná integritní omezení
+
+    Když vztahy tvoří **smyčku** (cyklus v diagramu), model často dovolí data, která v realitě nastat nemůžou. Diagram je
+    zakázat neumí; potřebují **dodatečná integritní omezení** zapsaná k modelu a hlídaná aplikací nebo triggerem.
+    Úlohy z labu ukazují dva typické případy.
+
+    ### Zebra (Lab 2, slide 4)
+
+    Rodokmen zeber: mládě má matku a otce. Obojí jsou **rekurzivní** vztahy entity Zebra. Matka může mít víc hříbat,
+    proto je každý vztah **1:N** (jedna matka – mnoho mláďat), na obou stranách nepovinný (první zebry rodiče v databázi
+    nemají).
+
+    {{er:zebra}}
+
+    Dodatečná integritní omezení:
+
+    - stejná zebra nemůže být matkou i otcem stejného mláděte (obecně: matka je samice, otec samec – model by potřeboval
+      atribut *gender*);
+    - zebra nemůže být svým vlastním rodičem ani rodičem svých předků (rodokmen bez cyklu).
+
+    ### Obchod (Lab 2, slide 5)
+
+    Obchod má vozíky a nabízí zboží; vozík obsahuje zboží. *Může vozík obchodu 1 obsahovat zboží obchodu 2?* V realitě
+    ne – zboží obchodu 1 nezaplatíte v obchodě 2. **V modelu ano**: cesty Cart → Store a Cart → Item → Store můžou vést
+    do různých obchodů a taková data jde vložit.
+
+    {{er:shop}}
+
+    Dodatečná integritní omezení:
+
+    - zboží smí být ve vozíku, jen pokud ho nabízí obchod tohoto vozíku (obě cesty smyčky vedou do stejného obchodu);
+    - počet kusů zboží ve vozíku nesmí překročit jeho *capacity*.
+
+    Databáze taková omezení sama nevynutí (cizí klíč kontroluje jen jeden vztah). V praxi je hlídá aplikace nebo
+    trigger; v tomto předmětu stačí **je vidět a zapsat**.
+
+    ## MidTermTest: ZOO (6 bodů)
+
+    *V ZOO jsou druhy zvířat (Species: ID, povinný název a popis); evidují se i druhy, které v ZOO nemají žádného
+    zástupce. Zvíře (Animal) má ID jedinečné jen v rámci svého druhu, povinné jméno a datum narození a unikátní
+    přezdívku; každé zvíře patří právě k jednomu druhu. Objekty mají ID, povinnou adresu a nepovinný popis. Každé zvíře
+    žije právě v jednom objektu, v objektu může být více zvířat, evidují se i prázdné objekty. Každý objekt má právě
+    jednoho odpovědného zaměstnance; zaměstnanec se stará o jeden nebo více objektů (zaměstnanci bez objektu nejsou
+    dovolení). Zaměstnanec má zvláštní ID, jméno a adresu (povinné) a věk.*
+
+    {{er:zoo}}
+
+    Jak se věty zadání promítnou do diagramu:
+
+    | věta | v diagramu |
+    |---|---|
+    | ID zvířete je jedinečné jen v rámci druhu | Animal je **slabá entita** určená Species + `# id` |
+    | evidují se i druhy bez zvířat | čárkovaná půlka u Species |
+    | každé zvíře patří právě k jednomu druhu / žije právě v jednom objektu | plné půlky u Animal, u Species a Object není vraní noha |
+    | každé zvíře má unikátní přezdívku | `U * nickname` (unikátní, ale ne identifikátor) |
+    | evidují se i prázdné objekty | čárkovaná půlka u Object na *lives_in* |
+    | každý objekt má právě jednoho zaměstnance, zaměstnanec jeden nebo více objektů, žádný bez objektu | *takes_care_of* 1:N, plné na obou stranách |
+    | u věku není řečeno, že je povinný | `o age` |
+
+    Správných řešení je víc (slide ukazuje tři). Přezdívka je unikátní a povinná, takže by mohla být i identifikátorem
+    zvířete – pak je Animal silná entita s obyčejným vztahem k Species. Identifikátor ze jména a data narození nebo
+    *animalid* bez identifikačního vztahu ale zadání neodpovídá.
+
+boxes:
+  - type: remember
+    text:
+      en: "**Weak entity** = identified by the relationship to its owner (bar across the line, solid half, \"N\" side). Own attribute in the identifier → 1:N; none → only 1:1. **ISA** = exactly one subtype per instance; decomposed = 1:1 identification dependencies + **XOR arc**. **Roles** (can be both or none) = identification dependency **without** an arc."
+      cs: "**Slabá entita** = určená vztahem k vlastníkovi (příčka přes čáru, plná půlka, strana „N“). Vlastní atribut v identifikátoru → 1:N; žádný → jen 1:1. **ISA** = právě jeden podtyp pro každou instanci; rozložená = identifikační závislosti 1:1 + **oblouk XOR**. **Role** (může být obojí i nic) = identifikační závislost **bez** oblouku."
+  - type: warning
+    text:
+      en: "Data Modeler draws the identification bar even where it is nonsense. The weak entity is always on the \"N\" (or 1:1) side and its half of the line is solid."
+      cs: "Data Modeler nakreslí příčku identifikace i tam, kde je to nesmysl. Slabá entita je vždy na straně „N“ (nebo 1:1) a její polovina čáry je plná."
+  - type: tip
+    text:
+      en: "Every loop in a diagram is a question: can the two paths lead to different instances? If that must not happen, write the additional integrity constraint next to the model."
+      cs: "Každá smyčka v diagramu je otázka: můžou obě cesty vést k různým instancím? Pokud se to stát nesmí, zapiš k modelu dodatečné integritní omezení."
+
+exercises:
+  - id: er-weak-quiz-identifier
+    type: quiz
+    question:
+      en: |
+        What is the identifier of Room?
+
+        {{er:weak-1n}}
+      cs: |
+        Jaký je identifikátor entity Room?
+
+        {{er:weak-1n}}
+    multiple: false
+    options:
+      - text: {en: "(block_number, room_number)", cs: "(block_number, room_number)"}
+        correct: true
+        why: {en: "Room is weak: its own attribute room_number + the identifier of its owner Block.", cs: "Room je slabá: vlastní atribut room_number + identifikátor vlastníka Block."}
+      - text: {en: "room_number", cs: "room_number"}
+        why: {en: "Every block has a room 1 – room_number alone is not unique.", cs: "Každý blok má místnost 1 – samotné room_number jedinečné není."}
+      - text: {en: "block_number", cs: "block_number"}
+        why: {en: "A block has more rooms; the block alone identifies only Situation 2 (1:1).", cs: "Blok má více místností; samotný blok určuje jen v situaci 2 (1:1)."}
+    explanation:
+      en: "The identifier of a weak entity = the identifier of the owner + its own partial identifier (discriminator)."
+      cs: "Identifikátor slabé entity = identifikátor vlastníka + vlastní částečný identifikátor (diskriminátor)."
+
+  - id: er-weak-quiz-11
+    type: quiz
+    question:
+      en: |
+        Why can this identifying relationship only be 1:1?
+
+        {{er:weak-11}}
+      cs: |
+        Proč může být tento identifikační vztah jen 1:1?
+
+        {{er:weak-11}}
+    multiple: false
+    options:
+      - text: {en: "Profile has no own attribute in the identifier, so the person alone identifies it – one person, at most one profile.", cs: "Profile nemá v identifikátoru vlastní atribut, určuje ho jen osoba – jedna osoba, nejvýš jeden profil."}
+        correct: true
+        why: {en: "Two profiles of one person would have the same identifier.", cs: "Dva profily jedné osoby by měly stejný identifikátor."}
+      - text: {en: "Because the half at Person is dashed.", cs: "Protože polovina u Person je čárkovaná."}
+        why: {en: "That only says a person need not have a profile.", cs: "To říká jen, že osoba nemusí mít profil."}
+      - text: {en: "Every identifying relationship is 1:1.", cs: "Každý identifikační vztah je 1:1."}
+        why: {en: "Situation 1 (with an own attribute, e.g. room_number) is 1:N.", cs: "Situace 1 (s vlastním atributem, např. room_number) je 1:N."}
+    explanation:
+      en: "Lecture 2, slide 20: without an own attribute in the identifier, at most one identification-dependent instance can belong to one owner."
+      cs: "Lecture 2, slide 20: bez vlastního atributu v identifikátoru může k jednomu vlastníkovi patřit nejvýš jedna identifikačně závislá instance."
+
+  - id: er-weak-quiz-xor
+    type: quiz
+    question:
+      en: |
+        What does the decomposed hierarchy allow?
+
+        {{er:isa-decomp}}
+      cs: |
+        Co rozložená hierarchie dovoluje?
+
+        {{er:isa-decomp}}
+    options:
+      - text: {en: "A movie that is a cartoon.", cs: "Film, který je animovaný."}
+        correct: true
+      - text: {en: "A movie that is neither a cartoon nor a documentary.", cs: "Film, který není ani animovaný, ani dokumentární."}
+        correct: true
+        why: {en: "The halves at Movie are dashed – a movie need not take part.", cs: "Půlky u Movie jsou čárkované – film se účastnit nemusí."}
+      - text: {en: "A movie that is a cartoon and a documentary at the same time.", cs: "Film, který je zároveň animovaný i dokumentární."}
+        why: {en: "The arc (XOR) allows at most one of the relationships.", cs: "Oblouk (XOR) dovolí nejvýš jeden ze vztahů."}
+      - text: {en: "A cartoon without a movie.", cs: "Animovaný film bez filmu (bez instance Movie)."}
+        why: {en: "Cartoon is identification dependent on Movie (bar, solid half).", cs: "Cartoon je identifikačně závislý na Movie (příčka, plná půlka)."}
+    explanation:
+      en: "Strict ISA would not allow \"neither\"; the decomposition with dashed halves does. Without the arc, \"both\" would be allowed too (not ISA)."
+      cs: "Striktní ISA by nedovolila „ani jedno“; rozklad s čárkovanými půlkami ano. Bez oblouku by šlo i „obojí“ (to už není ISA)."
+
+  - id: er-weak-quiz-roles
+    type: quiz
+    question:
+      en: "*A person can be a teacher, a student, both, or nothing.* How is it modelled?"
+      cs: "*Osoba může být učitel, student, obojí, nebo nic.* Jak se to modeluje?"
+    multiple: false
+    options:
+      - text: {en: "Teacher and Student as weak entities 1:1 identified by Person, without an arc", cs: "Teacher a Student jako slabé entity 1:1 určené osobou, bez oblouku"}
+        correct: true
+        why: {en: "Roles: independent identification dependencies; dashed halves at Person allow nothing, no arc allows both.", cs: "Role: nezávislé identifikační závislosti; čárkované půlky u Person dovolí nic, bez oblouku jde obojí."}
+      - text: {en: "ISA hierarchy Person with subtypes Teacher and Student", cs: "ISA hierarchie Person s podtypy Teacher a Student"}
+        why: {en: "Strict ISA = exactly one subtype; it forbids both and nothing.", cs: "Striktní ISA = právě jeden podtyp; zakazuje obojí i nic."}
+      - text: {en: "Teacher and Student 1:1 to Person in an XOR arc", cs: "Teacher a Student 1:1 k Person v oblouku XOR"}
+        why: {en: "The arc forbids being both.", cs: "Oblouk zakazuje obojí."}
+    explanation:
+      en: "Lecture 2, slide 25: ISA is not suitable for roles (person – student / teacher); identification dependency is the better solution."
+      cs: "Lecture 2, slide 25: ISA se nehodí pro role (osoba – student / učitel); lepším řešením je identifikační závislost."
+
+  - id: er-weak-quiz-shop
+    type: quiz
+    question:
+      en: |
+        Can a cart of store 1 contain an item of store 2 **according to this model**?
+
+        {{er:shop}}
+      cs: |
+        Může vozík obchodu 1 obsahovat zboží obchodu 2 **podle tohoto modelu**?
+
+        {{er:shop}}
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "Yes – the model allows it; an additional integrity constraint is needed.", cs: "Ano – model to dovolí; je potřeba dodatečné integritní omezení."}
+        correct: true
+        why: {en: "Cart → Store and Cart → Item → Store are two independent paths of a loop.", cs: "Cart → Store a Cart → Item → Store jsou dvě nezávislé cesty smyčky."}
+      - text: {en: "No – the foreign keys prevent it.", cs: "Ne – zabrání tomu cizí klíče."}
+        why: {en: "Each foreign key checks only its own relationship, not the agreement of two paths.", cs: "Každý cizí klíč kontroluje jen svůj vztah, ne shodu dvou cest."}
+      - text: {en: "No – the relationship Cart – Item is optional.", cs: "Ne – vztah Cart – Item je nepovinný."}
+        why: {en: "Participation says nothing about which store the item is from.", cs: "Parcialita neříká nic o tom, z jakého obchodu zboží je."}
+    explanation:
+      en: "Lab 2, slide 5: in reality no, in the database schema yes. The constraint \"an item in a cart is offered by the store of the cart\" is checked by the application (or a trigger)."
+      cs: "Lab 2, slide 5: v realitě ne, ve schématu databáze ano. Omezení „zboží ve vozíku nabízí obchod vozíku“ hlídá aplikace (nebo trigger)."
+
+  - id: er-weak-quiz-zebra
+    type: quiz
+    question:
+      en: |
+        Which statements about the Zebra model are true?
+
+        {{er:zebra}}
+      cs: |
+        Která tvrzení o modelu Zebra platí?
+
+        {{er:zebra}}
+    options:
+      - text: {en: "is_mother_of is 1:N – a mother can have more foals.", cs: "is_mother_of je 1:N – matka může mít více hříbat."}
+        correct: true
+      - text: {en: "Both relationships must be optional on both sides.", cs: "Oba vztahy musí být na obou stranách nepovinné."}
+        correct: true
+        why: {en: "The first zebras have no parents in the database, and not every zebra has foals.", cs: "První zebry nemají rodiče v databázi a ne každá zebra má hříbata."}
+      - text: {en: "The diagram forbids that a zebra is the mother and the father of the same child.", cs: "Diagram zakazuje, aby zebra byla matkou i otcem stejného mláděte."}
+        why: {en: "Two independent relationships cannot see each other; it is an additional constraint.", cs: "Dva nezávislé vztahy o sobě nevědí; je to dodatečné omezení."}
+      - text: {en: "is_mother_of should be 1:1.", cs: "is_mother_of má být 1:1."}
+        why: {en: "1:1 would allow every mother only one foal in her life.", cs: "1:1 by každé matce dovolilo jen jedno hříbě za život."}
+    explanation:
+      en: "Two recursive 1:N relationships form a loop; constraints \"mother ≠ father\" and \"no zebra is its own ancestor\" are written next to the model."
+      cs: "Dva rekurzivní vztahy 1:N tvoří smyčku; omezení „matka ≠ otec“ a „zebra není svým vlastním předkem“ se píšou k modelu."
+
+  - id: er-weak-quiz-zoo
+    type: quiz
+    question:
+      en: |
+        MidTermTest ZOO. Which statements about this solution are true?
+
+        {{er:zoo}}
+      cs: |
+        MidTermTest ZOO. Která tvrzení o tomto řešení platí?
+
+        {{er:zoo}}
+    options:
+      - text: {en: "The identifier of Animal is (id of Species, id of Animal).", cs: "Identifikátor Animal je (id druhu, id zvířete)."}
+        correct: true
+        why: {en: "\"ID unique only within the species\" = weak entity identified by Species.", cs: "„ID jedinečné jen v rámci druhu“ = slabá entita určená druhem."}
+      - text: {en: "An empty object can be registered.", cs: "Jde zaevidovat prázdný objekt."}
+        correct: true
+        why: {en: "The half of lives_in at Object is dashed.", cs: "Polovina lives_in u Object je čárkovaná."}
+      - text: {en: "An employee without an object can be registered.", cs: "Jde zaevidovat zaměstnance bez objektu."}
+        why: {en: "The half at Employee is solid – not allowed by the assignment.", cs: "Polovina u Employee je plná – zadání to nedovoluje."}
+      - text: {en: "Two animals can have the same nickname if they are of different species.", cs: "Dvě zvířata můžou mít stejnou přezdívku, pokud jsou různých druhů."}
+        why: {en: "`U` = unique across all animals.", cs: "`U` = unikátní napříč všemi zvířaty."}
+    explanation:
+      en: "Every sentence of the assignment is one mark in the diagram: identifiers (#, weak entity), U, * / o, solid / dashed halves, crow's feet."
+      cs: "Každá věta zadání je jedna značka v diagramu: identifikátory (#, slabá entita), U, * / o, plné / čárkované půlky, vraní nohy."

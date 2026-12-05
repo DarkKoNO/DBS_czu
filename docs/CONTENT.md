@@ -155,6 +155,11 @@ diagrams:
       - [r2, r3]
 ```
 
+Víc vztahů mezi stejnými entitami se kreslí souběžně (30 px od sebe, název nad každou čarou). Víc rekurzivních
+vztahů jedné entity (Zebra: matka, otec) se kreslí jako smyčky v různých rozích: 1. vpravo dole, 2. vlevo nahoře,
+3. vpravo nahoře, 4. vlevo dole. Popisek diagramu (`caption`) je prostý text, ne Markdown. Vzory se slabými entitami,
+ISA, XOR a rekurzí: `content/topics/modeling/er-cardinality.yaml`, `er-weak-isa.yaml`.
+
 Atribut = příznaky a název: `#` identifikátor (vždy povinný), `*` povinný, `o` nepovinný, `U` unikátní.
 Každý atribut musí mít `#`, `*` nebo `o`. Stejný model lze ukázat v několika notacích přes YAML kotvy
 (`entities: &e …`, `entities: *e`). Souřadnice: v režimu local entity přetáhni a tlačítko ⧉ zkopíruje

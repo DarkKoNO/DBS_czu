@@ -24,10 +24,10 @@ text jako `RA/MidTermTest.pptx`.
 | prezentace | témata | stránky v aplikaci | stav |
 |---|---|---|---|
 | Lecture -1 Introduction | data × informace, DB/DBMS/DBS, vlastnosti DB technologie, přínosy, rozhraní SQL (DDL/DML/TCL/DCL), architektura DBMS, slovník dat | `what-is-dbs`, `dbs-architecture` | **hotovo (fáze 2)** |
-| Lecture 2 Conceptual modelling | 3 úrovně pohledu, proč konceptuální model, OO návrh/UML, entita, atribut, IO, kardinalita 1:1/1:N/M:N, parcialita, notace, slabá entita (2 situace), atributy vztahu, rozklad M:N, rekurzivní vztah, ISA, XOR | `dbs-architecture` (úrovně), `er-model`, `er-cardinality`, `er-weak-isa` | `er-model` **hotovo (fáze 3)**, zbytek fáze 4 |
-| Lab 1 | Data Modeler, Student/Badge/Teacher, Person–Car, identifikační vztah, DUNA, knihovna, autopůjčovna | `er-model` (Student, notace), `er-cardinality` | slide 9–10, 12 hotovo (fáze 3), zbytek fáze 4 |
-| Lab 2 | Employee/Teacher (ISA), role Person–Teacher/Student, Zebra (smyčka), Shop (smyčka a IO), pacient–pokoj, videopůjčovna, T1 budova–místnost–nábytek, T2 rozvrh | `er-weak-isa`, `er-cardinality` | chybí (fáze 4) |
-| MidTermTest, slide 2–3 | E-R model ZOO, transformace Region–Place–Rabbit | `er-weak-isa`, `er-to-relational` | chybí (fáze 4, 5) |
+| Lecture 2 Conceptual modelling | 3 úrovně pohledu, proč konceptuální model, OO návrh/UML, entita, atribut, IO, kardinalita 1:1/1:N/M:N, parcialita, notace, slabá entita (2 situace), atributy vztahu, rozklad M:N, rekurzivní vztah, ISA, XOR | `dbs-architecture` (úrovně), `er-model`, `er-cardinality`, `er-weak-isa` | `er-model` **hotovo (fáze 3)**, `er-cardinality`, `er-weak-isa` **hotovo (fáze 4)** |
+| Lab 1 | Data Modeler, Student/Badge/Teacher, Person–Car, identifikační vztah, DUNA, knihovna, autopůjčovna | `er-model` (Student, notace), `er-cardinality` | **hotovo (fáze 3, 4)** |
+| Lab 2 | Employee/Teacher (ISA), role Person–Teacher/Student, Zebra (smyčka), Shop (smyčka a IO), pacient–pokoj, videopůjčovna, T1 budova–místnost–nábytek, T2 rozvrh | `er-weak-isa`, `er-cardinality` | **hotovo (fáze 4)** |
+| MidTermTest, slide 2–3 | E-R model ZOO, transformace Region–Place–Rabbit | `er-weak-isa`, `er-to-relational` | slide 2 **hotovo (fáze 4)**, slide 3 fáze 5 |
 | MidTermTest, slide 4–5 | RA dotazy (e-shop) | `ra-practice` | hotovo |
 | Lecture 3 and 4, Lab 3, Lab 4 | relační algebra | sekce Relační algebra | hotovo |
 | Lecture 5 Transformation | CREATE/ALTER/DROP, IO, referenční akce, datové typy (→ sekce SQL, hotovo); postup transformace, silná entita, 1:1 (3 varianty parciality), 1:N (2), rekurzivní vztah, M:N (silná / slabá entita), slabá entita, ISA (varianty), migrace klíče, smyčky | `er-to-relational` (+ odkazy na `create-table`, `constraints`, `foreign-keys`) | transformace chybí (fáze 5) |
@@ -171,9 +171,34 @@ Lecture 2 (Conceptual modelling):
   „NOTICE: UPDATE DIAGRAM JOSEF“.
 - Slide 26: věta „ruled out by the session crossing symbol of the XOR function“ je nesrozumitelná (myšlen XOR oblouk
   přes vztahy).
+- Slide 24 (rekurzivní vztah Zoo_animal): polovina čáry u mláděte je plná – každé zvíře musí mít matku v ZOO, první
+  zvíře tedy nejde vložit. Obě poloviny mají být čárkované (fáze 4).
 
 Lab 1:
 - Slide 9: překlepy „UniverisityBadge“, „bageid“.
 - Slide 15: vzorový model autopůjčovny má data (`date_out`, `start_date` …) i `mileage` typu `varchar(256)`.
+- Slide 15 (fáze 4): Rent je určená jen vozidlem a zákazníkem (bez vlastního atributu v identifikátoru) – zákazník si
+  stejné auto půjčí jen jednou, ač zadání říká „vozidlo se může půjčit mnohokrát“; Reservation obdobně (zákazník +
+  typ). Vehicle je zbytečně identifikačně závislé na Vehicle_type; `date_back` a `mileage` jsou povinné, ač do vrácení
+  nejsou známé. V aplikaci: Rent `# date_out`, Reservation `# start_date`.
+
+Lab 2 (fáze 4):
+- Slide 3: Teacher a Student nemají identifikátor a vztahy k Person nejsou identifikační.
+- Slide 4: Zebra – vztahy matka a otec jako 1:1 (matka by měla jen jedno hříbě); mají být 1:N. U `id` chybí `#`.
+- Slide 6 („Better solution“): Bed je identifikačně závislé i na Patient, polovina u Bed je plná a vraní noha u Bed –
+  každé lůžko musí mít pacienta a pacient může mít víc lůžek. Správně Bed určené pokojem, Patient – Bed 1:1
+  nepovinné. Překlep „diagonse“; `number of beds` je v lepším řešení odvoditelný.
+- Slide 7: Copy má `* id_copy` bez `#`; „Rezervation“ nemá identifikátor ani identifikační vztahy; atribut
+  zaměstnance se jmenuje „attribute“.
+- Slide 8: „Buiding“; `department` má být podle zadání unikátní (U); `price`, `capacity` jako varchar; Furniture je
+  identifikačně závislý na Room, ač `idnumber` je klíč.
+- Slide 10–11: Teacher a Student bez atributů a identifikátoru.
+
+MidTermTest (fáze 4):
+- Slide 2, zadání: „elephant ID 1 name John, elephant ID 1 name Adam“ – dva sloni se stejným ID odporují „ID je
+  jedinečné v rámci druhu“ (má být ID 2).
+- Slide 2, řešení: 1. řešení určuje zvíře jménem a datem narození (zadání dává zvířeti ID), 2. řešení má `# animalid`
+  bez identifikačního vztahu (ID by bylo jedinečné v celé ZOO). Zadání odpovídá jen 3. řešení (nickname) nebo slabá
+  entita `# id` + Species (tak je to v aplikaci).
 
 Lecture 9 a další: doplní další fáze.

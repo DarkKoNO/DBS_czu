@@ -1,0 +1,887 @@
+id: er-cardinality
+group: modeling
+title: {en: Cardinality and optionality, cs: Kardinalita a parcialita}
+lecture: "Lecture 2, slides 13–18, 21–24; Lab 1, slides 10, 12, 14–15; Lab 2, slides 6–11"
+show_erd: false
+
+overview:
+  what:
+    en: "Every relationship says **how many** instances of one entity can be connected to one instance of the other – the **cardinality** (*cardinality*: 1:1, 1:N, M:N) – and **whether** an instance must take part at all – the **participation** (*participation, optionality*: mandatory / optional membership)."
+    cs: "Každý vztah říká, **kolik** instancí jedné entity může být spojeno s jednou instancí druhé – **kardinalita** (*cardinality*: 1:1, 1:N, M:N) – a **zda** se instance vztahu vůbec musí účastnit – **parcialita** (*participation, optionality*: povinné / nepovinné členství)."
+  why:
+    en: "Cardinality and participation are integrity constraints of the reality: they decide where the foreign key will be, whether it will be NOT NULL, and whether an M:N relationship needs a table of its own. A wrong crow's foot means a wrong database."
+    cs: "Kardinalita a parcialita jsou integritní omezení reality: rozhodují, kde bude cizí klíč, zda bude NOT NULL a zda vztah M:N potřebuje samostatnou tabulku. Špatná vraní noha znamená špatnou databázi."
+  when:
+    en: "With every relationship you draw – after the page [E-R model](/topic/er-model). Weak entities and ISA hierarchies continue on the page [Weak entities, ISA hierarchy](/topic/er-weak-isa); how all of it becomes tables is on [From E-R model to relations](/topic/er-to-relational)."
+    cs: "U každého nakresleného vztahu – po stránce [E-R model](/topic/er-model). Slabé entity a ISA hierarchie pokračují na stránce [Slabé entity, ISA hierarchie](/topic/er-weak-isa); jak se to celé převede na tabulky, je na stránce [Převod E-R modelu na relace](/topic/er-to-relational)."
+
+diagrams:
+  c-11:
+    caption: {en: "1:1 – a cinema shows at most one movie, a movie is at the program of at most one cinema (Lecture 2, slide 13)", cs: "1:1 – kino promítá nejvýš jeden film, film je na programu nejvýš jednoho kina (Lecture 2, slide 13)"}
+    entities: &cm
+      - {name: Cinema, at: [0, 0], attrs: ["# * c_name", "* address"]}
+      - {name: Movie, at: [340, 0], attrs: ["# * m_name", "o year"]}
+    relationships:
+      - {ends: [Cinema, Movie], card: "1:1", name: has_at_program}
+  c-1n:
+    caption: {en: "1:N – a cinema can show more movies, a movie is at the program of at most one cinema (slide 14)", cs: "1:N – kino může promítat více filmů, film je na programu nejvýš jednoho kina (slide 14)"}
+    entities: *cm
+    relationships:
+      - {ends: [Cinema, Movie], card: "1:N", name: has_at_program}
+  c-mn:
+    caption: {en: "M:N – a cinema can show more movies, a movie can be at the program of more cinemas (slide 15)", cs: "M:N – kino může promítat více filmů, film může být na programu více kin (slide 15)"}
+    entities: *cm
+    relationships:
+      - {ends: [Cinema, Movie], card: "M:N", name: has_at_program}
+
+  p-opt-barker:
+    caption: {en: "Data Modeler: a cinema may have no movie (dashed half at Cinema), each movie is at the program of exactly one cinema (solid half at Movie)", cs: "Data Modeler: kino nemusí mít žádný film (čárkovaná půlka u Cinema), každý film je na programu právě jednoho kina (plná půlka u Movie)"}
+    entities: *cm
+    relationships: &p-opt
+      - {ends: [Cinema, Movie], card: "1:N", mandatory: [no, yes], name: has_at_program}
+  p-opt-ie:
+    notation: ie
+    caption: {en: "Crow's foot: || at Cinema = exactly one cinema for a movie, o< at Movie = zero or more movies for a cinema", cs: "Vraní noha: || u Cinema = k filmu právě jedno kino, o< u Movie = ke kinu žádný nebo více filmů"}
+    entities: *cm
+    relationships: *p-opt
+  p-opt-uml:
+    notation: uml
+    caption: {en: "UML: 1 = 1..1 at Cinema, * = 0..* at Movie", cs: "UML: 1 = 1..1 u Cinema, * = 0..* u Movie"}
+    entities: *cm
+    relationships: *p-opt
+  p-opt-chen:
+    notation: chen
+    caption: {en: "Chen: the double line at Movie = total participation (every movie takes part)", cs: "Chen: dvojitá čára u Movie = úplné členství (každý film se účastní)"}
+    entities: *cm
+    relationships: *p-opt
+  p-mand-barker:
+    caption: {en: "Mandatory on both sides: every cinema has at least one movie, every movie exactly one cinema (slide 18)", cs: "Povinné na obou stranách: každé kino má aspoň jeden film, každý film právě jedno kino (slide 18)"}
+    entities: *cm
+    relationships: &p-mand
+      - {ends: [Cinema, Movie], card: "1:N", mandatory: [yes, yes], name: has_at_program}
+  p-mand-ie:
+    notation: ie
+    caption: {en: "The same in crow's foot: || at Cinema, |< (one or more) at Movie", cs: "Totéž ve vraní noze: || u Cinema, |< (jeden nebo více) u Movie"}
+    entities: *cm
+    relationships: *p-mand
+
+  person-car:
+    caption: {en: "Person and Car (Lab 1, slide 10)", cs: "Osoba a auto (Lab 1, slide 10)"}
+    entities:
+      - {name: Person, at: [0, 0], attrs: ["# * person_id", "* name", "U o email"]}
+      - {name: Car, at: [360, 0], attrs: ["# * vin", "* brand", "o colour"]}
+    relationships:
+      - {ends: [Person, Car], card: "1:N", mandatory: [no, yes], name: owns}
+
+  rel-attr:
+    caption: {en: "Where to put the date of the performance? (Lecture 2, slide 21)", cs: "Kam dát datum představení? (Lecture 2, slide 21)"}
+    entities:
+      - {name: Cinema, at: [0, 0], attrs: ["# * c_name"]}
+      - {name: Movie, at: [420, 0], attrs: ["# * m_name"]}
+    relationships:
+      - {ends: [Cinema, Movie], card: "M:N", name: "??? date ???"}
+  mn-weak:
+    caption: {en: "Decomposition by identification dependency: Program_item is identified by Cinema, Movie and its own date (slides 22–23)", cs: "Rozklad pomocí identifikační závislosti: Program_item je určený kinem, filmem a vlastním datem (slide 22–23)"}
+    entities:
+      - {name: Cinema, at: [0, 0], attrs: ["# * c_name"]}
+      - {name: Program_item, at: [290, 0], attrs: ["# * date"]}
+      - {name: Movie, at: [580, 0], attrs: ["# * m_name"]}
+    relationships:
+      - {ends: [Cinema, Program_item], card: "1:N", mandatory: [no, yes], identifying: Program_item}
+      - {ends: [Movie, Program_item], card: "1:N", mandatory: [no, yes], identifying: Program_item}
+  mn-strong:
+    caption: {en: "Decomposition by a strong entity with an artificial identifier (slide 23)", cs: "Rozklad pomocí silné entity s umělým identifikátorem (slide 23)"}
+    entities:
+      - {name: Cinema, at: [0, 0], attrs: ["# * c_name"]}
+      - {name: Program_item, at: [290, 0], attrs: ["# * program_item_id", "* date"]}
+      - {name: Movie, at: [610, 0], attrs: ["# * m_name"]}
+    relationships:
+      - {ends: [Cinema, Program_item], card: "1:N", mandatory: [no, yes]}
+      - {ends: [Movie, Program_item], card: "1:N", mandatory: [no, yes]}
+
+  recursive:
+    caption: {en: "Recursive relationship: an animal of the zoo is the mother of other animals (Lecture 2, slide 24)", cs: "Rekurzivní vztah: zvíře v ZOO je matkou jiných zvířat (Lecture 2, slide 24)"}
+    entities:
+      - {name: Zoo_animal, at: [0, 0], attrs: ["# * id", "* name", "o date_of_birth"]}
+    relationships:
+      - {ends: [Zoo_animal, Zoo_animal], card: "1:N", mandatory: [no, no], name: has_a_baby}
+
+  duna:
+    caption: {en: "DUNA – harvesters and drivers (Lab 1, slide 12)", cs: "DUNA – sklízeče a řidiči (Lab 1, slide 12)"}
+    entities:
+      - {name: Driver, at: [0, 0], attrs: ["# * id", "* name", "* residence"]}
+      - {name: Harvester, at: [420, 0], attrs: ["# * id", "* name", "* capacity", "* depot"]}
+      - {name: Service_book, at: [420, 230], attrs: ["o last_service"]}
+    relationships:
+      - {ends: [Driver, Harvester], card: "M:N", mandatory: [no, no], name: drives}
+      - {ends: [Driver, Harvester], card: "N:1", mandatory: [yes, no], name: takes_care_of}
+      - {ends: [Harvester, Service_book], card: "1:1", mandatory: [yes, yes], identifying: Service_book}
+      - {ends: [Driver, Service_book], card: "1:N", mandatory: [no, yes], name: maintains}
+  library:
+    caption: {en: "Library, books and authors (Lab 1, slide 14)", cs: "Knihovna, knihy a autoři (Lab 1, slide 14)"}
+    entities:
+      - {name: Library, at: [0, 0], attrs: ["# * id", "* name", "* address"]}
+      - {name: Book, at: [300, 0], attrs: ["# * isbn", "* title", "* publication_year"]}
+      - {name: Author, at: [640, 0], attrs: ["# * author_id", "* name"]}
+    relationships:
+      - {ends: [Library, Book], card: "1:N", mandatory: [no, yes], name: owns}
+      - {ends: [Book, Author], card: "M:N", mandatory: [yes, yes], name: written_by}
+  car-rental:
+    caption: {en: "Car rental (Lab 1, slide 15, corrected)", cs: "Autopůjčovna (Lab 1, slide 15, opraveno)"}
+    entities:
+      - {name: Vehicle_type, at: [0, 0], attrs: ["# * type"]}
+      - {name: Vehicle, at: [440, 0], attrs: ["# * license_number"]}
+      - {name: Reservation, at: [0, 210], attrs: ["# * start_date", "* end_date"]}
+      - {name: Rent, at: [440, 210], attrs: ["# * date_out", "o date_back", "o mileage"]}
+      - {name: Customer, at: [210, 400], attrs: ["# * id", "* firstname", "* lastname", "* address", "* phone"]}
+    relationships:
+      - {ends: [Vehicle_type, Vehicle], card: "1:N", mandatory: [no, yes], name: is_of_type}
+      - {ends: [Vehicle, Rent], card: "1:N", mandatory: [no, yes], identifying: Rent}
+      - {ends: [Customer, Rent], card: "1:N", mandatory: [no, yes]}
+      - {ends: [Vehicle_type, Reservation], card: "1:N", mandatory: [no, yes], identifying: Reservation}
+      - {ends: [Customer, Reservation], card: "1:N", mandatory: [no, yes], identifying: Reservation}
+  patient-room:
+    caption: {en: "Patients in rooms – the first attempt (Lab 2, slide 6)", cs: "Pacienti na pokojích – první pokus (Lab 2, slide 6)"}
+    entities:
+      - {name: Patient, at: [0, 0], attrs: ["# * patient_id", "* name", "* diagnosis"]}
+      - {name: Room, at: [380, 0], attrs: ["# * id_room", "* number_of_beds"]}
+    relationships:
+      - {ends: [Patient, Room], card: "N:1", mandatory: [no, no], name: lies_in}
+  patient-bed:
+    caption: {en: "The better solution: beds as an entity (Lab 2, slide 6, corrected)", cs: "Lepší řešení: lůžka jako entita (Lab 2, slide 6, opraveno)"}
+    entities:
+      - {name: Patient, at: [0, 0], attrs: ["# * patient_id", "* name", "* diagnosis"]}
+      - {name: Bed, at: [330, 0], attrs: ["# * bed_number"]}
+      - {name: Room, at: [620, 0], attrs: ["# * id_room"]}
+    relationships:
+      - {ends: [Patient, Bed], card: "1:1", mandatory: [no, no], name: lies_in}
+      - {ends: [Room, Bed], card: "1:N", mandatory: [no, yes], identifying: Bed}
+  video-rental:
+    caption: {en: "Video rental – customers borrow films from employees (Lab 2, slide 7, corrected)", cs: "Videopůjčovna – zákazníci si půjčují filmy od zaměstnanců (Lab 2, slide 7, opraveno)"}
+    entities:
+      - {name: Reservation, at: [0, 0], attrs: ["# * created", "o until_when"]}
+      - {name: Customer, at: [310, 0], attrs: ["# * id", "* name"]}
+      - {name: Rental, at: [620, 0], attrs: ["# * date_out", "o date_back"]}
+      - {name: Employee, at: [930, 0], attrs: ["# * id", "* name"]}
+      - {name: Movie, at: [310, 230], attrs: ["# * id_movie", "* title"]}
+      - {name: Copy, at: [620, 230], attrs: ["# * copy_n"]}
+    relationships:
+      - {ends: [Customer, Rental], card: "1:N", mandatory: [no, yes]}
+      - {ends: [Employee, Rental], card: "1:N", mandatory: [no, yes]}
+      - {ends: [Copy, Rental], card: "1:N", mandatory: [no, yes], identifying: Rental}
+      - {ends: [Movie, Copy], card: "1:N", mandatory: [no, yes], identifying: Copy}
+      - {ends: [Customer, Reservation], card: "1:N", mandatory: [no, yes], identifying: Reservation}
+      - {ends: [Movie, Reservation], card: "1:N", mandatory: [no, yes], identifying: Reservation}
+  building:
+    caption: {en: "T1 – building, rooms, furniture (Lab 2, slide 8)", cs: "T1 – budova, místnosti, nábytek (Lab 2, slide 8)"}
+    entities:
+      - {name: Building, at: [0, 0], attrs: ["# * number", "* address", "o vat"]}
+      - {name: Room, at: [300, 0], attrs: ["# * room_number", "o capacity"]}
+      - {name: Furniture, at: [590, 0], attrs: ["# * id_number", "* price", "U o department"]}
+    relationships:
+      - {ends: [Building, Room], card: "1:N", mandatory: [no, yes], identifying: Room}
+      - {ends: [Room, Furniture], card: "1:N", mandatory: [no, yes], name: contains}
+  timetable:
+    caption: {en: "T2 – the timetable of the DBS course (Lab 2, slides 9–11, corrected)", cs: "T2 – rozvrh předmětu DBS (Lab 2, slide 9–11, opraveno)"}
+    entities:
+      - {name: Course, at: [300, 0], attrs: ["# * id", "* name"]}
+      - {name: Teacher, at: [0, 200], attrs: ["# * id", "* name"]}
+      - {name: Lesson, at: [300, 200], attrs: ["# * date"]}
+      - {name: Student, at: [600, 200], attrs: ["# * id", "* name"]}
+    relationships:
+      - {ends: [Course, Lesson], card: "1:N", mandatory: [no, yes], identifying: Lesson}
+      - {ends: [Teacher, Lesson], card: "1:N", mandatory: [no, yes], name: teaches}
+      - {ends: [Lesson, Student], card: "M:N", mandatory: [no, yes], name: attends}
+      - {ends: [Teacher, Course], card: "1:N", mandatory: [no, yes], name: guarantees}
+
+theory:
+  en: |
+    ## Cardinality
+
+    The **cardinality** of a relationship says how many instances of each entity can be connected to **one**
+    instance of the other entity – only the **maximum**: "one" or "many". There are three kinds:
+
+    | cardinality | meaning (cinema – movie) | other examples |
+    |---|---|---|
+    | **1:1** | a cinema shows at most one movie, a movie is at the program of at most one cinema | person – passport, student – university badge |
+    | **1:N** | a cinema can show more movies, a movie is at the program of at most one cinema | department – employee, movie – copy |
+    | **M:N** | a cinema can show more movies, a movie can be at the program of more cinemas | student – course, book – author |
+
+    In Data Modeler a **crow's foot** at an entity means "many instances of *this* entity"; a line without a crow's
+    foot means "at most one".
+
+    {{er:c-11}}
+
+    {{er:c-1n}}
+
+    {{er:c-mn}}
+
+    Cardinality is not a property of the data we have today, but of the **rules of the reality**. Today every cinema
+    may have just one movie, but if the rules allow more, the relationship is 1:N.
+
+    ## Participation (mandatory and optional membership)
+
+    The **participation** (also *optionality*, *partiality*) says the **minimum**: whether every instance of an entity
+    must be connected.
+
+    - **Mandatory** participation (full, total; minimum 1): *every* instance must take part. Every movie must be at the
+      program of some cinema – we cannot register a movie without a cinema.
+    - **Optional** participation (partial; minimum 0): an instance *may* take part. A cinema without any movie can be
+      registered (it has just opened).
+
+    Each end of a relationship has its own participation, so a relationship has **two** cardinalities (maxima) and
+    **two** participations (minima). In Data Modeler the participation of an entity is drawn by **the half of the
+    line next to this entity**: solid = mandatory, dashed = optional.
+
+    ## Reading a relationship in a sentence
+
+    In Data Modeler a relationship is read twice, from each end, always with the same pattern:
+
+    > **Each** *A* **must / may** (solid / dashed half at A) *relationship* **exactly one / one or more** (no crow's
+    > foot / crow's foot at B) *B*.
+
+    {{er:person-car}}
+
+    - *Each **Person** may (dashed half at Person) own one or more (crow's foot at Car) **Cars**.*
+    - *Each **Car** must (solid half at Car) be owned by exactly one (no crow's foot at Person) **Person**.*
+
+    The sentence is the best test of the model: read it aloud to the customer. If they say "no, a car can have two
+    owners", the crow's foot is missing at Person.
+
+    ## The same in different notations
+
+    The same model – a cinema may have more movies or none, each movie is at the program of exactly one cinema
+    (Lecture 2, slide 17) – in the four notations of the page [E-R model](/topic/er-model):
+
+    {{er:p-opt-barker}}
+
+    {{er:p-opt-ie}}
+
+    {{er:p-opt-uml}}
+
+    {{er:p-opt-chen}}
+
+    | | where the minimum (participation) of X is written | where the maximum (cardinality) of X is written |
+    |---|---|---|
+    | Data Modeler | half of the line **at X** (solid / dashed) | crow's foot **at X** |
+    | crow's foot (IE) | ring / bar at X, but it is the minimum of X **for one instance of the other entity** | crow's foot / bar at X |
+    | UML | `0..` / `1..` at X (for one instance of the other entity) | `..1` / `..*` at X |
+    | Chen | double line = total participation of the entity **at that line** | `1`, `N`, `M` at the line of X |
+
+    Watch out: in crow's foot and UML, the minimum written at **Movie** says "a cinema has at least 0 movies" – it is
+    the participation of **Cinema**. In Data Modeler the same is the dashed half at **Cinema**.
+
+    ## Mandatory on both sides – how to fill such a database?
+
+    If the participation is mandatory on both sides (Lecture 2, slide 18: every cinema has at least one movie, every
+    movie exactly one cinema), we get a chicken-and-egg problem: the first cinema cannot be inserted without a movie,
+    and the first movie cannot be inserted without a cinema.
+
+    {{er:p-mand-barker}}
+
+    {{er:p-mand-ie}}
+
+    How it is solved in practice:
+
+    - **The "N" side (each movie has exactly one cinema)** is easy: the foreign key `movie.c_name` is `NOT NULL`. We
+      insert the cinema first, then its movies.
+    - **The "1" side (each cinema has at least one movie)** cannot be expressed by a foreign key at all. We insert the
+      cinema and its first movie **in one transaction** and check the rule before `COMMIT` – in the application, by a
+      trigger, or not at all (in the relational schema the participation is relaxed to optional and the rule is kept
+      by the application). The SQL standard has `CREATE ASSERTION` for such rules, but practically no DBMS implements it.
+    - **1:1 mandatory on both sides with foreign keys in both tables** (a student must have a badge, a badge must
+      belong to a student): the foreign keys are declared **deferred** – checked only at the end of the transaction:
+
+    ```sql
+    CREATE TABLE student (id INTEGER PRIMARY KEY, name VARCHAR(50) NOT NULL,
+      badge_id INTEGER NOT NULL UNIQUE REFERENCES badge DEFERRABLE INITIALLY DEFERRED);
+    -- badge similarly with student_id … REFERENCES student DEFERRABLE INITIALLY DEFERRED
+    BEGIN;
+    INSERT INTO student VALUES (1, 'Eva', 10);      -- badge 10 does not exist yet: allowed for now
+    INSERT INTO badge VALUES (10, 1);
+    COMMIT;                                          -- the deferred foreign keys are checked here
+    ```
+
+    Deferred constraints exist in PostgreSQL, Oracle and SQLite. Often a simpler way is to merge both entities of a
+    mandatory 1:1 relationship into **one table**.
+
+    ## Attributes of a relationship and decomposition of M:N
+
+    Sometimes a value belongs neither to the cinema nor to the movie, but to their **connection**: the **date** on
+    which the cinema shows the movie (Lecture 2, slide 21).
+
+    {{er:rel-attr}}
+
+    Chen's notation can attach an attribute to the relationship diamond. The binary notations (Data Modeler, crow's
+    foot, UML) cannot: the relationship must be **decomposed** – replaced by an entity. **Each M:N relationship can be
+    decomposed into two 1:N relationships** with a new entity in the middle (*Program_item*). The new entity is on the
+    "N" side of both relationships and its participation is mandatory (a program item without a cinema or a movie
+    makes no sense). There are two ways:
+
+    **1. Identification dependency (a weak entity).** Program_item is identified by the cinema, the movie and its own
+    attribute *date* (the bars across the lines). Its identifier is (c_name, m_name, date): the same movie can be shown
+    in the same cinema more times, but only once on a given date.
+
+    {{er:mn-weak}}
+
+    **2. A strong entity with an (artificial) identifier.** Program_item has its own identifier *program_item_id*;
+    the relationships are ordinary. The identifiers of Cinema and Movie will become only foreign keys, not part of the
+    primary key. The model then allows the same cinema, movie and date twice – if it must not, an extra uniqueness
+    constraint is needed.
+
+    {{er:mn-strong}}
+
+    Without an attribute, the M:N relationship does not have to be decomposed in the conceptual model – the
+    conversion to tables will create the table in the middle anyway (see
+    [From E-R model to relations](/topic/er-to-relational)).
+
+    More about weak entities (identification dependency) is on the page
+    [Weak entities, ISA hierarchy](/topic/er-weak-isa).
+
+    ## Recursive relationship
+
+    A **recursive** (unary) relationship connects two instances of the **same** entity: direct supervisor – subordinate,
+    parent – child, component – part, a movie and its sequel. Each end of the relationship plays a different **role**,
+    so the ends should have names (*has_a_baby* / *is_a_baby_of*).
+
+    {{er:recursive}}
+
+    *Each Zoo_animal may be the mother of one or more Zoo_animals; each Zoo_animal may have at most one mother (in the
+    zoo).* Both halves must be **optional**: if every animal had to have a mother in the zoo, the first animal could
+    never be inserted, and the chain of mothers would have to be infinite.
+
+    Conditions such as "an animal cannot be its own ancestor" or "a child is born after its mother" are **additional
+    integrity constraints** that the diagram cannot show; they are written next to the model.
+
+    ## Solved tasks from the labs
+
+    The tasks of Lab 1 and Lab 2. A model always has more correct solutions; what matters is that the sentences
+    read from the diagram agree with the assignment.
+
+    ### DUNA (Lab 1, slide 12)
+
+    *The Harvester has an ID, a name, a capacity and a depot; the Driver has an ID, a name and a residence. One driver
+    can drive more harvesters, a harvester can be driven by more drivers. One driver always has one harvester to take
+    care of. The harvester has a Service book that is maintained by the driver.*
+
+    {{er:duna}}
+
+    - *drives* is M:N, optional on both sides.
+    - *takes_care_of* is a **second** relationship between the same entities: each driver must take care of exactly one
+      harvester (solid half at Driver, no crow's foot at Harvester), a harvester may have more caretakers.
+    - The service book belongs to exactly one harvester and has no identifier of its own – it is identified by the
+      harvester (1:1 weak entity). Both halves are solid: it is the case "mandatory on both sides" from above.
+    - *maintains* closes a **loop** Driver – Harvester – Service_book. The diagram allows the book to be maintained by a
+      driver who does not take care of that harvester; if that is not wanted, it is an additional integrity constraint
+      (see loops on the page [Weak entities, ISA hierarchy](/topic/er-weak-isa)).
+
+    ### Library (Lab 1, slide 14)
+
+    *The library can have 0 or more books. A book can have many authors; the books of an author and the authors of a
+    book can be traced from the relationship.*
+
+    {{er:library}}
+
+    *written_by* is M:N. The lab solution decomposes it into a weak entity *Written_by* identified by Book and Author
+    – that is the decomposition by identification dependency; without an attribute of its own it is not necessary in
+    the conceptual model.
+
+    ### Car rental (Lab 1, slide 15)
+
+    *A customer can rent a vehicle and make a reservation. A vehicle can be rented many times. The vehicle has a type.
+    A reservation is made for a kind (type) of vehicle.*
+
+    {{er:car-rental}}
+
+    - *Rent* is identified by the vehicle and the date it was rented out: a vehicle can be rented many times, also
+      by the same customer. (If Rent were identified only by Vehicle and Customer, as in the lab solution, a customer
+      could rent the same car only once.)
+    - The date of return and the mileage are optional – they are unknown until the car comes back.
+    - *Reservation* is for a vehicle **type**, not for a concrete vehicle, and is identified by the customer, the type
+      and the start date.
+    - The conceptual model has **no data types**; if they are filled in, a date is a `date` and mileage a number, not
+      `varchar(256)`.
+
+    ### Patients in rooms (Lab 2, slide 6)
+
+    *It is important to know how many beds are in the room where a patient is lying.*
+
+    {{er:patient-room}}
+
+    The first attempt keeps the number of beds as an attribute of Room. The better solution (slide 6, "Better
+    solution") models the beds themselves: a bed is identified by its room and its number, a patient lies in at most
+    one bed and a bed holds at most one patient. The number of beds of a room is then **counted** (`COUNT`) and the
+    attribute *number_of_beds* is no longer needed – it would be redundant.
+
+    {{er:patient-bed}}
+
+    ### Video rental (Lab 2, slide 7)
+
+    *Customers borrow films from the rental company's employees.*
+
+    {{er:video-rental}}
+
+    One sentence connects **three** entities (customer, employee, film). The binary notation cannot draw a relationship
+    of three entities, so it becomes an entity – *Rental* – with a relationship to each of them. The customer borrows a
+    concrete **copy** of a movie; a copy is identified by its movie and its number. *Reservation* (a customer reserves a
+    movie until some date) is an M:N relationship with an attribute, so it is decomposed as well.
+
+    ### T1 – building, rooms, furniture (Lab 2, slide 8)
+
+    *Building (Number – key, Address – mandatory, Vat – nullable). In the building there are rooms (RoomNumber – key,
+    capacity – nullable). In each room there is furniture (idnumber – key, price – mandatory, department – unique).*
+
+    {{er:building}}
+
+    The room number is unique only within the building, so Room is identified by Building (weak entity). Furniture has
+    its own key *id_number*, so it is a strong entity with an ordinary relationship to the room. *department* is
+    unique (`U`) and, since the assignment does not say mandatory, optional.
+
+    ### T2 – timetable (Lab 2, slides 9–11)
+
+    *Each student has to attend the DBS course; they can attend it every week, but on a given date only once. The
+    course is taught by one teacher more times according to the teaching date.*
+
+    {{er:timetable}}
+
+    A **Lesson** is one occurrence of the course on a date (identified by the course and the date). One teacher teaches
+    a lesson; students *attend* lessons (M:N – a student attends a lesson at most once, which the M:N relationship
+    ensures by itself). The more complex solution of the lab adds the **guarantor** of the course – a second
+    relationship between Teacher and Course.
+  cs: |
+    ## Kardinalita
+
+    **Kardinalita** vztahu říká, kolik instancí každé entity může být spojeno s **jednou** instancí druhé entity – jen
+    **maximum**: „jedna“ nebo „mnoho“. Jsou tři druhy:
+
+    | kardinalita | význam (kino – film) | další příklady |
+    |---|---|---|
+    | **1:1** | kino promítá nejvýš jeden film, film je na programu nejvýš jednoho kina | osoba – pas, student – průkaz studenta |
+    | **1:N** | kino může promítat více filmů, film je na programu nejvýš jednoho kina | oddělení – zaměstnanec, film – kopie |
+    | **M:N** | kino může promítat více filmů, film může být na programu více kin | student – předmět, kniha – autor |
+
+    V Data Modeleru znamená **vraní noha** u entity „mnoho instancí *této* entity“; čára bez vraní nohy znamená
+    „nejvýš jedna“.
+
+    {{er:c-11}}
+
+    {{er:c-1n}}
+
+    {{er:c-mn}}
+
+    Kardinalita není vlastnost dat, která máme dnes, ale **pravidel reality**. Dnes může mít každé kino jen jeden film,
+    ale pokud pravidla dovolují víc, je vztah 1:N.
+
+    ## Parcialita (povinné a nepovinné členství)
+
+    **Parcialita** (*participation, optionality*; také povinnost členství) říká **minimum**: zda musí být spojena každá
+    instance entity.
+
+    - **Povinné** členství (úplné, totální; minimum 1): vztahu se musí účastnit *každá* instance. Každý film musí být na
+      programu nějakého kina – film bez kina nejde zaevidovat.
+    - **Nepovinné** členství (parciální; minimum 0): instance se vztahu účastnit *může*. Kino bez filmu zaevidovat jde
+      (právě se otevřelo).
+
+    Každý konec vztahu má vlastní parcialitu, takže vztah má **dvě** kardinality (maxima) a **dvě** parciality
+    (minima). V Data Modeleru se parcialita entity kreslí **polovinou čáry u této entity**: plná = povinné, čárkovaná =
+    nepovinné.
+
+    ## Čtení vztahu větou
+
+    V Data Modeleru se vztah čte dvakrát, od každého konce, vždy podle stejného vzoru:
+
+    > **Každý** *A* **musí / může** (plná / čárkovaná půlka u A) *vztah* **právě jeden / jeden nebo více** (bez vraní
+    > nohy / vraní noha u B) *B*.
+
+    {{er:person-car}}
+
+    - *Každá **Person** může (čárkovaná půlka u Person) vlastnit jedno nebo více (vraní noha u Car) **Car**.*
+    - *Každé **Car** musí (plná půlka u Car) být vlastněno právě jednou (u Person není vraní noha) **Person**.*
+
+    Věta je nejlepší test modelu: přečti ji nahlas zákazníkovi. Když řekne „ne, auto může mít dva majitele“, chybí
+    vraní noha u Person.
+
+    ## Totéž v různých notacích
+
+    Stejný model – kino může mít více filmů nebo žádný, každý film je na programu právě jednoho kina (Lecture 2,
+    slide 17) – ve čtyřech notacích ze stránky [E-R model](/topic/er-model):
+
+    {{er:p-opt-barker}}
+
+    {{er:p-opt-ie}}
+
+    {{er:p-opt-uml}}
+
+    {{er:p-opt-chen}}
+
+    | | kde je minimum (parcialita) X | kde je maximum (kardinalita) X |
+    |---|---|---|
+    | Data Modeler | polovina čáry **u X** (plná / čárkovaná) | vraní noha **u X** |
+    | vraní noha (IE) | kroužek / čárka u X, ale jde o minimum X **k jedné instanci druhé entity** | vraní noha / čárka u X |
+    | UML | `0..` / `1..` u X (k jedné instanci druhé entity) | `..1` / `..*` u X |
+    | Chen | dvojitá čára = úplné členství entity **na té čáře** | `1`, `N`, `M` u čáry X |
+
+    Pozor: ve vraní noze a v UML minimum napsané u **Movie** říká „kino má aspoň 0 filmů“ – je to parcialita **kina**.
+    V Data Modeleru je totéž čárkovaná půlka u **Cinema**.
+
+    ## Povinné členství na obou stranách – jak takovou databázi naplnit?
+
+    Je-li členství povinné na obou stranách (Lecture 2, slide 18: každé kino má aspoň jeden film, každý film právě
+    jedno kino), vzniká problém slepice a vejce: první kino nejde vložit bez filmu a první film nejde vložit bez kina.
+
+    {{er:p-mand-barker}}
+
+    {{er:p-mand-ie}}
+
+    Jak se to řeší v praxi:
+
+    - **Strana „N“ (každý film má právě jedno kino)** je snadná: cizí klíč `movie.c_name` je `NOT NULL`. Nejdřív se
+      vloží kino, potom jeho filmy.
+    - **Strana „1“ (každé kino má aspoň jeden film)** se cizím klíčem vyjádřit vůbec nedá. Kino a jeho první film se
+      vloží **v jedné transakci** a pravidlo se ověří před `COMMIT` – v aplikaci, triggerem, nebo vůbec (v relačním
+      schématu se parcialita zmírní na nepovinnou a pravidlo hlídá aplikace). Standard SQL má pro taková pravidla
+      `CREATE ASSERTION`, ale prakticky žádný SŘBD ho neimplementuje.
+    - **1:1 povinné na obou stranách s cizími klíči v obou tabulkách** (student musí mít průkaz, průkaz musí patřit
+      studentovi): cizí klíče se deklarují jako **odložené** (*deferred*) – kontrolují se až na konci transakce:
+
+    ```sql
+    CREATE TABLE student (id INTEGER PRIMARY KEY, name VARCHAR(50) NOT NULL,
+      badge_id INTEGER NOT NULL UNIQUE REFERENCES badge DEFERRABLE INITIALLY DEFERRED);
+    -- badge obdobně se student_id … REFERENCES student DEFERRABLE INITIALLY DEFERRED
+    BEGIN;
+    INSERT INTO student VALUES (1, 'Eva', 10);      -- průkaz 10 zatím neexistuje: zatím povoleno
+    INSERT INTO badge VALUES (10, 1);
+    COMMIT;                                          -- odložené cizí klíče se kontrolují až tady
+    ```
+
+    Odložená omezení má PostgreSQL, Oracle i SQLite. Často je jednodušší obě entity povinného vztahu 1:1 sloučit do
+    **jedné tabulky**.
+
+    ## Atributy vztahu a rozklad M:N
+
+    Někdy hodnota nepatří ani kinu, ani filmu, ale jejich **spojení**: **datum**, kdy kino film promítá (Lecture 2,
+    slide 21).
+
+    {{er:rel-attr}}
+
+    Chenova notace umí dát atribut ke kosočtverci vztahu. Binární notace (Data Modeler, vraní noha, UML) to neumí: vztah
+    se musí **rozložit** (dekomponovat) – nahradit entitou. **Každý vztah M:N lze rozložit na dva vztahy 1:N** s novou
+    entitou uprostřed (*Program_item*, položka programu). Nová entita je u obou vztahů na straně „N“ a její členství je
+    povinné (položka programu bez kina nebo bez filmu nedává smysl). Jsou dvě možnosti:
+
+    **1. Identifikační závislost (slabá entita).** Program_item je určená kinem, filmem a vlastním atributem *date*
+    (příčky přes čáry). Její identifikátor je (c_name, m_name, date): stejný film může být ve stejném kině promítán
+    vícekrát, ale v jeden den jen jednou.
+
+    {{er:mn-weak}}
+
+    **2. Silná entita s (umělým) identifikátorem.** Program_item má vlastní identifikátor *program_item_id*; vztahy jsou
+    obyčejné. Identifikátory Cinema a Movie budou jen cizími klíči, ne součástí primárního klíče. Model pak dovolí stejné
+    kino, film i datum dvakrát – pokud to nesmí, je potřeba doplnit omezení jedinečnosti.
+
+    {{er:mn-strong}}
+
+    Bez atributu se vztah M:N v konceptuálním modelu rozkládat nemusí – tabulku uprostřed vytvoří převod na tabulky
+    tak jako tak (viz [Převod E-R modelu na relace](/topic/er-to-relational)).
+
+    Více o slabých entitách (identifikační závislosti) je na stránce [Slabé entity, ISA hierarchie](/topic/er-weak-isa).
+
+    ## Rekurzivní vztah
+
+    **Rekurzivní** (unární) vztah spojuje dvě instance **téže** entity: přímý nadřízený – podřízený, rodič – dítě,
+    součást – díl, film a jeho pokračování. Každý konec vztahu hraje jinou **roli**, proto mají mít konce názvy
+    (*has_a_baby* / *is_a_baby_of*).
+
+    {{er:recursive}}
+
+    *Každé Zoo_animal může být matkou jednoho nebo více Zoo_animal; každé Zoo_animal může mít nejvýš jednu matku (v ZOO).*
+    Obě poloviny musí být **nepovinné**: kdyby každé zvíře muselo mít matku v ZOO, nešlo by vložit první zvíře a řetěz
+    matek by musel být nekonečný.
+
+    Podmínky jako „zvíře nemůže být svým vlastním předkem“ nebo „mládě se narodilo po matce“ jsou **dodatečná
+    integritní omezení**, která diagram neukáže; píšou se k modelu zvlášť.
+
+    ## Řešené úlohy z cvičení
+
+    Úlohy z Lab 1 a Lab 2. Model má vždy více správných řešení; podstatné je, aby věty přečtené z diagramu souhlasily
+    se zadáním.
+
+    ### DUNA (Lab 1, slide 12)
+
+    *Sklízeč (Harvester) má ID, název, kapacitu a depo; řidič (Driver) má ID, jméno a bydliště. Jeden řidič může řídit
+    více sklízečů, sklízeč může řídit více řidičů. Jeden řidič se vždy stará o jeden sklízeč. Sklízeč má servisní
+    knížku, kterou vede řidič.*
+
+    {{er:duna}}
+
+    - *drives* je M:N, na obou stranách nepovinné.
+    - *takes_care_of* je **druhý** vztah mezi stejnými entitami: každý řidič se musí starat právě o jeden sklízeč (plná
+      půlka u Driver, u Harvester není vraní noha), sklízeč může mít více pečovatelů.
+    - Servisní knížka patří právě k jednomu sklízeči a vlastní identifikátor nemá – určuje ji sklízeč (slabá entita
+      1:1). Obě poloviny jsou plné: je to případ „povinné na obou stranách“ z výkladu výše.
+    - *maintains* uzavírá **smyčku** Driver – Harvester – Service_book. Diagram dovolí, aby knížku vedl řidič, který se
+      o daný sklízeč nestará; pokud to nemá jít, je to dodatečné integritní omezení (viz smyčky na stránce
+      [Slabé entity, ISA hierarchie](/topic/er-weak-isa)).
+
+    ### Knihovna (Lab 1, slide 14)
+
+    *Knihovna může mít 0 nebo více knih. Kniha může mít více autorů; knihy autora i autory knihy lze dohledat ze vztahu.*
+
+    {{er:library}}
+
+    *written_by* je M:N. Řešení v labu ho rozkládá na slabou entitu *Written_by* určenou knihou a autorem – to je
+    rozklad pomocí identifikační závislosti; bez vlastního atributu ho konceptuální model nepotřebuje.
+
+    ### Autopůjčovna (Lab 1, slide 15)
+
+    *Zákazník si může půjčit vozidlo a udělat rezervaci. Vozidlo se může půjčit mnohokrát. Vozidlo má typ. Rezervace se
+    dělá na druh (typ) vozidla.*
+
+    {{er:car-rental}}
+
+    - *Rent* (výpůjčka) je určená vozidlem a datem vydání: vozidlo se může půjčit mnohokrát, i stejnému zákazníkovi.
+      (Kdyby byla výpůjčka určená jen vozidlem a zákazníkem jako v řešení labu, mohl by si zákazník stejné auto půjčit
+      jen jednou.)
+    - Datum vrácení a stav tachometru jsou nepovinné – do vrácení auta nejsou známé.
+    - *Reservation* je na **typ** vozidla, ne na konkrétní vozidlo, a je určená zákazníkem, typem a datem začátku.
+    - Konceptuální model **nemá datové typy**; pokud se vyplňují, je datum `date` a stav tachometru číslo, ne
+      `varchar(256)`.
+
+    ### Pacienti na pokojích (Lab 2, slide 6)
+
+    *Je důležité vědět, kolik lůžek je na pokoji, kde pacient leží.*
+
+    {{er:patient-room}}
+
+    První pokus vede počet lůžek jako atribut pokoje. Lepší řešení (slide 6, „Better solution“) modeluje přímo lůžka:
+    lůžko je určené pokojem a svým číslem, pacient leží nejvýš na jednom lůžku a na lůžku leží nejvýš jeden pacient.
+    Počet lůžek pokoje se pak **spočítá** (`COUNT`) a atribut *number_of_beds* už není potřeba – byl by redundantní.
+
+    {{er:patient-bed}}
+
+    ### Videopůjčovna (Lab 2, slide 7)
+
+    *Zákazníci si půjčují filmy od zaměstnanců půjčovny.*
+
+    {{er:video-rental}}
+
+    Jedna věta spojuje **tři** entity (zákazník, zaměstnanec, film). Binární notace vztah tří entit nakreslit neumí,
+    proto se z něj stane entita – *Rental* (výpůjčka) – se vztahem ke každé z nich. Zákazník si půjčuje konkrétní
+    **kopii** filmu; kopie je určená filmem a svým číslem. *Reservation* (zákazník si rezervuje film do nějakého data)
+    je vztah M:N s atributem, proto je také rozložený.
+
+    ### T1 – budova, místnosti, nábytek (Lab 2, slide 8)
+
+    *Budova (Number – klíč, Address – povinná, Vat – nepovinná). V budově jsou místnosti (RoomNumber – klíč, capacity
+    – nepovinná). V každé místnosti je nábytek (idnumber – klíč, price – povinná, department – unikátní).*
+
+    {{er:building}}
+
+    Číslo místnosti je jedinečné jen v rámci budovy, proto je Room určená budovou (slabá entita). Nábytek má vlastní
+    klíč *id_number*, je to tedy silná entita s obyčejným vztahem k místnosti. *department* je unikátní (`U`) a protože
+    zadání neříká povinný, je nepovinný.
+
+    ### T2 – rozvrh (Lab 2, slide 9–11)
+
+    *Každý student musí navštěvovat předmět DBS; může na něj chodit každý týden, ale v daný den jen jednou. Předmět učí
+    jeden vyučující vícekrát podle data výuky.*
+
+    {{er:timetable}}
+
+    **Lesson** (hodina) je jeden výskyt předmětu v daný den (určený předmětem a datem). Hodinu učí jeden vyučující;
+    studenti hodiny *navštěvují* (M:N – student navštíví hodinu nejvýš jednou, což vztah M:N zajistí sám). Složitější
+    řešení v labu přidává **garanta** předmětu – druhý vztah mezi Teacher a Course.
+
+boxes:
+  - type: remember
+    text:
+      en: "**Cardinality** = the maximum (1 or N) – in Data Modeler the crow's foot. **Participation** = the minimum (0 or 1, optional or mandatory) – in Data Modeler the dashed or solid half of the line **at the entity itself**. Every relationship has both on both ends."
+      cs: "**Kardinalita** = maximum (1 nebo N) – v Data Modeleru vraní noha. **Parcialita** = minimum (0 nebo 1, nepovinné nebo povinné) – v Data Modeleru čárkovaná nebo plná polovina čáry **u entity samotné**. Každý vztah má obojí na obou koncích."
+  - type: warning
+    text:
+      en: "Mandatory participation on the \"1\" side (*every cinema has at least one movie*) cannot be enforced by a foreign key. Mandatory 1:1 on both sides needs deferred constraints or one table. Before you draw two solid halves, ask how the first record will be inserted."
+      cs: "Povinné členství na straně „1“ (*každé kino má aspoň jeden film*) cizí klíč nevynutí. Povinné 1:1 na obou stranách potřebuje odložená omezení nebo jednu tabulku. Než nakreslíš dvě plné půlky, zeptej se, jak se vloží první záznam."
+  - type: tip
+    text:
+      en: "An attribute that belongs to the **connection** of two entities (a date, an amount, a grade) is a sign of an M:N relationship that must be decomposed into an entity."
+      cs: "Atribut, který patří **spojení** dvou entit (datum, množství, známka), je znak vztahu M:N, který je potřeba rozložit na entitu."
+
+exercises:
+  - id: er-card-quiz-read
+    type: quiz
+    question:
+      en: |
+        What does the diagram say?
+
+        {{er:person-car}}
+      cs: |
+        Co říká diagram?
+
+        {{er:person-car}}
+    options:
+      - text: {en: "A person does not have to own any car.", cs: "Osoba nemusí vlastnit žádné auto."}
+        correct: true
+        why: {en: "The half of the line at Person is dashed – optional participation of Person.", cs: "Polovina čáry u Person je čárkovaná – nepovinné členství osoby."}
+      - text: {en: "Every car has exactly one owner.", cs: "Každé auto má právě jednoho majitele."}
+        correct: true
+        why: {en: "The half at Car is solid (it must take part) and there is no crow's foot at Person (at most one).", cs: "Polovina u Car je plná (musí se účastnit) a u Person není vraní noha (nejvýš jedna)."}
+      - text: {en: "A person can own at most one car.", cs: "Osoba může vlastnit nejvýš jedno auto."}
+        why: {en: "The crow's foot at Car: one person, many cars.", cs: "Vraní noha u Car: jedna osoba, mnoho aut."}
+      - text: {en: "A car can be owned by more people.", cs: "Auto může vlastnit více osob."}
+        why: {en: "That would need a crow's foot at Person (M:N).", cs: "To by potřebovalo vraní nohu u Person (M:N)."}
+    explanation:
+      en: "*Each Person may own one or more Cars; each Car must be owned by exactly one Person.*"
+      cs: "*Každá osoba může vlastnit jedno nebo více aut; každé auto musí být vlastněno právě jednou osobou.*"
+
+  - id: er-card-quiz-text
+    type: quiz
+    question:
+      en: "*Every student has exactly one university badge, every badge belongs to exactly one student.* Which relationship Student – Badge is it?"
+      cs: "*Každý student má právě jeden průkaz, každý průkaz patří právě jednomu studentovi.* O jaký vztah Student – Badge jde?"
+    multiple: false
+    options:
+      - text: {en: "1:1, mandatory on both sides", cs: "1:1, povinné na obou stranách"}
+        correct: true
+        why: {en: "\"Exactly one\" = minimum 1 and maximum 1 on both sides.", cs: "„Právě jeden“ = minimum 1 i maximum 1 na obou stranách."}
+      - text: {en: "1:1, optional on both sides", cs: "1:1, nepovinné na obou stranách"}
+        why: {en: "Optional would be \"at most one\" (0 or 1).", cs: "Nepovinné by bylo „nejvýš jeden“ (0 nebo 1)."}
+      - text: {en: "1:N, mandatory on the N side", cs: "1:N, povinné na straně N"}
+        why: {en: "Neither side can have more instances.", cs: "Ani jedna strana nemůže mít víc instancí."}
+      - text: {en: "M:N", cs: "M:N"}
+        why: {en: "M:N would allow more badges per student and more students per badge.", cs: "M:N by dovolilo víc průkazů na studenta i víc studentů na průkaz."}
+    explanation:
+      en: "Two solid halves, no crow's foot. Such a database needs deferred foreign keys (or one table) to insert the first student."
+      cs: "Dvě plné půlky, žádná vraní noha. Taková databáze potřebuje odložené cizí klíče (nebo jednu tabulku), aby šel vložit první student."
+
+  - id: er-card-quiz-ie
+    type: quiz
+    question:
+      en: |
+        Crow's foot notation. What does `|<` (bar and crow's foot) at **Movie** mean?
+
+        {{er:p-mand-ie}}
+      cs: |
+        Vraní noha. Co znamená `|<` (čárka a vraní noha) u **Movie**?
+
+        {{er:p-mand-ie}}
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "Each cinema has one or more movies.", cs: "Každé kino má jeden nebo více filmů."}
+        correct: true
+        why: {en: "The symbol at Movie gives the number of movies for one cinema: minimum 1 (bar), maximum many (crow's foot).", cs: "Značka u Movie udává počet filmů k jednomu kinu: minimum 1 (čárka), maximum mnoho (vraní noha)."}
+      - text: {en: "Each movie is at the program of one or more cinemas.", cs: "Každý film je na programu jednoho nebo více kin."}
+        why: {en: "The number of cinemas for a movie is written at Cinema: `||` = exactly one.", cs: "Počet kin k filmu je napsaný u Cinema: `||` = právě jedno."}
+      - text: {en: "The movie is a weak entity.", cs: "Film je slabá entita."}
+        why: {en: "The crow's foot notation has no symbol for identification dependency here; the bar is the minimum 1.", cs: "Vraní noha tu identifikační závislost nekreslí; čárka je minimum 1."}
+    explanation:
+      en: "In crow's foot (and UML), min and max of X are written at X, counted for one instance on the other side. In Data Modeler the same model has two solid halves."
+      cs: "Ve vraní noze (i UML) jsou minimum a maximum X napsané u X, počítané k jedné instanci na druhé straně. V Data Modeleru má stejný model dvě plné půlky."
+
+  - id: er-card-quiz-init
+    type: quiz
+    question:
+      en: |
+        How can you fill a database for this model, where every cinema must have at least one movie?
+
+        {{er:p-mand-barker}}
+      cs: |
+        Jak naplnit databázi pro tento model, kde každé kino musí mít aspoň jeden film?
+
+        {{er:p-mand-barker}}
+    options:
+      - text: {en: "Insert the cinema and its first movie in one transaction and check the rule before COMMIT (application or trigger).", cs: "Vložit kino a jeho první film v jedné transakci a pravidlo ověřit před COMMIT (aplikace nebo trigger)."}
+        correct: true
+        why: {en: "\"At least one movie\" on the 1 side cannot be expressed by a foreign key; it is checked at the end of the transaction.", cs: "„Aspoň jeden film“ na straně 1 cizí klíč nevyjádří; ověří se na konci transakce."}
+      - text: {en: "The foreign key movie.c_name is NOT NULL – the cinema is inserted first, then its movies.", cs: "Cizí klíč movie.c_name je NOT NULL – nejdřív se vloží kino, potom jeho filmy."}
+        correct: true
+        why: {en: "That handles the solid half at Movie (every movie has a cinema).", cs: "To řeší plnou půlku u Movie (každý film má kino)."}
+      - text: {en: "Add a foreign key cinema.m_name NOT NULL to cinema.", cs: "Přidat do cinema cizí klíč cinema.m_name NOT NULL."}
+        why: {en: "A cinema has more movies; one column can hold only one. And it would create a cycle of NOT NULL keys.", cs: "Kino má více filmů; jeden sloupec udrží jen jeden. A vznikl by cyklus klíčů NOT NULL."}
+      - text: {en: "It cannot be done, the model is wrong.", cs: "Nejde to, model je špatně."}
+        why: {en: "The model is correct; only the implementation needs a transaction (or the rule is kept by the application).", cs: "Model je správně; jen implementace potřebuje transakci (nebo pravidlo hlídá aplikace)."}
+    explanation:
+      en: "The N side: NOT NULL foreign key. The 1 side: one transaction + a check (CREATE ASSERTION is in the standard but not implemented). Mandatory 1:1 on both sides: deferred foreign keys or one table."
+      cs: "Strana N: cizí klíč NOT NULL. Strana 1: jedna transakce + kontrola (CREATE ASSERTION je ve standardu, ale není implementovaný). Povinné 1:1 na obou stranách: odložené cizí klíče nebo jedna tabulka."
+
+  - id: er-card-quiz-decompose
+    type: quiz
+    question:
+      en: |
+        A cinema shows a movie on a certain **date**. Where does the date belong in a binary notation (Data Modeler)?
+
+        {{er:rel-attr}}
+      cs: |
+        Kino promítá film v určité **datum**. Kam patří datum v binární notaci (Data Modeler)?
+
+        {{er:rel-attr}}
+    multiple: false
+    options:
+      - text: {en: "Into a new entity (Program_item) that replaces the M:N relationship by two 1:N relationships.", cs: "Do nové entity (Program_item), která nahradí vztah M:N dvěma vztahy 1:N."}
+        correct: true
+        why: {en: "Decomposition of M:N: the attribute of the relationship becomes an attribute of the new entity.", cs: "Rozklad M:N: atribut vztahu se stane atributem nové entity."}
+      - text: {en: "To Cinema", cs: "K Cinema"}
+        why: {en: "A cinema shows many movies on many dates – one attribute cannot hold them.", cs: "Kino promítá mnoho filmů v mnoha dnech – jeden atribut je neudrží."}
+      - text: {en: "To Movie", cs: "K Movie"}
+        why: {en: "Same problem: a movie is shown on many dates in many cinemas.", cs: "Stejný problém: film se promítá v mnoha dnech v mnoha kinech."}
+      - text: {en: "Onto the line as the name of the relationship", cs: "Na čáru jako název vztahu"}
+        why: {en: "A name is not an attribute – it has no values.", cs: "Název není atribut – nemá hodnoty."}
+    explanation:
+      en: "Every M:N relationship can be decomposed into two 1:N relationships – by a weak entity (identified by both + date) or by a strong entity with its own identifier."
+      cs: "Každý vztah M:N lze rozložit na dva vztahy 1:N – slabou entitou (určenou oběma + datem) nebo silnou entitou s vlastním identifikátorem."
+
+  - id: er-card-quiz-weak-strong
+    type: quiz
+    question:
+      en: |
+        Compare the two decompositions. Which statements are true?
+
+        {{er:mn-weak}}
+
+        {{er:mn-strong}}
+      cs: |
+        Porovnej oba rozklady. Která tvrzení platí?
+
+        {{er:mn-weak}}
+
+        {{er:mn-strong}}
+    options:
+      - text: {en: "In the first one, the identifier of Program_item is (c_name, m_name, date).", cs: "V prvním je identifikátor Program_item (c_name, m_name, date)."}
+        correct: true
+        why: {en: "Two identifying relationships (bars) + its own `#` attribute.", cs: "Dva identifikační vztahy (příčky) + vlastní atribut `#`."}
+      - text: {en: "In the first one, the same movie cannot be shown in the same cinema twice on the same date.", cs: "V prvním nejde stejný film ve stejném kině promítat dvakrát ve stejný den."}
+        correct: true
+        why: {en: "The identifier would repeat.", cs: "Identifikátor by se opakoval."}
+      - text: {en: "In the second one, c_name and m_name are part of the primary key of Program_item.", cs: "Ve druhém jsou c_name a m_name součástí primárního klíče Program_item."}
+        why: {en: "There they will be only foreign keys; the primary key is program_item_id.", cs: "Tam budou jen cizími klíči; primární klíč je program_item_id."}
+      - text: {en: "Both describe the same reality as the M:N relationship with the attribute date.", cs: "Oba popisují stejnou realitu jako vztah M:N s atributem date."}
+        correct: true
+        why: {en: "Both are correct decompositions; they differ in the identifier.", cs: "Oba jsou správné rozklady; liší se identifikátorem."}
+    explanation:
+      en: "Lecture 2, slides 22–23: identification dependency on both strong entities, or a strong entity with an artificial identifier."
+      cs: "Lecture 2, slide 22–23: identifikační závislost na obou silných entitách, nebo silná entita s umělým identifikátorem."
+
+  - id: er-card-quiz-recursive
+    type: quiz
+    question:
+      en: |
+        Which statements about this recursive relationship are true?
+
+        {{er:recursive}}
+      cs: |
+        Která tvrzení o tomto rekurzivním vztahu platí?
+
+        {{er:recursive}}
+    options:
+      - text: {en: "It connects two instances of the same entity – a mother and her baby.", cs: "Spojuje dvě instance téže entity – matku a její mládě."}
+        correct: true
+      - text: {en: "Both halves must be optional, otherwise the first animal could not be inserted.", cs: "Obě poloviny musí být nepovinné, jinak by nešlo vložit první zvíře."}
+        correct: true
+        why: {en: "A mandatory mother would require an infinite chain of mothers in the zoo.", cs: "Povinná matka by vyžadovala nekonečný řetěz matek v ZOO."}
+      - text: {en: "The diagram itself guarantees that an animal is not its own mother.", cs: "Diagram sám zaručí, že zvíře není svou vlastní matkou."}
+        why: {en: "That is an additional integrity constraint, written next to the model.", cs: "To je dodatečné integritní omezení, píše se k modelu zvlášť."}
+      - text: {en: "The child ID must always be greater than the parent ID.", cs: "ID mláděte musí být vždy větší než ID matky."}
+        why: {en: "That is not a property of a recursive relationship – at most an extra rule of some application.", cs: "To není vlastnost rekurzivního vztahu – nanejvýš doplňkové pravidlo nějaké aplikace."}
+    explanation:
+      en: "Recursive relationship: supervisor – subordinate, parent – child, component – part. The ends play different roles; cycles are prevented by additional constraints."
+      cs: "Rekurzivní vztah: nadřízený – podřízený, rodič – dítě, součást – díl. Konce hrají různé role; cykly brání dodatečná omezení."

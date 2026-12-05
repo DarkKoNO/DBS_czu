@@ -275,4 +275,6 @@ def diagram_html(ref: str, lang: str) -> str:
     if d is None:
         return f'<div class="cm-missing">[diagram {html.escape(ref)}]</div>'
     data = html.escape(json.dumps(model(d, lang), ensure_ascii=False), quote=True)
+    # brackets as entities: "[[" (XOR arcs) must not be read as a table link [[name]] of the markdown
+    data = data.replace("[", "&#91;").replace("]", "&#93;")
     return f'<div class="cm-host" data-model="{data}"></div>'

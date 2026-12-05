@@ -206,14 +206,22 @@
       const A = R[r.a], B = R[r.b];
       if (!A || !B) continue;
       const k = [r.a, r.b].sort().join('|'), i = (seen[k] = (seen[k] || 0) + 1) - 1, cnt = pairCount[k];
-      if (r.a === r.b) {                                    // recursive: a loop right and below the entity
-        const s = 26 + 18 * i, y0 = A.y + Math.min(26, A.h / 3) + 10 * i, xr = A.x + A.w, yb = A.y + A.h;
-        const p1 = [xr, y0], c1 = [xr + s + 10, y0], c2 = [xr + s + 10, yb + s], c3 = [A.x + A.w / 2 + 12 * i, yb + s], p2 = [c3[0], yb];
-        out[r.id] = { h1: [p1, c1, c2], h2: [c2, c3, p2], p1, u1: [1, 0], p2, u2: [0, 1],
-                      lab: { a: [c1[0] + 6, c1[1] + 14, 'start'], b: [c3[0] + 6, c3[1] - 6, 'start'], mid: [c1[0] + 6, (c1[1] + c2[1]) / 2, 'start'] } };
+      if (r.a === r.b) {
+        // recursive: a loop around one corner of the entity – the 1st right and below, the 2nd left and above,
+        // then right and above, left and below; a 5th and further loops go around the same corners, further out
+        const [hx, vy] = [[1, 1], [-1, -1], [1, -1], [-1, 1]][i % 4], k = Math.floor(i / 4);
+        const s = 26 + 22 * k, dy = Math.min(26, A.h / 3) + 10 * k;
+        const xe = hx > 0 ? A.x + A.w : A.x, ye = vy > 0 ? A.y + A.h : A.y;
+        const y0 = vy > 0 ? A.y + dy : A.y + A.h - dy, xo = xe + hx * (s + 10), yo = ye + vy * s;
+        const p1 = [xe, y0], c1 = [xo, y0], c2 = [xo, yo], c3 = [A.x + A.w / 2 + hx * 12 * k, yo], p2 = [c3[0], ye];
+        const anchor = hx > 0 ? 'start' : 'end';
+        out[r.id] = { h1: [p1, c1, c2], h2: [c2, c3, p2], p1, u1: [hx, 0], p2, u2: [0, vy],
+                      lab: { a: [c1[0] + 6 * hx, c1[1] + 14 * vy, anchor], b: [c3[0] + 6 * hx, c3[1] - 6 * vy, anchor],
+                             mid: [c1[0] + 6 * hx, (c1[1] + c2[1]) / 2 + 4, anchor] } };
         continue;
       }
-      const off = (i - (cnt - 1) / 2) * 16;
+      // parallel relationships of one pair: far enough apart for a label above each line
+      const off = (i - (cnt - 1) / 2) * 30;
       const [p1, p2] = ends(A, B, off), mid = add(p1, sub(p2, p1), 0.5), u = unit(sub(p2, p1));
       const vertical = Math.abs(u[0]) < 0.3;
       const at = t => { const q = add(p1, sub(p2, p1), t); return vertical ? [q[0] + 7, q[1] + 4, 'start'] : [q[0], q[1] - 6, 'middle']; };
@@ -353,7 +361,9 @@
         const sp = g.lab[k];
         if (!t || !sp) continue;
         const w = textW(t, F.l);
-        if (sp[2] === 'start') take(sp[0] + w, sp[1]); else { take(sp[0] - w / 2, sp[1] - 12); take(sp[0] + w / 2, sp[1]); }
+        if (sp[2] === 'start') take(sp[0] + w, sp[1]);
+        else if (sp[2] === 'end') { take(sp[0] - w, sp[1] - 12); take(sp[0], sp[1]); }
+        else { take(sp[0] - w / 2, sp[1] - 12); take(sp[0] + w / 2, sp[1]); }
       }
       // multiplicities next to the ends
       for (const [p, u] of [[g.p1, g.u1], [g.p2, g.u2]]) { take(p[0] + u[0] * 9 + 30, p[1] - 14); take(p[0] + u[0] * 9 - 30, p[1] + 14); }

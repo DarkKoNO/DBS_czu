@@ -90,7 +90,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   L11 slide 2, 5), každá s 2 příklady a 6 otázkami kvízu. Věcné nepřesnosti ve slidech jsou v
   `docs/CONTENT_PLAN.md`, kap. 5.
 - **Chybí (stav „připravuje se“)**, pořadí podle `docs/CONTENT_PLAN.md`:
-  - fáze 4–5: kardinalita, slabé entity / ISA, převod E-R → relace;
+  - fáze 5: převod E-R → relace;
   - fáze 6: funkční závislosti, uzávěr a klíče, normální formy, dekompozice;
   - fáze 7: ACID, rozvrhy, zamykání, zotavení (+ návrh úrovní izolace);
   - fáze 8: fyzická vrstva (Lecture 11, v menu zatím není), závěrečná kontrola.
@@ -99,7 +99,15 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   relační schéma; 7 otázek kvízu). Datový model (ERD) v RA a SQL je překreslený do notace Data Modeleru.
   Markdown nově nebere `_` jako kurzívu (`code-friendly`): opravuje `name_c`, `manager_name` na stránce
   Ukázková databáze.
-- **Další krok:** fáze 4 (kardinalita, slabé entity, ISA), viz `docs/NEXT_CHAT_BRIEF.md`.
+- **Kardinalita, slabé entity, ISA** (fáze 4, 5. 12. 2026): stránky `er-cardinality` (1:1, 1:N, M:N, parcialita,
+  čtení větou, 4 notace, plnění DB s povinným členstvím na obou stranách, atributy vztahu a rozklad M:N, rekurzivní
+  vztah, řešené úlohy Lab 1 a Lab 2: DUNA, knihovna, autopůjčovna, pacient–lůžko, videopůjčovna, T1, T2) a
+  `er-weak-isa` (slabá entita – obě situace, ISA a její rozklad s obloukem XOR, ISA × role, XOR obecně, smyčky Zebra
+  a Shop s dodatečnými IO, ZOO z MidTermu); každá 7 otázek kvízu, většina s diagramem. Kreslení: víc rekurzivních
+  vztahů jedné entity (smyčky v různých rozích), větší rozestup souběžných vztahů, `[[` v datech diagramu (oblouk)
+  se už nečte jako odkaz na tabulku. Nové nálezy ve slidech (L2, Lab 1, Lab 2, MidTerm) jsou v `docs/CONTENT_PLAN.md`,
+  kap. 5, a v dokumentu pro autora slidů.
+- **Další krok:** fáze 5 (převod E-R → relace), viz `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -116,7 +124,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |
-| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1 a Lecture 11 | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
+| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest a Lecture 11 (28 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
 | 14 | stránka `er-model` na mobilu | diagramy se zmenší na šířku stránky (čitelné přes ⤢) |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 
@@ -145,8 +153,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Základy DBS | Úvod | `what-is-dbs` | Co je databázový systém | hotovo | Lecture -1, slides 3–7, 9 | 2 | 6 |
 | Základy DBS | Úvod | `dbs-architecture` | Architektura DBS (ANSI/SPARC) | hotovo | Lecture -1, slide 8; Lecture 2, slides 3–4; Lecture 11, slides 2, 5 | 2 | 6 |
 | Základy DBS | Konceptuální modelování | `er-model` | E-R model | hotovo | Lecture 2, slides 2–12, 28; Lab 1, slides 9–10, 12 | 0 | 7 |
-| Základy DBS | Konceptuální modelování | `er-cardinality` | Kardinalita a parcialita | připravuje se |  | 0 | 0 |
-| Základy DBS | Konceptuální modelování | `er-weak-isa` | Slabé entity, ISA hierarchie | připravuje se |  | 0 | 0 |
+| Základy DBS | Konceptuální modelování | `er-cardinality` | Kardinalita a parcialita | hotovo | Lecture 2, slides 13–18, 21–24; Lab 1, slides 10, 12, 14–15; Lab 2, slides 6–11 | 0 | 7 |
+| Základy DBS | Konceptuální modelování | `er-weak-isa` | Slabé entity, ISA hierarchie | hotovo | Lecture 2, slides 19–20, 25–27; Lab 1, slides 10–11; Lab 2, slides 2–5; MidTermTest, slide 2 | 0 | 7 |
 | Základy DBS | Konceptuální modelování | `er-to-relational` | Převod E-R modelu na relace | připravuje se |  | 0 | 0 |
 | Relační algebra | Úvod do relační algebry | `ra-relational-model` | Relační model – základní pojmy | hotovo | Lecture 3 and 4, slides 2–14, 38–40 | 1 | 1 |
 | Relační algebra | Úvod do relační algebry | `ra-hospital` | Databáze hospital | hotovo | Lab 3, Lab 4 | 3 | 0 |
@@ -226,4 +234,4 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Nástroje | Playground | `playground` | Playground (SQL a RA) | stránka aplikace |  | 0 | 0 |
 | Nástroje | Nastavení | `settings` | Nastavení | stránka aplikace |  | 0 | 0 |
 
-Hotových stránek: 69, připravuje se: 11, stránky aplikace: 4, s chybou: 0; příkladů 291, cvičení 213.
+Hotových stránek: 71, připravuje se: 9, stránky aplikace: 4, s chybou: 0; příkladů 291, cvičení 227.

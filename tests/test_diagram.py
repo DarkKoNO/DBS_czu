@@ -102,3 +102,25 @@ def test_er_model_page_has_diagrams():
     assert not topic.errors
     assert {"barker", "ie", "uml", "chen"} <= {d["notation"] for d in topic.diagrams.values()}
     assert len([e for e in topic.exercises if e.type == "quiz"]) >= 5
+
+
+def test_arc_brackets_do_not_look_like_a_table_link():
+    errors: list[str] = []
+    arc = {"entities": [{"name": "A", "attrs": ["# * id"]}, {"name": "B", "attrs": ["# * id"]}, {"name": "C", "attrs": ["# * id"]}],
+           "relationships": [{"id": "x", "ends": ["A", "B"], "card": "1:1"}, {"id": "y", "ends": ["A", "C"], "card": "1:1"}],
+           "arcs": [["x", "y"]]}
+    diagram.parse_all({"arc": arc}, "t-arc", errors)
+    out = markdown.render("{{er:t-arc/arc|en}}")
+    assert errors == [] and "[[" not in out
+    m = re.search(r'data-model="([^"]*)"', out)
+    assert json.loads(html.unescape(m.group(1)))["arcs"] == [["x", "y"]]
+
+
+def test_phase4_pages_have_diagrams_and_quizzes():
+    from app.content.loader import load_content
+    c = load_content()
+    for tid in ("er-cardinality", "er-weak-isa"):
+        topic = next(t for t in c.topics.values() if t.id == tid)
+        assert not topic.errors, tid
+        assert len(topic.diagrams) >= 8, tid
+        assert len([e for e in topic.exercises if e.type == "quiz"]) >= 5, tid
