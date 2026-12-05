@@ -276,6 +276,7 @@ sql2ra.err.no_from: "SELECT bez FROM nemá v relační algebře obdobu (výslede
 sql2ra.err.subquery_alias: "Poddotaz ve FROM potřebuje alias, např. (SELECT …) AS t."
 sql2ra.err.unknown_table: "Tabulka {name} v databázi není. Dostupné: {available}."
 sql2ra.err.unknown_qualifier: "{name} není tabulka ani alias z FROM."
+sql2ra.err.ambiguous: "Název {name} by v relační algebře odpovídal více relacím a nepodařilo se ho jednoznačně přejmenovat. Použijte v SQL jiné aliasy."
 sql2ra.err.unknown_column: "Sloupec {name} v tabulkách z FROM není."
 sql2ra.err.subquery_position: "Poddotaz (EXISTS, IN) jde převést jen jako samostatná část podmínky spojená AND (převede se na semijoin / antijoin)."
 sql2ra.err.correlated_join: "Podmínka JOIN … ON odkazuje na vnější dotaz – to v relační algebře nejde."

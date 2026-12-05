@@ -102,7 +102,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 8 | throttling podle IP za reverse proxy | limit 30 pokusů na IP by platil pro proxy; doplnit čtení skutečné adresy podle použité proxy |
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
-| 11 | převod SQL → RA: poddotaz ve FROM nad tabulkou s aliasem (`FROM pat p … EXCEPT …`) dá RA s nejednoznačným atributem (`pat.pid` × `missing.pid`) | odvozená relace si nese kvalifikátor původní tabulky; v obsahu obejito jiným zápisem, převodník opravit |
+| 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |
 | 12 | věcné chyby v Lab 6 | `docs/CONTENT_PLAN.md`, kap. 5; nahlásit autorovi slidů |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)

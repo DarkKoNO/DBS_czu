@@ -189,6 +189,10 @@ nejdřív přeloží do SQL (`app/ra`).
   pro dělení, WITH pro kroky). RA se tedy spouští jako SQL přes normální Engine.
 - **`ra/from_sql.py`** převádí opačně, SQL → RA (playground). Nepodporované konstrukce hlásí klíčem
   `sql2ra.err.*`, ORDER BY ignoruje s poznámkou.
+  - **Kvalifikátory:** v RA editoru odvozená relace odpovídá i na jména svých zdrojů (`X := pat[pid]` zná
+    `X.pid` i `pat.pid`, viz `translate.relation`). Převodník proto u každého sloupce sleduje, na jaká jména
+    odpovídá (`Entry.quals`). Kdyby `pat.pid` odpovídalo dvěma relacím, převod začne znovu a tabulka `pat`
+    dostane vlastní proměnnou (`pat2 := pat`); když to nepomůže, hlásí `sql2ra.err.ambiguous`.
 
 ## 7. Uživatelské rozhraní – důležité mechanismy
 

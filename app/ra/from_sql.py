@@ -633,6 +633,17 @@ class Entry:
     sql_names: set[str]           # lower-case names SQL may qualify it with (alias, or table name)
     cols: list[str]
     hidden: set[str] = field(default_factory=set)   # lower columns merged by JOIN … USING (not in SELECT *)
+    # quals[i]: the lower names the RA editor accepts as qualifier of cols[i]. A relation derived from
+    # others keeps their names (X := pat[pid] answers to X.pid and pat.pid), see translate.relation().
+    quals: list[frozenset[str]] = field(default_factory=list)
+
+
+class _Ambiguous(Exception):
+    """Internal: the qualified name rel.col would also match a column of another relation."""
+
+    def __init__(self, rel: str):
+        super().__init__(rel)
+        self.rel = rel
 
 
 @dataclass
@@ -645,10 +656,14 @@ class Expr:
 
 
 class Generator:
-    def __init__(self, schema: Schema):
+    def __init__(self, schema: Schema, force: set[str] | None = None):
         self.schema = schema
+        # lower table / CTE names that must be used through a variable of their own (X := pat): a plain
+        # "pat" would be ambiguous with a derived relation that also answers to pat.col (see convert())
+        self.force = force or set()
         self.steps: list[tuple[str, str]] = []
         self.step_cols: dict[str, list[str]] = {}      # lower step name -> columns
+        self.step_quals: dict[str, list[frozenset[str]]] = {}   # lower step name -> qualifiers per column
         self.cte_vars: dict[str, str] = {}             # lower CTE name -> RA variable
         self.taken: set[str] = set()                   # lower RA names in use (variables)
         self.table_uses: dict[str, int] = {}
@@ -689,31 +704,42 @@ class Generator:
         self.taken.add(name.lower())
         return name
 
+    def add_step(self, var: str, text: str, cols: list[str], quals: list[frozenset[str]]) -> None:
+        self.steps.append((var, text))
+        self.step_cols[var.lower()] = cols
+        self.step_quals[var.lower()] = [q | {var.lower()} for q in quals]
+
+    def var_entry(self, base: str, source: str, sql_names: set[str], cols: list[str],
+                  quals: list[frozenset[str]]) -> Entry:
+        """A variable of its own for a table or a step: base2 := source."""
+        var = self.fresh(base)
+        self.add_step(var, source, cols, quals)
+        return Entry(var, sql_names, cols, quals=self.step_quals[var.lower()])
+
     def table_entry(self, ref: TableRef) -> Entry:
         key = ref.name.lower()
+        sql_names = {(ref.alias or ref.name).lower()}
         if key in self.cte_vars:                                  # WITH x AS (…): a step
             real = self.cte_vars[key]
-            cols = self.step_cols[real.lower()]
+            cols, quals = self.step_cols[real.lower()], self.step_quals[real.lower()]
+            if real.lower() in self.force:
+                return self.var_entry(ref.alias or real, real, sql_names, cols, quals)
             self.taken.add(real.lower())
-            return Entry(real, {(ref.alias or ref.name).lower()}, cols)
+            return Entry(real, sql_names, cols, quals=quals)
         elif key in self.schema:
             real, cols = self.schema[key][0], [c for c, _ in self.schema[key][1]]
         else:
             raise SqlToRaError("sql2ra.err.unknown_table", name=ref.name,
                                available=", ".join(sorted(n for n, _ in self.schema.values())))
-        sql_names = {(ref.alias or ref.name).lower()}
+        quals = [frozenset({key})] * len(cols)
+        if key in self.force:
+            return self.var_entry(ref.alias or real, real, sql_names, cols, quals)
         if ref.alias is None or self.table_uses.get(key, 0) <= 1:
             if ref.alias is None and key in self.taken:          # second use without an alias
-                var = self.fresh(real)
-                self.steps.append((var, real))
-                self.step_cols[var.lower()] = cols
-                return Entry(var, sql_names, cols)
+                return self.var_entry(real, real, sql_names, cols, quals)
             self.taken.add(key)
-            return Entry(real, sql_names, cols)
-        var = self.fresh(ref.alias)                               # self-join: a variable per alias
-        self.steps.append((var, real))
-        self.step_cols[var.lower()] = cols
-        return Entry(var, sql_names, cols)
+            return Entry(real, sql_names, cols, quals=quals)
+        return self.var_entry(ref.alias, real, sql_names, cols, quals)   # self-join: a variable per alias
 
     # -------------------------------------------------------------- columns and conditions
     @staticmethod
@@ -737,7 +763,23 @@ class Generator:
         entry, _ = self.owner(col, scopes)
         real = next(c for c in entry.cols if c.lower() == col.name.lower())
         shared = sum(1 for e in visible if real.lower() in (c.lower() for c in e.cols))
-        return f"{entry.ra}.{real}" if shared > 1 else real
+        return self.qualified(entry, real, visible) if shared > 1 else real
+
+    @staticmethod
+    def qualified(entry: Entry, real: str, visible: list[Entry]) -> str:
+        """entry.ra.real; raises _Ambiguous when another visible relation also answers to that name."""
+        rel, name = entry.ra.lower(), real.lower()
+        for e in visible:
+            if e is entry:
+                continue
+            for c, qs in zip(e.cols, e.quals):
+                if c.lower() == name and rel in qs:
+                    raise _Ambiguous(rel)
+        return f"{entry.ra}.{real}"
+
+    @staticmethod
+    def col_quals(entry: Entry, name: str) -> frozenset[str]:
+        return next(q for c, q in zip(entry.cols, entry.quals) if c.lower() == name.lower())
 
     def date_type(self, col: Col, scopes) -> bool:
         try:
@@ -830,11 +872,9 @@ class Generator:
             e = self.table_entry(node)
             return Expr(e.ra, True), [e]
         if isinstance(node, SubRef):
-            ra, cols = self.query_ra(node.query, scopes_outer)
-            var = self.fresh(node.alias)
-            self.steps.append((var, ra.text))
-            self.step_cols[var.lower()] = cols
-            return Expr(var, True), [Entry(var, {node.alias.lower()}, cols)]
+            ra, cols, quals = self.query_ra(node.query, scopes_outer)
+            e = self.var_entry(node.alias, ra.text, {node.alias.lower()}, cols, quals)
+            return Expr(e.ra, True), [e]
         if isinstance(node, Join):
             left, le = self.from_tree(node.left, scopes_outer)
             right, re_ = self.from_tree(node.right, scopes_outer)
@@ -850,7 +890,7 @@ class Generator:
                     ro = self.find(Col(None, c), re_)
                     if not lo or not ro:
                         raise SqlToRaError("sql2ra.err.unknown_column", name=c)
-                    conds.append(f"{lo[0].ra}.{c} = {ro[0].ra}.{c}")
+                    conds.append(f"{self.qualified(lo[0], c, entries)} = {self.qualified(ro[0], c, entries)}")
                     ro[0].hidden.add(c.lower())        # SELECT * shows a USING column once
                 return Expr(f"{left.text} [{' ∧ '.join(conds)}] {right.wrapped()}", False), entries
             scopes = [entries] + scopes_outer
@@ -863,8 +903,8 @@ class Generator:
 
     # -------------------------------------------------------------- SELECT
     def select_ra(self, sel: Select, outer: list[list[Entry]], *, keep_all: bool = False,
-                  names: list[str] | None = None) -> tuple[Expr, list[str], list[Entry], list]:
-        """(RA expression, output columns, entries, correlated conjuncts). keep_all: no projection
+                  names: list[str] | None = None) -> tuple[Expr, list[str], list[frozenset[str]], list[Entry], list]:
+        """(RA expression, output columns, their qualifiers, entries, correlated conjuncts). keep_all: no projection
         (a subquery of EXISTS / IN keeps its attributes for the semijoin condition)."""
         parts = [self.from_tree(f, outer) for f in sel.from_]
         entries = [e for _, es in parts for e in es]
@@ -910,17 +950,19 @@ class Generator:
             expr = self.semijoin(expr, entries, s, scopes)
 
         if keep_all:
-            return expr, [c for e in entries for c in e.cols], entries, correlated
+            return expr, [c for e in entries for c in e.cols], [q for e in entries for q in e.quals], \
+                entries, correlated
 
-        cols, items, star = self.projection(sel, entries, scopes, names)
+        cols, quals, items, star = self.projection(sel, entries, scopes, names)
         if not star:
             expr = Expr(f"{expr.wrapped()}[{', '.join(items)}]", expr.atomic)
-        return expr, cols, entries, correlated
+        return expr, cols, quals, entries, correlated
 
-    def projection(self, sel: Select, entries: list[Entry], scopes,
-                   names: list[str] | None = None) -> tuple[list[str], list[str], bool]:
-        """names: the attribute names the result must have (the right side of a set operation gets the names of the left side)."""
-        cols, items = [], []
+    def projection(self, sel: Select, entries: list[Entry], scopes, names: list[str] | None = None
+                   ) -> tuple[list[str], list[frozenset[str]], list[str], bool]:
+        """(columns, their qualifiers, projection items, SELECT * only). names: the attribute names the
+        result must have (the right side of a set operation gets the names of the left side)."""
+        cols, quals, items = [], [], []
         only_star = all(it.expr == "*" for it in sel.items) and len(sel.items) == 1             and not any(e.hidden for e in entries)
         for it in sel.items:
             if it.expr == "*" or isinstance(it.expr, tuple):
@@ -929,16 +971,18 @@ class Generator:
                 if not chosen:
                     raise SqlToRaError("sql2ra.err.unknown_qualifier", name=it.expr[1])
                 for e in chosen:
-                    for c in e.cols:
+                    for c, qs in zip(e.cols, e.quals):
                         if it.expr == "*" and c.lower() in e.hidden:
                             continue
                         items.append(self.col_text(Col(next(iter(e.sql_names)), c), [entries], entries))
                         cols.append(c)
+                        quals.append(qs)
                 continue
             if isinstance(it.expr, Const):
                 raise SqlToRaError("sql2ra.err.unsupported",
                                    feature="výraz v SELECT (RA umí jen vybrat sloupce) / an expression in SELECT")
             text = self.col_text(it.expr, scopes, entries)
+            quals.append(self.col_quals(self.owner(it.expr, scopes)[0], it.expr.name))
             base = text.rsplit(".", 1)[-1]
             if it.alias and it.alias.lower() != base.lower():
                 alias = it.alias if re.fullmatch(r"[^\W\d]\w*", it.alias) else '"' + it.alias + '"'
@@ -955,13 +999,13 @@ class Generator:
             items, cols, only_star = renamed, list(names), False
         if len({c.lower() for c in cols}) != len(cols) and not only_star:
             raise SqlToRaError("sql2ra.err.duplicate_columns", columns=", ".join(cols))
-        return cols, items, only_star
+        return cols, quals, items, only_star
 
     def semijoin(self, expr: Expr, entries: list[Entry], s, scopes) -> Expr:
         q = s.query
         if q.ctes or not isinstance(q.body, Select):
             raise SqlToRaError("sql2ra.err.subquery_setop")
-        sub, _, sub_entries, correlated = self.select_ra(q.body, scopes, keep_all=True)
+        sub, _, _, sub_entries, correlated = self.select_ra(q.body, scopes, keep_all=True)
         inner_scopes = [sub_entries] + scopes
         visible = entries + sub_entries
         conds = []
@@ -983,14 +1027,15 @@ class Generator:
         return Expr(f"{expr.text} {op}{cond}] {sub.wrapped()}", False)
 
     # -------------------------------------------------------------- queries
-    def body_ra(self, node, outer, names: list[str] | None = None) -> tuple[Expr, list[str]]:
+    def body_ra(self, node, outer, names: list[str] | None = None
+                ) -> tuple[Expr, list[str], list[frozenset[str]]]:
         if isinstance(node, Select):
-            expr, cols, _, correlated = self.select_ra(node, outer, names=names)
+            expr, cols, quals, _, correlated = self.select_ra(node, outer, names=names)
             if correlated:
                 raise SqlToRaError("sql2ra.err.correlated_from")
-            return expr, cols
-        left, lcols = self.body_ra(node.left, outer, names)
-        right, rcols = self.body_ra(node.right, outer, lcols)
+            return expr, cols, quals
+        left, lcols, lquals = self.body_ra(node.left, outer, names)
+        right, rcols, rquals = self.body_ra(node.right, outer, lcols)
         if len(lcols) != len(rcols):
             raise SqlToRaError("sql2ra.err.setop_columns", left=len(lcols), right=len(rcols))
         if [c.lower() for c in lcols] != [c.lower() for c in rcols]:
@@ -999,14 +1044,15 @@ class Generator:
             renames = [r if r.lower() == lc.lower() else f"{r}->{lc}" for r, lc in zip(rcols, lcols)]
             right = Expr(f"{right.wrapped()}[{', '.join(renames)}]", right.atomic)
         sym = {"union": "∪", "intersect": "∩", "except": "\\"}[node.op]
-        return Expr(f"{left.text} {sym} {right.wrapped()}", False), lcols
+        # the result of a set operation answers to the qualifiers of both operands (translate.setop)
+        return Expr(f"{left.text} {sym} {right.wrapped()}", False), lcols, \
+            [lq | rq for lq, rq in zip(lquals, rquals)]
 
-    def query_ra(self, q: Query, outer) -> tuple[Expr, list[str]]:
+    def query_ra(self, q: Query, outer) -> tuple[Expr, list[str], list[frozenset[str]]]:
         for name, sub in q.ctes:
-            ra, cols = self.query_ra(sub, outer)
+            ra, cols, quals = self.query_ra(sub, outer)
             var = self.fresh(name)
-            self.steps.append((var, ra.text))
-            self.step_cols[var.lower()] = cols
+            self.add_step(var, ra.text, cols, quals)
             self.cte_vars[name.lower()] = var
         if q.order_by:
             self.note("sql2ra.note.order_by")
@@ -1020,9 +1066,19 @@ class Generator:
 def convert(sql: str, schema: Schema) -> Conversion:
     """SQL query -> RA program (steps 'X := …' on their own lines, then the result). Raises SqlToRaError."""
     query = Parser(sql).parse()
-    gen = Generator(schema)
-    gen.count_tables(query)
-    expr, _ = gen.query_ra(query, [])
+    force: set[str] = set()
+    while True:
+        gen = Generator(schema, force)
+        gen.count_tables(query)
+        try:
+            expr, _, _ = gen.query_ra(query, [])
+            break
+        except _Ambiguous as e:
+            # "pat.pid" would also match a relation derived from pat: start again with a variable of its
+            # own for pat (pat2 := pat), whose name no other relation carries
+            if e.rel in force:
+                raise SqlToRaError("sql2ra.err.ambiguous", name=e.rel) from None
+            force.add(e.rel)
     lines = [f"{name} := {text}" for name, text in gen.steps] + [expr.text]
     if not _has_distinct(query.body):
         gen.note("sql2ra.note.set")

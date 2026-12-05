@@ -49,6 +49,16 @@ CASES = [
     ("SELECT t.pna FROM (SELECT * FROM pat WHERE pid > 2) t", "t := pat(pid > 2)\nt[pna]"),
     ("SELECT pna FROM pat JOIN vis USING (pid)", "{pat [pat.pid = vis.pid] vis}[pna]"),
     ("SELECT * FROM vis WHERE dvi >= '2012-03-18'", "vis(dvi >= '18.3.2012')"),
+    # a derived relation answers to the names of its sources (missing.pid is also pat.pid): the table
+    # gets a variable of its own, so that pat2.pid is unambiguous
+    ("SELECT DISTINCT pat.* FROM pat JOIN (SELECT pat.pid, vis.did FROM pat CROSS JOIN vis "
+     "EXCEPT SELECT pid, did FROM vis) missing ON pat.pid = missing.pid",
+     "pat2 := pat\npat3 := pat\nvis2 := vis\nmissing := {pat3 × vis}[pat3.pid, did] \\ vis2[pid, did]\n"
+     "{pat2 [pat2.pid = missing.pid] missing}[pat2.pid, pna, pad, pte, pdb]"),
+    ("SELECT pna FROM pat WHERE pid IN (SELECT pid FROM pat WHERE pid > 2)",
+     "pat2 := pat\npat3 := pat\n{pat2 <pat2.pid = pat3.pid] pat3(pid > 2)}[pna]"),
+    ("WITH o AS (SELECT pid FROM vis) SELECT o.pid FROM o, (SELECT pid FROM o) s WHERE o.pid = s.pid",
+     "o := vis[pid]\no2 := o\no3 := o\ns := o3[pid]\n{o2 [o2.pid = s.pid] s}[o2.pid]"),
 ]
 
 

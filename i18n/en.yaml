@@ -276,6 +276,7 @@ sql2ra.err.no_from: "SELECT without FROM has no counterpart in relational algebr
 sql2ra.err.subquery_alias: "A subquery in FROM needs an alias, e.g. (SELECT …) AS t."
 sql2ra.err.unknown_table: "Table {name} is not in the database. Available: {available}."
 sql2ra.err.unknown_qualifier: "{name} is not a table or alias of FROM."
+sql2ra.err.ambiguous: "The name {name} would match more than one relation in relational algebra and could not be renamed unambiguously. Use other aliases in SQL."
 sql2ra.err.unknown_column: "Column {name} is not in the tables of FROM."
 sql2ra.err.subquery_position: "A subquery (EXISTS, IN) can only be converted as a separate part of the condition joined by AND (it becomes a semijoin / antijoin)."
 sql2ra.err.correlated_join: "The JOIN … ON condition refers to the outer query – not possible in relational algebra."
