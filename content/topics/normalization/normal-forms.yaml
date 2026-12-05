@@ -1,0 +1,1044 @@
+id: normal-forms
+group: normalization
+title: {en: "Normal forms (1NF – BCNF)", cs: "Normální formy (1NF – BCNF)"}
+lecture: "Lecture 9, slides 14–21; Lab 8, slides 2–4"
+dataset: normalization
+tables: [nf_person_raw, nf_program, nf_movie, nf_enrollment]
+
+overview:
+  what:
+    en: "**Normal forms** are levels of quality of a relation schema. Each one forbids a kind of functional dependency that causes redundancy: **1NF** non-atomic values, **2NF** dependency on a part of a key, **3NF** dependency between non-key attributes (transitive), **BCNF** any dependency whose left side is not a superkey."
+    cs: "**Normální formy** jsou stupně kvality schématu relace. Každá zakazuje druh funkční závislosti, který způsobuje redundanci: **1NF** neatomické hodnoty, **2NF** závislost na části klíče, **3NF** závislost mezi neklíčovými atributy (tranzitivní), **BCNF** jakoukoli závislost, jejíž levá strana není nadklíč."
+  why:
+    en: "A normal form is a checklist: instead of guessing whether a table is \"good\", you test its FDs against a definition. When a rule is broken, the same FD tells you **how to split** the table – the left side becomes the key of a new table."
+    cs: "Normální forma je kontrolní seznam: místo hádání, zda je tabulka „dobrá“, otestuješ její FZ proti definici. Když je pravidlo porušené, stejná FZ ti řekne, **jak tabulku rozdělit** – levá strana se stane klíčem nové tabulky."
+  when:
+    en: "Whenever you design or review tables. The goal in practice is **3NF**, ideally **BCNF**. You need the FDs ([Functional dependencies](/topic/functional-dependencies)) and all keys ([Closure and keys](/topic/closure-keys)); the theory of splitting is on [Decomposition](/topic/decomposition), a complete example on [Normalization step by step](/topic/normalization-practice)."
+    cs: "Kdykoli navrhuješ nebo kontroluješ tabulky. Cílem v praxi je **3NF**, ideálně **BCNF**. Potřebuješ FZ ([Funkční závislosti](/topic/functional-dependencies)) a všechny klíče ([Uzávěr a klíče](/topic/closure-keys)); teorie rozdělování je na stránce [Dekompozice](/topic/decomposition), celý příklad na stránce [Normalizace krok za krokem](/topic/normalization-practice)."
+
+diagrams:
+  nf1-rel:
+    notation: relational
+    caption: {en: "1NF: one value in each cell", cs: "1NF: v každé buňce jedna hodnota"}
+    at: {person: [0, 0], person_phone: [300, 0]}
+    schema: |
+      person(#person_id, *first_name, *last_name)
+      person_phone(#person_id, #phone)
+      person_phone[person_id] ⊆ person[person_id]
+  nf2-rel:
+    notation: relational
+    caption: {en: "2NF: the address depends on the whole key of its own table", cs: "2NF: adresa závisí na celém klíči své vlastní tabulky"}
+    at: {nf_cinema: [0, 0], nf_has_in_program: [300, 0]}
+    schema: |
+      nf_cinema(#name_c, *address)
+      nf_has_in_program(#name_c, #name_m, show_date)
+      nf_has_in_program[name_c] ⊆ nf_cinema[name_c]
+  nf3-rel:
+    notation: relational
+    caption: {en: "3NF: the nationality depends on the actor, the key of its own table", cs: "3NF: národnost závisí na herci, klíči své vlastní tabulky"}
+    at: {nf_actor: [0, 0], nf_movie2: [300, 0]}
+    schema: |
+      nf_actor(#actor, *nationality)
+      nf_movie2(#name_m, *actor, year)
+      nf_movie2[actor] ⊆ nf_actor[actor]
+  bcnf-rel:
+    notation: relational
+    caption: {en: "BCNF: the left side of teacher → course is the key of nf_teaches", cs: "BCNF: levá strana teacher → course je klíčem nf_teaches"}
+    at: {nf_teaches: [0, 0], nf_enrolled: [300, 0]}
+    schema: |
+      nf_teaches(#teacher, *course)
+      nf_enrolled(#student, #teacher)
+      nf_enrolled[teacher] ⊆ nf_teaches[teacher]
+
+theory:
+  en: |
+    ## The ladder of normal forms
+
+    Each normal form includes the previous one: a relation in 3NF is also in 2NF and 1NF, and BCNF is stronger than
+    3NF. Lab 8: *if a schema violates 2NF, it also violates 3NF*.
+
+    | form | condition (in addition to the previous form) | what it removes |
+    |---|---|---|
+    | **1NF** | every attribute holds one atomic value | lists and composite values in a cell |
+    | **2NF** | every non-key attribute depends on the **whole** of every key | dependency on a **part** of a key |
+    | **3NF** | every non-key attribute depends on the keys **directly**, not through another non-key attribute | **transitive** dependency `key → non-key → non-key` |
+    | **BCNF** | the left side of every non-trivial FD is a **superkey** | every FD redundancy |
+    | 4NF | the same for multivalued dependencies | independent lists in one table |
+
+    The terms **key attribute** (part of some key) and **non-key attribute** come from
+    [Closure and keys](/topic/closure-keys). Always consider **all** keys, not only the primary key.
+
+    The same three steps repeat for every form below: **(1)** the table with data and the problem, **(2)** how to
+    recognise it, **(3)** the fix and why it helps.
+
+    ## First normal form (1NF)
+
+    **Definition:** every attribute contains a **single atomic value** – no sets of values, lists or nested records
+    (slide 19, Lab 8).
+
+    ### The table
+
+    `nf_person_raw` – a contact list as it often comes from a spreadsheet:
+
+    | <u>person_id</u> | name | phones |
+    |---|---|---|
+    | 1 | {{y|Jan Novák}} | {{r|777 111 222, 602 333 444}} |
+    | 2 | {{y|Eva Malá}} | 731 555 666 |
+    | 3 | {{y|Petr Svoboda}} | {{r|603 777 888, 222 000 111, 776 999 000}} |
+
+    ### How to recognise it
+
+    - a cell contains a **list** (commas, semicolons, "and"): `phones`;
+    - a value consists of **parts you need separately** – to search, sort or check them: `name` = first name +
+      surname (Lab 8: "John Doe" in one attribute);
+    - the questions of the application need string functions to cut the value apart.
+
+    What goes wrong: "who has 602 333 444?" needs `LIKE '%602 333 444%'`; sorting by surname is impossible; deleting
+    one number means editing a string; the database cannot check that a number is not used twice or has the right
+    format.
+
+    ### The fix, step by step
+
+    1. **A composite value → more columns.** A person has exactly one first name and one surname, so they stay in the
+       same row, only in two columns: `name` → `first_name`, `last_name`.
+    2. **A list → a new table.** A person has **any number** of phones, so they cannot be columns. Each number gets
+       its own row in a new table together with the key of the person: `person_phone(person_id, phone)`. The key is
+       the pair – one person, one number, once.
+    3. Connect the new table with a foreign key to the original one.
+
+    {{er:nf1-rel}}
+
+    Why not `phone1, phone2, phone3`? Formally that is 1NF (each cell one value), but the number of phones is fixed,
+    most cells are empty, and "who has this number" must look into three columns. It is a **repeating group** –
+    a list in disguise. A separate table has none of these problems.
+
+    Atomicity depends on use: an e-mail is atomic for an e-shop that only sends mail to it; an address that is
+    searched by city should be split into street, city and postcode.
+
+    ## Second normal form (2NF)
+
+    **Definition:** the relation is in 1NF and **every non-key attribute depends on the whole of each key**, not on a
+    part of it (slide 19). A dependency on a part of a key is a **partial dependency**.
+
+    ### The table
+
+    `nf_program` (Lecture 9, slide 14), key `(name_c, name_m)`, FDs `name_c, name_m → show_date` and
+    `name_c → address`:
+
+    | <u>name_c</u> | <u>name_m</u> | address | show_date |
+    |---|---|---|---|
+    | Blaník | Top gun | {{b|Václavské nám. 4}} | 29.03.94 |
+    | Blaník | Kmotr | {{b|Václavské nám. 4}} | 08.03.94 |
+    | Mír | Nováček | {{r|Starostrašnická 3}} | 10.03.94 |
+    | Mír | Top gun | {{r|Starostrašnická 3}} | 09.03.94 |
+    | Mír | Kmotr | {{r|Starostrašnická 3}} | 08.03.94 |
+
+    ### How to recognise it
+
+    - A partial dependency is possible only with a **composite key**. A relation in 1NF whose keys all have one
+      attribute is in 2NF automatically.
+    - For every **proper part** of every key ask what it determines (compute its closure). If a part determines a
+      **non-key** attribute, 2NF is violated: `name_c → address`, `name_c` is a part of the key.
+    - In the data: the values of that attribute **repeat together with the part of the key** (the colours above).
+
+    The consequences are the three anomalies of [Functional dependencies](/topic/functional-dependencies): the address
+    is in many rows, a cinema without a program cannot be stored, deleting the program deletes the address.
+
+    ### The fix
+
+    Move the partial dependency `name_c → address` into a new table:
+
+    1. **the new table** = the left side + the right side, the **left side is its key**: `cinema(name_c, address)`;
+    2. **the original table loses the right side** (`address`) and keeps the left side (`name_c`), which now refers to
+       the new table as a foreign key;
+    3. the data of the new table = `SELECT DISTINCT name_c, address` from the old one.
+
+    {{er:nf2-rel}}
+
+    (`cinema` already exists in the database *Cinema*, so the SQL examples use the prefix `nf_`.)
+
+    Why it works: in each table every non-key attribute now depends on the whole key – `address` on `name_c` (the
+    whole key of `nf_cinema`), `show_date` on `(name_c, name_m)`. The fact "cinema – address" is stored once and lives
+    independently of the program (slide 15: "the dependency of a non-key attribute on a part of the key was removed").
+
+    ### Another example (Lab 8)
+
+    `person(first_name, last_name, age, gender)`, key `(first_name, last_name)`, and **if** the gender follows from the
+    first name (`first_name → gender`), 2NF is violated. Decomposition:
+
+    ```relschema
+    person(#first_name, #last_name, *age)
+    first_name_gender(#first_name, *gender)
+    person[first_name] ⊆ first_name_gender[first_name]
+    ```
+
+    Note the "if": names like Andrea or Saša are not tied to one gender. An FD must hold for **all** possible data;
+    if it does not, the original table was fine and the decomposition would be wrong.
+
+    ## Third normal form (3NF)
+
+    **Definition:** the relation is in 2NF and **no non-key attribute depends on a key transitively** – through
+    another non-key attribute (slides 18–19). The exact formulation, used for checking: for every non-trivial FD
+    `X → A`
+
+    - `X` is a **superkey**, or
+    - `A` is a **key attribute**.
+
+    ### The table
+
+    `nf_movie` (Lecture 9, slide 16), key `name_m`, FD `actor → nationality` (each actor has one nationality):
+
+    | <u>name_m</u> | actor | nationality | year |
+    |---|---|---|---|
+    | Černí baroni | Landovský | CZ | 94 |
+    | Top gun | Cruise | USA | 86 |
+    | Kmotr | {{r|Brando}} | {{r|USA}} | 72 |
+    | Nováček | {{r|Brando}} | {{r|USA}} | 90 |
+    | Vzorec | {{r|Brando}} | {{r|USA}} | 80 |
+
+    ### How to recognise it
+
+    - Look for an FD **between non-key attributes**: its left side is not a superkey and its right side is not a key
+      attribute. Here `actor → nationality`; `actor` is not a key (an actor plays in more movies).
+    - The chain `name_m → actor → nationality` is the transitive dependency `key → non-key 1 → non-key 2`
+      (slide 18).
+    - In the data: a value of the right side repeats with each repetition of the left side (Brando – USA three times).
+
+    The anomalies again: Brando's nationality must be changed in three rows; an actor without a movie in the database
+    cannot have a nationality; deleting the last movie of an actor deletes his nationality.
+
+    ### The fix
+
+    The same recipe as for 2NF – move the problematic FD into its own table, its left side becomes the key:
+
+    {{er:nf3-rel}}
+
+    Now `nationality` depends on `actor`, the key of `nf_actor`, and `nf_movie2` only refers to the actor (slide 17:
+    "the dependency of a non-key attribute on another non-key attribute was removed").
+
+    ### Another example (Lab 8)
+
+    `person(id, name, city, zip)` with `zip → city`: the city is determined transitively (`id → zip → city`).
+
+    ```relschema
+    person(#id, *name, *zip)
+    zip_code(#zip, *city)
+    person[zip] ⊆ zip_code[zip]
+    ```
+
+    (In the slide the second relation is `Address(zip, name)` – it should contain `city`.) And again a warning about
+    the real world: in the Czech Republic one postcode can belong to several small municipalities, so `zip → city`
+    does not hold in general. Whether to split depends on the FDs of **your** application.
+
+    ### Lab 8, Task 1: is R in 3NF?
+
+    `R(a, b, c, d, e)`, `F = { c → de, a → c, e → a, d → b }`, keys `{a}`, `{c}`, `{e}`
+    ([computed here](/topic/closure-keys)), key attributes a, c, e, non-key b, d.
+
+    | FD | is X a superkey? | is the right side a key attribute? | verdict |
+    |---|---|---|---|
+    | `c → d` | yes (c is a key) | – | OK |
+    | `c → e` | yes | – | OK |
+    | `a → c` | yes | – | OK |
+    | `e → a` | yes | – | OK |
+    | `d → b` | **no** | **no** (b is non-key) | **violates 3NF** |
+
+    All keys have one attribute, so R is in 2NF; `c → d → b` is transitive, so it is **not in 3NF**. Moving `d → b`
+    out:
+
+    ```relschema
+    r1(#c, a, d, e)
+    r2(#d, b)
+    r1[d] ⊆ r2[d]
+    ```
+
+    `r1` has the keys a, c, e and the only non-key attribute **d**, which depends on the key `c` directly; `r2` has the
+    key `d`. Both are in BCNF. (The slide says that in R1 the only non-key attribute is **e** – but `e → a` makes e a
+    key; the non-key attribute is d. The slide also lists `d → b` among the FDs of R1, where b no longer is.)
+
+    ## Boyce–Codd normal form (BCNF)
+
+    **Definition** (slide 20): for every non-trivial FD `X → Y`, **`X` is a superkey**. Compared with 3NF, the
+    exception "the right side is a key attribute" is gone. (Slide 19 says "the attributes of the primary key must be
+    independent of each other" – that is only an informal hint; the precise definition is the one on slide 20.)
+
+    3NF and BCNF differ only when a relation has **several composite keys that overlap**, so this case is rare –
+    but it is exactly what a good exam question looks for.
+
+    ### The table
+
+    `nf_enrollment(student, course, teacher)`: a student has one teacher in each course (`student, course → teacher`)
+    and every teacher teaches one course (`teacher → course`). Keys: `(student, course)` and `(student, teacher)`.
+
+    | <u>student</u> | <u>course</u> | teacher |
+    |---|---|---|
+    | Novák | {{b|Databáze}} | {{b|Král}} |
+    | Novák | {{y|Programování}} | {{y|Kryl}} |
+    | Volák | {{p|Databáze}} | {{p|Malá}} |
+    | Volák | {{y|Programování}} | {{y|Kryl}} |
+    | Zíka | {{b|Databáze}} | {{b|Král}} |
+    | Tupý | {{p|Databáze}} | {{p|Malá}} |
+
+    ### How to recognise it
+
+    - All three attributes are key attributes (each is in some key), so **3NF holds** – the exception for key
+      attributes saves it.
+    - But `teacher → course` has a left side that is **not a superkey**, so **BCNF is violated**.
+    - In the data: the pair teacher – course repeats (Kryl – Programování twice). A new teacher without students
+      cannot be stored; if Malá switches to another course, more rows change.
+
+    ### The fix – and its price
+
+    {{er:bcnf-rel}}
+
+    Both tables are in BCNF. But the FD `student, course → teacher` has no table with all its attributes any more:
+    nothing stops a student from enrolling with both Král and Malá – two teachers of Databáze. The decomposition into
+    BCNF **does not always preserve the dependencies** (example below). The choice is: 3NF with a little redundancy
+    and all FDs as keys, or BCNF without redundancy and with a rule the database cannot check by a key. More on
+    [Decomposition](/topic/decomposition).
+
+    ## Fourth normal form (4NF) – for information
+
+    4NF (R. Fagin, 1977, slide 21) deals with **multivalued dependencies** `X ↠ Y`: `X` determines a **set** of
+    values of `Y`, independently of the other attributes. A teacher teaches several courses and speaks several
+    languages, and the two lists are independent:
+
+    | <u>teacher</u> | <u>course</u> | <u>language</u> |
+    |---|---|---|
+    | Kryl | Programování | CZ |
+    | Kryl | Programování | EN |
+    | Kryl | Databáze | CZ |
+    | Kryl | Databáze | EN |
+
+    The key is all three attributes, there is no non-trivial FD – the table is in BCNF. Yet adding a third language
+    means adding a row **for every course**. `teacher ↠ course` and `teacher ↠ language`; a relation is in 4NF if
+    for every non-trivial multivalued dependency `X ↠ Y`, `X` is a superkey. The fix is again a split:
+    `teacher_course(teacher, course)` and `teacher_language(teacher, language)`. If you transform a correct E-R
+    model (two separate M:N relationships), you get these two tables directly.
+
+    ## How to determine the normal form
+
+    1. Find **all keys** and mark the key attributes.
+    2. Split the right sides of the FDs into single attributes (`X → AB` → `X → A`, `X → B`), leave out the trivial
+       ones.
+    3. For each FD `X → A`:
+
+    | question | answer | meaning |
+    |---|---|---|
+    | is `X` a superkey? | yes | the FD is fine for every form |
+    | is `A` a key attribute? | yes | fine for 3NF, **violates BCNF** |
+    | is `X` a proper part of some key? | yes | **violates 2NF** (partial dependency) |
+    | otherwise | | **violates 3NF** (transitive dependency) |
+
+    4. The relation is in the highest form that no FD violates.
+
+    **Lab 8, Task 2:** `R(a, b, c, d, e, f)`, `F = { f → ab, f → e, a → f }`, keys `acd` and `cdf`, key attributes a, c,
+    d, f.
+
+    | FD | X superkey? | A key attribute? | X a part of a key? | verdict |
+    |---|---|---|---|---|
+    | `f → a` | no | yes | – | violates only BCNF |
+    | `f → b` | no | no | yes (f ⊂ cdf) | **violates 2NF** |
+    | `f → e` | no | no | yes | **violates 2NF** |
+    | `a → f` | no | yes | – | violates only BCNF |
+
+    R is only in **1NF**. Its decomposition is solved on [Decomposition](/topic/decomposition).
+  cs: |
+    ## Žebříček normálních forem
+
+    Každá normální forma zahrnuje předchozí: relace ve 3NF je i ve 2NF a 1NF a BCNF je silnější než 3NF. Lab 8:
+    *když schéma porušuje 2NF, porušuje i 3NF*.
+
+    | forma | podmínka (navíc k předchozí formě) | co odstraní |
+    |---|---|---|
+    | **1NF** | každý atribut obsahuje jednu atomickou hodnotu | seznamy a složené hodnoty v buňce |
+    | **2NF** | každý neklíčový atribut závisí na **celém** každém klíči | závislost na **části** klíče |
+    | **3NF** | každý neklíčový atribut závisí na klíčích **přímo**, ne přes jiný neklíčový atribut | **tranzitivní** závislost `klíč → neklíčový → neklíčový` |
+    | **BCNF** | levá strana každé netriviální FZ je **nadklíč** | veškerou redundanci z FZ |
+    | 4NF | totéž pro vícehodnotové závislosti | nezávislé seznamy v jedné tabulce |
+
+    Pojmy **klíčový atribut** (součást nějakého klíče) a **neklíčový atribut** jsou ze stránky
+    [Uzávěr a klíče](/topic/closure-keys). Vždy uvažuj **všechny** klíče, ne jen primární.
+
+    U každé formy níže se opakují stejné tři kroky: **(1)** tabulka s daty a problém, **(2)** jak ho poznat,
+    **(3)** oprava a proč pomůže.
+
+    ## První normální forma (1NF)
+
+    **Definice:** každý atribut obsahuje **jednu atomickou hodnotu** – žádné množiny hodnot, seznamy ani vnořené
+    záznamy (slide 19, Lab 8).
+
+    ### Tabulka
+
+    `nf_person_raw` – seznam kontaktů, jak často přijde z tabulkového procesoru:
+
+    | <u>person_id</u> | name | phones |
+    |---|---|---|
+    | 1 | {{y|Jan Novák}} | {{r|777 111 222, 602 333 444}} |
+    | 2 | {{y|Eva Malá}} | 731 555 666 |
+    | 3 | {{y|Petr Svoboda}} | {{r|603 777 888, 222 000 111, 776 999 000}} |
+
+    ### Jak to poznat
+
+    - buňka obsahuje **seznam** (čárky, středníky, „a“): `phones`;
+    - hodnota se skládá z **částí, které potřebuješ zvlášť** – hledat, řadit nebo kontrolovat: `name` = jméno +
+      příjmení (Lab 8: „John Doe“ v jednom atributu);
+    - dotazy aplikace potřebují řetězcové funkce, aby hodnotu rozřezaly.
+
+    Co se pokazí: „kdo má 602 333 444?“ potřebuje `LIKE '%602 333 444%'`; řadit podle příjmení nejde; smazání jednoho
+    čísla znamená úpravu řetězce; databáze nemůže zkontrolovat, že číslo není použité dvakrát nebo má správný formát.
+
+    ### Oprava krok za krokem
+
+    1. **Složená hodnota → víc sloupců.** Osoba má právě jedno jméno a jedno příjmení, takže zůstanou ve stejném řádku,
+       jen ve dvou sloupcích: `name` → `first_name`, `last_name`.
+    2. **Seznam → nová tabulka.** Osoba má **libovolný počet** telefonů, takže nemohou být sloupci. Každé číslo dostane
+       vlastní řádek v nové tabulce spolu s klíčem osoby: `person_phone(person_id, phone)`. Klíčem je dvojice – jedna
+       osoba, jedno číslo, jednou.
+    3. Novou tabulku spoj s původní cizím klíčem.
+
+    {{er:nf1-rel}}
+
+    Proč ne `phone1, phone2, phone3`? Formálně je to 1NF (v každé buňce jedna hodnota), ale počet telefonů je pevný,
+    většina buněk je prázdná a „kdo má tohle číslo“ musí hledat ve třech sloupcích. Je to **opakující se skupina** –
+    převlečený seznam. Samostatná tabulka nemá ani jeden z těch problémů.
+
+    Atomicita závisí na použití: e-mail je atomický pro e-shop, který na něj jen posílá poštu; adresu, podle jejíhož
+    města se vyhledává, je lepší rozdělit na ulici, město a PSČ.
+
+    ## Druhá normální forma (2NF)
+
+    **Definice:** relace je v 1NF a **každý neklíčový atribut závisí na celém každém klíči**, ne na jeho části
+    (slide 19). Závislost na části klíče je **částečná závislost**.
+
+    ### Tabulka
+
+    `nf_program` (Lecture 9, slide 14), klíč `(name_c, name_m)`, FZ `name_c, name_m → show_date` a
+    `name_c → address`:
+
+    | <u>name_c</u> | <u>name_m</u> | address | show_date |
+    |---|---|---|---|
+    | Blaník | Top gun | {{b|Václavské nám. 4}} | 29.03.94 |
+    | Blaník | Kmotr | {{b|Václavské nám. 4}} | 08.03.94 |
+    | Mír | Nováček | {{r|Starostrašnická 3}} | 10.03.94 |
+    | Mír | Top gun | {{r|Starostrašnická 3}} | 09.03.94 |
+    | Mír | Kmotr | {{r|Starostrašnická 3}} | 08.03.94 |
+
+    ### Jak to poznat
+
+    - Částečná závislost je možná jen u **složeného klíče**. Relace v 1NF, jejíž klíče mají všechny jeden atribut, je
+      ve 2NF automaticky.
+    - U každé **vlastní části** každého klíče se ptej, co určuje (spočítej její uzávěr). Pokud část určuje
+      **neklíčový** atribut, je 2NF porušená: `name_c → address`, `name_c` je část klíče.
+    - V datech: hodnoty takového atributu se **opakují spolu s částí klíče** (barvy výše).
+
+    Důsledkem jsou tři anomálie ze stránky [Funkční závislosti](/topic/functional-dependencies): adresa je v mnoha
+    řádcích, kino bez programu nejde uložit, smazání programu smaže adresu.
+
+    ### Oprava
+
+    Částečnou závislost `name_c → address` přesuň do nové tabulky:
+
+    1. **nová tabulka** = levá strana + pravá strana, **levá strana je jejím klíčem**: `cinema(name_c, address)`;
+    2. **původní tabulka přijde o pravou stranu** (`address`) a ponechá si levou (`name_c`), která teď na novou
+       tabulku odkazuje jako cizí klíč;
+    3. data nové tabulky = `SELECT DISTINCT name_c, address` ze staré.
+
+    {{er:nf2-rel}}
+
+    (`cinema` už je v databázi *Kino*, proto SQL příklady používají předponu `nf_`.)
+
+    Proč to funguje: v každé tabulce teď každý neklíčový atribut závisí na celém klíči – `address` na `name_c` (celý
+    klíč `nf_cinema`), `show_date` na `(name_c, name_m)`. Fakt „kino – adresa“ je uložený jednou a žije nezávisle na
+    programu (slide 15: „odstranili jsme závislost neklíčového atributu na části klíče“).
+
+    ### Další příklad (Lab 8)
+
+    `person(first_name, last_name, age, gender)`, klíč `(first_name, last_name)`, a **pokud** pohlaví plyne z křestního
+    jména (`first_name → gender`), je 2NF porušená. Dekompozice:
+
+    ```relschema
+    person(#first_name, #last_name, *age)
+    first_name_gender(#first_name, *gender)
+    person[first_name] ⊆ first_name_gender[first_name]
+    ```
+
+    Pozor na „pokud“: jména jako Andrea nebo Saša nejsou vázaná na jedno pohlaví. FZ musí platit pro **všechna**
+    možná data; když neplatí, byla původní tabulka v pořádku a dekompozice by byla chybná.
+
+    ## Třetí normální forma (3NF)
+
+    **Definice:** relace je ve 2NF a **žádný neklíčový atribut nezávisí na klíči tranzitivně** – přes jiný neklíčový
+    atribut (slide 18–19). Přesná formulace pro kontrolu: pro každou netriviální FZ `X → A` platí
+
+    - `X` je **nadklíč**, nebo
+    - `A` je **klíčový atribut**.
+
+    ### Tabulka
+
+    `nf_movie` (Lecture 9, slide 16), klíč `name_m`, FZ `actor → nationality` (každý herec má jednu národnost):
+
+    | <u>name_m</u> | actor | nationality | year |
+    |---|---|---|---|
+    | Černí baroni | Landovský | CZ | 94 |
+    | Top gun | Cruise | USA | 86 |
+    | Kmotr | {{r|Brando}} | {{r|USA}} | 72 |
+    | Nováček | {{r|Brando}} | {{r|USA}} | 90 |
+    | Vzorec | {{r|Brando}} | {{r|USA}} | 80 |
+
+    ### Jak to poznat
+
+    - Hledej FZ **mezi neklíčovými atributy**: její levá strana není nadklíč a pravá strana není klíčový atribut. Tady
+      `actor → nationality`; `actor` není klíč (herec hraje ve víc filmech).
+    - Řetězec `name_m → actor → nationality` je tranzitivní závislost `klíč → neklíčový 1 → neklíčový 2` (slide 18).
+    - V datech: hodnota pravé strany se opakuje s každým opakováním levé strany (Brando – USA třikrát).
+
+    Zase anomálie: Brandovu národnost je nutné změnit ve třech řádcích; herec bez filmu v databázi nemůže mít
+    národnost; smazáním posledního filmu herce zmizí i jeho národnost.
+
+    ### Oprava
+
+    Stejný recept jako u 2NF – problematickou FZ přesuň do vlastní tabulky, její levá strana se stane klíčem:
+
+    {{er:nf3-rel}}
+
+    Teď `nationality` závisí na `actor`, klíči `nf_actor`, a `nf_movie2` na herce jen odkazuje (slide 17: „odstranili
+    jsme závislost neklíčového atributu na jiném neklíčovém atributu“).
+
+    ### Další příklad (Lab 8)
+
+    `person(id, name, city, zip)` se `zip → city`: město je určené tranzitivně (`id → zip → city`).
+
+    ```relschema
+    person(#id, *name, *zip)
+    zip_code(#zip, *city)
+    person[zip] ⊆ zip_code[zip]
+    ```
+
+    (Na slidu je druhá relace `Address(zip, name)` – má obsahovat `city`.) A opět varování z reálného světa: v Česku
+    může jedno PSČ patřit několika malým obcím, takže `zip → city` obecně neplatí. Jestli dělit, záleží na FZ **tvé**
+    aplikace.
+
+    ### Lab 8, Task 1: je R ve 3NF?
+
+    `R(a, b, c, d, e)`, `F = { c → de, a → c, e → a, d → b }`, klíče `{a}`, `{c}`, `{e}`
+    ([výpočet zde](/topic/closure-keys)), klíčové atributy a, c, e, neklíčové b, d.
+
+    | FZ | je X nadklíč? | je pravá strana klíčový atribut? | verdikt |
+    |---|---|---|---|
+    | `c → d` | ano (c je klíč) | – | OK |
+    | `c → e` | ano | – | OK |
+    | `a → c` | ano | – | OK |
+    | `e → a` | ano | – | OK |
+    | `d → b` | **ne** | **ne** (b je neklíčový) | **porušuje 3NF** |
+
+    Všechny klíče mají jeden atribut, takže R je ve 2NF; `c → d → b` je tranzitivní, takže **není ve 3NF**. Přesunutí
+    `d → b` ven:
+
+    ```relschema
+    r1(#c, a, d, e)
+    r2(#d, b)
+    r1[d] ⊆ r2[d]
+    ```
+
+    `r1` má klíče a, c, e a jediný neklíčový atribut **d**, který závisí přímo na klíči `c`; `r2` má klíč `d`. Obě
+    jsou v BCNF. (Slide tvrdí, že v R1 je jediný neklíčový atribut **e** – jenže `e → a` dělá z e klíč; neklíčový je
+    d. Slide navíc uvádí mezi FZ relace R1 i `d → b`, ačkoli b v R1 už není.)
+
+    ## Boyceova–Coddova normální forma (BCNF)
+
+    **Definice** (slide 20): pro každou netriviální FZ `X → Y` je **`X` nadklíč**. Oproti 3NF zmizela výjimka „pravá
+    strana je klíčový atribut“. (Slide 19 říká „atributy primárního klíče musí být navzájem nezávislé“ – to je jen
+    neformální nápověda; přesná definice je ta ze slidu 20.)
+
+    3NF a BCNF se liší jen tehdy, když má relace **víc složených klíčů, které se překrývají**, takže je to vzácný
+    případ – ale přesně ten, který hledá dobrá otázka v písemce.
+
+    ### Tabulka
+
+    `nf_enrollment(student, course, teacher)`: student má v každém kurzu jednoho učitele (`student, course → teacher`)
+    a každý učitel učí jeden kurz (`teacher → course`). Klíče: `(student, course)` a `(student, teacher)`.
+
+    | <u>student</u> | <u>course</u> | teacher |
+    |---|---|---|
+    | Novák | {{b|Databáze}} | {{b|Král}} |
+    | Novák | {{y|Programování}} | {{y|Kryl}} |
+    | Volák | {{p|Databáze}} | {{p|Malá}} |
+    | Volák | {{y|Programování}} | {{y|Kryl}} |
+    | Zíka | {{b|Databáze}} | {{b|Král}} |
+    | Tupý | {{p|Databáze}} | {{p|Malá}} |
+
+    ### Jak to poznat
+
+    - Všechny tři atributy jsou klíčové (každý je v nějakém klíči), takže **3NF platí** – zachrání ji výjimka pro
+      klíčové atributy.
+    - Ale `teacher → course` má levou stranu, která **není nadklíč**, takže **BCNF je porušená**.
+    - V datech: dvojice učitel – kurz se opakuje (Kryl – Programování dvakrát). Nového učitele bez studentů nejde
+      uložit; když Malá přejde na jiný kurz, mění se víc řádků.
+
+    ### Oprava – a její cena
+
+    {{er:bcnf-rel}}
+
+    Obě tabulky jsou v BCNF. Ale FZ `student, course → teacher` už nemá žádnou tabulku se všemi svými atributy: nic
+    nebrání tomu, aby se student zapsal u Krále i u Malé – ke dvěma učitelům Databází. Dekompozice do BCNF **ne vždy
+    zachová závislosti** (příklad níže). Volba je: 3NF s trochou redundance a všemi FZ jako klíči, nebo BCNF bez
+    redundance a s pravidlem, které databáze klíčem zkontrolovat neumí. Víc na stránce [Dekompozice](/topic/decomposition).
+
+    ## Čtvrtá normální forma (4NF) – pro informaci
+
+    4NF (R. Fagin, 1977, slide 21) se zabývá **vícehodnotovými závislostmi** `X ↠ Y`: `X` určuje **množinu** hodnot
+    `Y`, nezávisle na ostatních atributech. Učitel učí několik kurzů a mluví několika jazyky a oba seznamy jsou na sobě
+    nezávislé:
+
+    | <u>teacher</u> | <u>course</u> | <u>language</u> |
+    |---|---|---|
+    | Kryl | Programování | CZ |
+    | Kryl | Programování | EN |
+    | Kryl | Databáze | CZ |
+    | Kryl | Databáze | EN |
+
+    Klíčem jsou všechny tři atributy, netriviální FZ tu není – tabulka je v BCNF. Přesto přidání třetího jazyka
+    znamená přidat řádek **pro každý kurz**. `teacher ↠ course` a `teacher ↠ language`; relace je ve 4NF, když pro
+    každou netriviální vícehodnotovou závislost `X ↠ Y` je `X` nadklíč. Oprava je opět rozdělení:
+    `teacher_course(teacher, course)` a `teacher_language(teacher, language)`. Když převedeš správný E-R model (dva
+    samostatné vztahy M:N), dostaneš tyto dvě tabulky rovnou.
+
+    ## Jak určit normální formu
+
+    1. Najdi **všechny klíče** a označ klíčové atributy.
+    2. Rozlož pravé strany FZ na jednotlivé atributy (`X → AB` → `X → A`, `X → B`), triviální vynech.
+    3. Pro každou FZ `X → A`:
+
+    | otázka | odpověď | význam |
+    |---|---|---|
+    | je `X` nadklíč? | ano | FZ je v pořádku pro všechny formy |
+    | je `A` klíčový atribut? | ano | v pořádku pro 3NF, **porušuje BCNF** |
+    | je `X` vlastní částí nějakého klíče? | ano | **porušuje 2NF** (částečná závislost) |
+    | jinak | | **porušuje 3NF** (tranzitivní závislost) |
+
+    4. Relace je v nejvyšší formě, kterou žádná FZ neporušuje.
+
+    **Lab 8, Task 2:** `R(a, b, c, d, e, f)`, `F = { f → ab, f → e, a → f }`, klíče `acd` a `cdf`, klíčové atributy a, c,
+    d, f.
+
+    | FZ | X nadklíč? | A klíčový? | X část klíče? | verdikt |
+    |---|---|---|---|---|
+    | `f → a` | ne | ano | – | porušuje jen BCNF |
+    | `f → b` | ne | ne | ano (f ⊂ cdf) | **porušuje 2NF** |
+    | `f → e` | ne | ne | ano | **porušuje 2NF** |
+    | `a → f` | ne | ano | – | porušuje jen BCNF |
+
+    R je jen v **1NF**. Její dekompozice je vyřešená na stránce [Dekompozice](/topic/decomposition).
+
+boxes:
+  - type: remember
+    title: {en: "Normal forms in one table", cs: "Normální formy v jedné tabulce"}
+    text:
+      en: |
+        For every non-trivial FD `X → A`:
+
+        - **BCNF:** `X` is a superkey.
+        - **3NF:** `X` is a superkey **or** `A` is a key attribute.
+        - **2NF:** no non-key `A` depends on a **proper part** of a key.
+        - **1NF:** atomic values.
+
+        Fix: the violating FD `X → A` goes into a new table with the key `X`; the original table keeps `X` and loses `A`.
+      cs: |
+        Pro každou netriviální FZ `X → A`:
+
+        - **BCNF:** `X` je nadklíč.
+        - **3NF:** `X` je nadklíč **nebo** `A` je klíčový atribut.
+        - **2NF:** žádný neklíčový `A` nezávisí na **vlastní části** klíče.
+        - **1NF:** atomické hodnoty.
+
+        Oprava: porušující FZ `X → A` jde do nové tabulky s klíčem `X`; původní tabulka si `X` ponechá a přijde o `A`.
+  - type: tip
+    title: {en: "Mnemonic", cs: "Pomůcka"}
+    text:
+      en: "\"Every non-key attribute must depend on **the key** (1NF), **the whole key** (2NF) and **nothing but the key** (3NF).\" (W. Kent)"
+      cs: "„Každý neklíčový atribut musí záviset na **klíči** (1NF), na **celém klíči** (2NF) a na **ničem jiném než na klíči** (3NF).“ (W. Kent)"
+  - type: warning
+    title: {en: "Check all keys, not only the primary one", cs: "Kontroluj všechny klíče, ne jen primární"}
+    text:
+      en: "\"Key attribute\" means a part of **any** key. With only the primary key in mind, you will call an attribute non-key although it is in another key – and find a 3NF violation that is not there (Lab 8, Task 1: e is a key too)."
+      cs: "„Klíčový atribut“ znamená součást **kteréhokoli** klíče. Když myslíš jen na primární klíč, prohlásíš atribut za neklíčový, i když je v jiném klíči – a najdeš porušení 3NF, které tam není (Lab 8, Task 1: e je také klíč)."
+  - type: idea
+    title: {en: "Denormalization", cs: "Denormalizace"}
+    text:
+      en: "Sometimes a database is deliberately left in a lower normal form – reports and data warehouses copy values to avoid joins. It is a conscious decision with a price (the anomalies have to be handled by the application or by triggers), never the default."
+      cs: "Někdy se databáze záměrně ponechá v nižší normální formě – reporty a datové sklady kopírují hodnoty, aby se vyhnuly spojením. Je to vědomé rozhodnutí s cenou (anomálie musí ošetřit aplikace nebo triggery), nikdy výchozí stav."
+
+examples:
+  - id: nf1-raw
+    doc_check: false
+    title: {en: "1NF: lists in cells", cs: "1NF: seznamy v buňkách"}
+    task:
+      en: "Count the phone numbers of each person in nf_person_raw."
+      cs: "Spočítej telefonní čísla každé osoby v nf_person_raw."
+    sql: |
+      SELECT person_id, name,
+             LENGTH(phones) - LENGTH(REPLACE(phones, ',', '')) + 1 AS phone_count
+      FROM nf_person_raw;
+    result:
+      highlight:
+        - {cells: {column: phone_count, color: yellow}}
+      legend:
+        en: "Yellow: computed by counting commas in a string – it works only while everybody writes the list the same way."
+        cs: "Žlutě: spočítáno přes počet čárek v řetězci – funguje, jen dokud všichni píšou seznam stejně."
+    after:
+      en: "A simple question needs a trick with strings. In 1NF it is `SELECT person_id, COUNT(*) FROM person_phone GROUP BY person_id`."
+      cs: "Jednoduchá otázka potřebuje trik s řetězci. V 1NF je to `SELECT person_id, COUNT(*) FROM person_phone GROUP BY person_id`."
+
+  - id: nf1-fixed
+    doc_check: false
+    title: {en: "1NF: the decomposed tables", cs: "1NF: rozdělené tabulky"}
+    task:
+      en: "Create the tables person and person_phone, fill them with the data of nf_person_raw and find who has the number 602 333 444."
+      cs: "Vytvoř tabulky person a person_phone, naplň je daty z nf_person_raw a zjisti, kdo má číslo 602 333 444."
+    sql: |
+      CREATE TABLE person (
+          person_id   INTEGER     CONSTRAINT person_pk PRIMARY KEY,
+          first_name  VARCHAR(30) NOT NULL,
+          last_name   VARCHAR(30) NOT NULL
+      );
+      CREATE TABLE person_phone (
+          person_id  INTEGER     REFERENCES person (person_id),
+          phone      VARCHAR(15),
+          CONSTRAINT person_phone_pk PRIMARY KEY (person_id, phone)
+      );
+      INSERT INTO person VALUES (1, 'Jan', 'Novák'), (2, 'Eva', 'Malá'), (3, 'Petr', 'Svoboda');
+      INSERT INTO person_phone VALUES
+        (1, '777 111 222'), (1, '602 333 444'),
+        (2, '731 555 666'),
+        (3, '603 777 888'), (3, '222 000 111'), (3, '776 999 000');
+
+      SELECT p.first_name, p.last_name
+      FROM person p JOIN person_phone f ON f.person_id = p.person_id
+      {{g|WHERE f.phone = '602 333 444'}};
+    rows: 1
+    after:
+      en: "An exact comparison instead of `LIKE`, a primary key that forbids the same number twice for one person, and any number of phones per person. (The data are inserted by hand; splitting strings automatically needs dialect-specific functions.)"
+      cs: "Přesné porovnání místo `LIKE`, primární klíč, který zakáže stejné číslo dvakrát u jedné osoby, a libovolný počet telefonů na osobu. (Data jsou vložená ručně; automatické rozdělení řetězců potřebuje funkce, které se v dialektech liší.)"
+
+  - id: nf2-fix
+    doc_check: false
+    title: {en: "2NF: move the partial dependency out", cs: "2NF: přesuň částečnou závislost ven"}
+    task:
+      en: "Decompose nf_program by name_c → address into nf_cinema and nf_has_in_program, move the data and insert the cinema Aero, which does not play anything yet."
+      cs: "Rozlož nf_program podle name_c → address na nf_cinema a nf_has_in_program, přesuň data a vlož kino Aero, které zatím nic nehraje."
+    source:
+      sql: SELECT * FROM nf_program ORDER BY name_c;
+      caption: {en: "Before: nf_program", cs: "Před: nf_program"}
+      highlight:
+        - {groups: [name_c, address], only_duplicates: true}
+      legend:
+        en: "One colour = the same cinema and address repeated in more rows."
+        cs: "Jedna barva = stejné kino a adresa opakované ve víc řádcích."
+    sql: |
+      CREATE TABLE nf_cinema (
+          name_c   VARCHAR(30) CONSTRAINT nf_cinema_pk PRIMARY KEY,
+          address  VARCHAR(60) NOT NULL
+      );
+      CREATE TABLE nf_has_in_program (
+          name_c     VARCHAR(30) REFERENCES nf_cinema (name_c),
+          name_m     VARCHAR(40),
+          show_date  DATE,
+          CONSTRAINT nf_has_in_program_pk PRIMARY KEY (name_c, name_m)
+      );
+      INSERT INTO nf_cinema
+        SELECT {{y|DISTINCT}} name_c, address FROM nf_program;
+      INSERT INTO nf_has_in_program
+        SELECT name_c, name_m, show_date FROM nf_program;
+      INSERT INTO nf_cinema VALUES ('Aero', 'Biskupcova 31');
+
+      SELECT * FROM nf_cinema ORDER BY name_c;
+    result:
+      caption: {en: "After: nf_cinema", cs: "Po: nf_cinema"}
+      highlight:
+        - {rows: "name_c = 'Aero'", color: green}
+      legend:
+        en: "Green: a cinema without a program – impossible in the original table."
+        cs: "Zeleně: kino bez programu – v původní tabulce nemožné."
+    layout: side-by-side
+    after:
+      en: "`INSERT … SELECT DISTINCT` is the usual way to migrate data into the new table: every address once. The program table keeps name_c as a foreign key."
+      cs: "`INSERT … SELECT DISTINCT` je obvyklý způsob, jak přesunout data do nové tabulky: každá adresa jednou. Tabulka programu si name_c ponechá jako cizí klíč."
+
+  - id: nf2-join-back
+    doc_check: false
+    title: {en: "Nothing is lost: the join gives the original table", cs: "Nic se neztratilo: spojení vrátí původní tabulku"}
+    task:
+      en: "Simulate the two new tables by subqueries and join them back. Compare with nf_program."
+      cs: "Nasimuluj dvě nové tabulky poddotazy a spoj je zpět. Porovnej s nf_program."
+    sql: |
+      WITH c AS (SELECT DISTINCT name_c, address FROM nf_program),
+           p AS (SELECT name_c, name_m, show_date FROM nf_program)
+      SELECT p.name_c, p.name_m, c.address, p.show_date
+      FROM p JOIN c ON c.name_c = p.name_c
+      {{y|EXCEPT}}
+      SELECT name_c, name_m, address, show_date FROM nf_program;
+    rows: 0
+    after:
+      en: "`EXCEPT` returns the rows of the join that are not in the original – none, and the join has 5 rows like the original. The decomposition is **lossless** because the common attribute `name_c` is the key of `nf_cinema` (see [Decomposition](/topic/decomposition))."
+      cs: "`EXCEPT` vrátí řádky spojení, které v originálu nejsou – žádné, a spojení má 5 řádků jako originál. Dekompozice je **bezztrátová**, protože společný atribut `name_c` je klíčem `nf_cinema` (viz [Dekompozice](/topic/decomposition))."
+
+  - id: nf3-fix
+    doc_check: false
+    title: {en: "3NF: actor → nationality into its own table", cs: "3NF: actor → nationality do vlastní tabulky"}
+    task:
+      en: "Decompose nf_movie into nf_actor and nf_movie2 and show the movies with the nationality of the actor."
+      cs: "Rozlož nf_movie na nf_actor a nf_movie2 a zobraz filmy s národností herce."
+    source:
+      sql: SELECT * FROM nf_movie ORDER BY actor, name_m;
+      caption: {en: "Before: nf_movie", cs: "Před: nf_movie"}
+      highlight:
+        - {groups: [actor, nationality], only_duplicates: true}
+      legend:
+        en: "Colour: the nationality of Brando is stored three times."
+        cs: "Barevně: národnost Branda je uložená třikrát."
+    sql: |
+      CREATE TABLE nf_actor (
+          actor        VARCHAR(40) CONSTRAINT nf_actor_pk PRIMARY KEY,
+          nationality  VARCHAR(10) NOT NULL
+      );
+      CREATE TABLE nf_movie2 (
+          name_m  VARCHAR(40) CONSTRAINT nf_movie2_pk PRIMARY KEY,
+          actor   VARCHAR(40) NOT NULL REFERENCES nf_actor (actor),
+          year    INTEGER
+      );
+      INSERT INTO nf_actor SELECT DISTINCT actor, nationality FROM nf_movie;
+      INSERT INTO nf_movie2 SELECT name_m, actor, year FROM nf_movie;
+
+      SELECT * FROM nf_actor ORDER BY actor;
+    result:
+      caption: {en: "After: nf_actor", cs: "Po: nf_actor"}
+      highlight:
+        - {rows: "actor = 'Brando'", color: green}
+      legend:
+        en: "Green: Brando's nationality is stored once."
+        cs: "Zeleně: Brandova národnost je uložená jednou."
+    layout: side-by-side
+
+  - id: bcnf-lost-fd
+    doc_check: false
+    title: {en: "BCNF: the price – a lost dependency", cs: "BCNF: cena – ztracená závislost"}
+    task:
+      en: "Decompose nf_enrollment by teacher → course into BCNF and enroll Novák with Malá too (he already has Král for Databáze)."
+      cs: "Rozlož nf_enrollment podle teacher → course do BCNF a zapiš Nováka i k Malé (na Databáze už má Krále)."
+    sql: |
+      CREATE TABLE nf_teaches (
+          teacher  VARCHAR(30) CONSTRAINT nf_teaches_pk PRIMARY KEY,
+          course   VARCHAR(30) NOT NULL
+      );
+      CREATE TABLE nf_enrolled (
+          student  VARCHAR(30),
+          teacher  VARCHAR(30) REFERENCES nf_teaches (teacher),
+          CONSTRAINT nf_enrolled_pk PRIMARY KEY (student, teacher)
+      );
+      INSERT INTO nf_teaches SELECT DISTINCT teacher, course FROM nf_enrollment;
+      INSERT INTO nf_enrolled SELECT student, teacher FROM nf_enrollment;
+      {{r|INSERT INTO nf_enrolled VALUES ('Novák', 'Malá');}}
+
+      SELECT e.student, t.course, COUNT(*) AS teachers
+      FROM nf_enrolled e JOIN nf_teaches t ON t.teacher = e.teacher
+      GROUP BY e.student, t.course
+      HAVING COUNT(*) > 1;
+    rows: 1
+    result:
+      highlight:
+        - {rows: "student = 'Novák'", color: red}
+      legend:
+        en: "Red: Novák now has two teachers in one course – student, course → teacher is violated and no key prevented it."
+        cs: "Červeně: Novák má teď v jednom kurzu dva učitele – student, course → teacher je porušená a žádný klíč tomu nezabránil."
+    after:
+      en: "In the original table the primary key (student, course) would have refused the row. After the decomposition the rule must be checked otherwise (a trigger, the application) – or you stay in 3NF."
+      cs: "V původní tabulce by řádek odmítl primární klíč (student, course). Po dekompozici je nutné pravidlo hlídat jinak (trigger, aplikace) – nebo zůstat ve 3NF."
+
+after:
+  en: "The exercises ask you to compute the content of the new tables – that is what `INSERT … SELECT` would put into them."
+  cs: "Cvičení chtějí spočítat obsah nových tabulek – to, co by do nich vložil `INSERT … SELECT`."
+
+exercises:
+  - id: nf-ex-cinema
+    doc_check: false
+    task:
+      en: "2NF: return the content of the new table nf_cinema(name_c, address) obtained from nf_program – each cinema once."
+      cs: "2NF: vrať obsah nové tabulky nf_cinema(name_c, address) získaný z nf_program – každé kino jednou."
+    solution: SELECT DISTINCT name_c, address FROM nf_program;
+    hint:
+      en: "A projection on the left and right side of the FD, without duplicates."
+      cs: "Projekce na levou a pravou stranu FZ, bez duplicit."
+
+  - id: nf-ex-actor
+    doc_check: false
+    task:
+      en: "3NF: return the content of the new table nf_actor(actor, nationality) obtained from nf_movie."
+      cs: "3NF: vrať obsah nové tabulky nf_actor(actor, nationality) získaný z nf_movie."
+    solution: SELECT DISTINCT actor, nationality FROM nf_movie;
+
+  - id: nf-ex-teaches
+    doc_check: false
+    task:
+      en: "BCNF: return the content of the table nf_teaches(teacher, course) obtained from nf_enrollment, and the number of rows of nf_enrollment in which each pair was stored (the redundancy that disappears)."
+      cs: "BCNF: vrať obsah tabulky nf_teaches(teacher, course) získaný z nf_enrollment a počet řádků nf_enrollment, ve kterých byla každá dvojice uložená (redundance, která zmizí)."
+    solution: |
+      SELECT teacher, course, COUNT(*) AS copies
+      FROM nf_enrollment
+      GROUP BY teacher, course;
+    hint:
+      en: "GROUP BY teacher, course gives each pair once; COUNT(*) counts its rows."
+      cs: "GROUP BY teacher, course dá každou dvojici jednou; COUNT(*) spočítá její řádky."
+
+  - id: nf-ex-movie-actor
+    doc_check: false
+    task:
+      en: "3NF: the tables nf_actor and nf_movie2 do not exist in the database, so simulate them by subqueries in WITH and join them: return name_m, actor and nationality of all movies."
+      cs: "3NF: tabulky nf_actor a nf_movie2 v databázi nejsou, nasimuluj je proto poddotazy ve WITH a spoj je: vrať name_m, actor a nationality všech filmů."
+    solution: |
+      WITH a AS (SELECT DISTINCT actor, nationality FROM nf_movie),
+           m AS (SELECT name_m, actor, year FROM nf_movie)
+      SELECT m.name_m, m.actor, a.nationality
+      FROM m JOIN a ON a.actor = m.actor;
+    hint:
+      en: "Two CTEs separated by a comma, then JOIN on actor."
+      cs: "Dva poddotazy ve WITH oddělené čárkou, pak JOIN přes actor."
+    note:
+      en: "5 rows, the same as the projection of the original table: the decomposition is lossless."
+      cs: "5 řádků, stejně jako projekce původní tabulky: dekompozice je bezztrátová."
+
+  - id: nf-quiz-1nf
+    type: quiz
+    question:
+      en: "Which columns violate 1NF?"
+      cs: "Které sloupce porušují 1NF?"
+    options:
+      - text: {en: "phones = '777 111 222, 602 333 444'", cs: "phones = '777 111 222, 602 333 444'"}
+        correct: true
+        why: {en: "A list of values in one cell.", cs: "Seznam hodnot v jedné buňce."}
+      - text: {en: "items = 'Myš ×2; Klávesnice ×1' in an order", cs: "items = 'Myš ×2; Klávesnice ×1' v objednávce"}
+        correct: true
+        why: {en: "Nested records (product + quantity) packed into text.", cs: "Vnořené záznamy (produkt + množství) zabalené do textu."}
+      - text: {en: "email = 'jan.novak@example.cz'", cs: "email = 'jan.novak@example.cz'"}
+        why: {en: "One value; the application does not need its parts.", cs: "Jedna hodnota; aplikace její části nepotřebuje."}
+      - text: {en: "phone1, phone2, phone3 – one number in each", cs: "phone1, phone2, phone3 – v každém jedno číslo"}
+        why: {en: "Formally 1NF (each cell one value), though a bad design: a repeating group.", cs: "Formálně 1NF (v každé buňce jedna hodnota), i když špatný návrh: opakující se skupina."}
+    explanation:
+      en: "1NF = every cell one atomic value. A list goes into a new table with one value per row."
+      cs: "1NF = v každé buňce jedna atomická hodnota. Seznam patří do nové tabulky, jedna hodnota na řádek."
+
+  - id: nf-quiz-program
+    type: quiz
+    question:
+      en: "PROGRAM(<u>name_c, name_m</u>, address, show_date), name_c → address. Which normal form does name_c → address violate?"
+      cs: "PROGRAM(<u>name_c, name_m</u>, address, show_date), name_c → address. Kterou normální formu name_c → address porušuje?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "1NF", cs: "1NF"}
+        why: {en: "All values are atomic.", cs: "Všechny hodnoty jsou atomické."}
+      - text: {en: "2NF", cs: "2NF"}
+        correct: true
+        why: {en: "A non-key attribute depends on a part of the composite key.", cs: "Neklíčový atribut závisí na části složeného klíče."}
+      - text: {en: "Only BCNF", cs: "Jen BCNF"}
+        why: {en: "address is not a key attribute, so 3NF (and 2NF) are violated too.", cs: "address není klíčový atribut, takže je porušená i 3NF (a 2NF)."}
+    explanation:
+      en: "Partial dependency = 2NF. The fix: cinema(<u>name_c</u>, \\*address)."
+      cs: "Částečná závislost = 2NF. Oprava: cinema(<u>name_c</u>, \\*address)."
+
+  - id: nf-quiz-movie
+    type: quiz
+    question:
+      en: "MOVIE1(<u>name_m</u>, actor, nationality, year) with actor → nationality. In which highest normal form is it?"
+      cs: "MOVIE1(<u>name_m</u>, actor, nationality, year) s actor → nationality. V jaké nejvyšší normální formě je?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "1NF", cs: "1NF"}
+        why: {en: "The key has one attribute, so there is no partial dependency – 2NF holds.", cs: "Klíč má jeden atribut, takže částečná závislost není – 2NF platí."}
+      - text: {en: "2NF", cs: "2NF"}
+        correct: true
+        why: {en: "actor → nationality is a dependency between non-key attributes (transitive).", cs: "actor → nationality je závislost mezi neklíčovými atributy (tranzitivní)."}
+      - text: {en: "3NF", cs: "3NF"}
+        why: {en: "actor is not a superkey and nationality is not a key attribute.", cs: "actor není nadklíč a nationality není klíčový atribut."}
+      - text: {en: "BCNF", cs: "BCNF"}
+        why: {en: "BCNF is stronger than 3NF.", cs: "BCNF je silnější než 3NF."}
+    explanation:
+      en: "name_m → actor → nationality is the transitive dependency of slide 18."
+      cs: "name_m → actor → nationality je tranzitivní závislost ze slidu 18."
+
+  - id: nf-quiz-enrollment
+    type: quiz
+    question:
+      en: "ENROLLMENT(student, course, teacher), F = { student, course → teacher; teacher → course }. In which highest normal form is it?"
+      cs: "ENROLLMENT(student, course, teacher), F = { student, course → teacher; teacher → course }. V jaké nejvyšší normální formě je?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "2NF", cs: "2NF"}
+        why: {en: "There is no non-key attribute at all, so 3NF holds.", cs: "Neklíčový atribut tu není vůbec, takže 3NF platí."}
+      - text: {en: "3NF", cs: "3NF"}
+        correct: true
+        why: {en: "Keys (student, course) and (student, teacher); course is a key attribute, so teacher → course is allowed in 3NF.", cs: "Klíče (student, course) a (student, teacher); course je klíčový atribut, takže teacher → course je ve 3NF dovolená."}
+      - text: {en: "BCNF", cs: "BCNF"}
+        why: {en: "teacher is not a superkey.", cs: "teacher není nadklíč."}
+    explanation:
+      en: "Overlapping composite keys are the typical case where 3NF holds and BCNF does not."
+      cs: "Překrývající se složené klíče jsou typický případ, kdy 3NF platí a BCNF ne."
+
+  - id: nf-quiz-task1
+    type: quiz
+    question:
+      en: "Lab 8, Task 1: R(a, b, c, d, e), F = { c → de, a → c, e → a, d → b }, keys a, c, e. In which highest normal form is R?"
+      cs: "Lab 8, Task 1: R(a, b, c, d, e), F = { c → de, a → c, e → a, d → b }, klíče a, c, e. V jaké nejvyšší normální formě je R?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "1NF", cs: "1NF"}
+        why: {en: "All keys have one attribute, so no partial dependency exists.", cs: "Všechny klíče mají jeden atribut, takže částečná závislost neexistuje."}
+      - text: {en: "2NF", cs: "2NF"}
+        correct: true
+        why: {en: "d → b: d is not a superkey, b is non-key – a transitive dependency.", cs: "d → b: d není nadklíč, b je neklíčový – tranzitivní závislost."}
+      - text: {en: "3NF", cs: "3NF"}
+        why: {en: "d → b violates it.", cs: "d → b ji porušuje."}
+    explanation:
+      en: "Decomposition: R1(a, c, d, e), R2(d, b) – both in BCNF."
+      cs: "Dekompozice: R1(a, c, d, e), R2(d, b) – obě v BCNF."
+
+  - id: nf-quiz-task2
+    type: quiz
+    question:
+      en: "Lab 8, Task 2: R(a, b, c, d, e, f), F = { f → ab, f → e, a → f }, keys acd and cdf. Which FDs violate 2NF?"
+      cs: "Lab 8, Task 2: R(a, b, c, d, e, f), F = { f → ab, f → e, a → f }, klíče acd a cdf. Které FZ porušují 2NF?"
+    options:
+      - text: {en: "f → b", cs: "f → b"}
+        correct: true
+        why: {en: "f is a part of the key cdf, b is non-key.", cs: "f je částí klíče cdf, b je neklíčový."}
+      - text: {en: "f → e", cs: "f → e"}
+        correct: true
+        why: {en: "The same: a non-key attribute depends on a part of a key.", cs: "Totéž: neklíčový atribut závisí na části klíče."}
+      - text: {en: "f → a", cs: "f → a"}
+        why: {en: "a is a key attribute (in acd) – it violates only BCNF.", cs: "a je klíčový atribut (v acd) – porušuje jen BCNF."}
+      - text: {en: "a → f", cs: "a → f"}
+        why: {en: "f is a key attribute – only BCNF.", cs: "f je klíčový atribut – jen BCNF."}
+    explanation:
+      en: "R is only in 1NF. 2NF and 3NF concern non-key right sides; key attribute right sides matter only for BCNF."
+      cs: "R je jen v 1NF. 2NF a 3NF se týkají neklíčových pravých stran; klíčové pravé strany jsou problém jen pro BCNF."
+
+  - id: nf-quiz-single-key
+    type: quiz
+    question:
+      en: "A relation is in 1NF and all its keys have a single attribute. What is certainly true?"
+      cs: "Relace je v 1NF a všechny její klíče mají jeden atribut. Co platí jistě?"
+    multiple: false
+    options:
+      - text: {en: "It is in 2NF", cs: "Je ve 2NF"}
+        correct: true
+        why: {en: "A one-attribute key has no proper non-empty part, so no partial dependency exists.", cs: "Jednoatributový klíč nemá vlastní neprázdnou část, takže částečná závislost neexistuje."}
+      - text: {en: "It is in 3NF", cs: "Je ve 3NF"}
+        why: {en: "Not necessarily – MOVIE1 has the key name_m and violates 3NF.", cs: "Ne nutně – MOVIE1 má klíč name_m a porušuje 3NF."}
+      - text: {en: "It is in BCNF", cs: "Je v BCNF"}
+        why: {en: "Even less – BCNF is stronger than 3NF.", cs: "Tím spíš ne – BCNF je silnější než 3NF."}
+    explanation:
+      en: "2NF is only about composite keys."
+      cs: "2NF se týká jen složených klíčů."

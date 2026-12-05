@@ -1,0 +1,593 @@
+id: closure-keys
+group: normalization
+title: {en: "Closure, keys, Armstrong's axioms", cs: "Uzávěr, klíče, Armstrongova pravidla"}
+lecture: "Lecture 9, slides 9–13; Lab 8, slides 3 and 5"
+dataset: normalization
+tables: [nf_timetable]
+
+overview:
+  what:
+    en: "From the given FDs other FDs follow (**derivation rules**, Armstrong's axioms). The **closure** `X⁺` is the set of all attributes that `X` determines; `X` is a **superkey** when `X⁺` contains all attributes, and a **key** when it is a minimal superkey."
+    cs: "Ze zadaných FZ plynou další FZ (**odvozovací pravidla**, Armstrongovy axiomy). **Uzávěr** `X⁺` je množina všech atributů, které `X` určuje; `X` je **nadklíč**, když `X⁺` obsahuje všechny atributy, a **klíč**, když je to minimální nadklíč."
+  why:
+    en: "The normal forms are defined with keys and \"key attributes\", so you must know **all** keys of a relation. The closure is the one algorithm that answers both \"does this FD follow?\" and \"is this a key?\" – quickly and without guessing."
+    cs: "Normální formy jsou definované pomocí klíčů a „klíčových atributů“, takže musíš znát **všechny** klíče relace. Uzávěr je jediný algoritmus, který odpoví na „plyne tahle FZ?“ i „je tohle klíč?“ – rychle a bez hádání."
+  when:
+    en: "After writing down the FDs ([Functional dependencies](/topic/functional-dependencies)) and before deciding the [normal form](/topic/normal-forms). A standard exam task: \"compute X⁺, find all keys\" (Lab 8, Task 1 and 2)."
+    cs: "Po sepsání FZ ([Funkční závislosti](/topic/functional-dependencies)) a před určením [normální formy](/topic/normal-forms). Typická úloha písemky: „spočítej X⁺, najdi všechny klíče“ (Lab 8, Task 1 a 2)."
+
+theory:
+  en: |
+    ## Deriving dependencies
+
+    The FDs written in the assignment are not all that hold. If a course has one teacher (`C → T`) and in one room at
+    one hour there is one course (`HR → C`), then in one room at one hour there is also one teacher (`HR → T`), even if
+    nobody wrote it down. The set of **all** FDs that follow from `F` is written `F⁺`.
+
+    Lecture 9 (slide 10) uses four rules. For sets of attributes `X`, `Y`, `Z` of `R(A)`:
+
+    | rule | if … | then … | example (timetable) |
+    |---|---|---|---|
+    | **FD1** trivial dependency (reflexivity) | `Y ⊆ X` | `X → Y` | `TR → T` |
+    | **FD2** transitivity | `X → Y` and `Y → Z` | `X → Z` | `HS → HR`, `HR → C` ⇒ `HS → C` |
+    | **FD3** composition (union) of the right sides | `X → Y` and `X → Z` | `X → YZ` | `CS → S`, `CS → G` ⇒ `CS → SG` |
+    | **FD4** decomposition of the right side | `X → YZ` | `X → Y` and `X → Z` | `HR → CT` ⇒ `HR → C` |
+
+    The original **Armstrong's axioms** (1974) are three: **reflexivity** (= FD1), **augmentation**
+    `X → Y ⇒ XZ → YZ` and **transitivity** (= FD2). Both systems are *complete* – they derive exactly the FDs that
+    follow from `F`. Augmentation is not in the list of the slide, but it can be derived:
+
+    | # | FD | rule | from |
+    |---|---|---|---|
+    | 1 | `X → Y` | given | |
+    | 2 | `XZ → X` | FD1 | |
+    | 3 | `XZ → Y` | FD2 | 2, 1 |
+    | 4 | `XZ → Z` | FD1 | |
+    | 5 | `XZ → YZ` | FD3 | 3, 4 |
+
+    Another often used derived rule is **pseudotransitivity**: `X → Y` and `WY → Z` ⇒ `WX → Z`.
+
+    A rule that does **not** exist: *decomposition of the left side*. From `HR → C` you **cannot** derive `H → C`
+    or `R → C` – in one room there are many courses during the week.
+
+    ### Example: HR and HT are equivalent (slide 11)
+
+    `TIMETABLE(R, H, T, C, S, G)`, `F = { C → T, HR → C, HT → R, CS → G, HS → R }`.
+
+    | # | derived FD | rule | from |
+    |---|---|---|---|
+    | 1 | `HR → H` | FD1 | |
+    | 2 | `HT → H` | FD1 | |
+    | 3 | `HT → R` | given | F |
+    | 4 | `HT → HR` | FD3 | 2, 3 |
+    | 5 | `HR → C` | given | F |
+    | 6 | `C → T` | given | F |
+    | 7 | `HR → T` | FD2 | 5, 6 |
+    | 8 | `HR → HT` | FD3 | 1, 7 |
+
+    `HR → HT` and `HT → HR`: the pairs are **functionally equivalent**, `HR ↔ HT`. Knowing the hour, the room and the
+    teacher are interchangeable.
+
+    ## The closure of a set of attributes X⁺
+
+    Deriving FD after FD by hand is slow. To answer "does `X → Y` follow from `F`?" it is enough to compute the
+    **closure** of `X`: the set of all attributes that functionally depend on `X` (slide 12), written `X⁺`.
+
+    **Algorithm:**
+
+    1. `X⁺ := X` (every set determines itself – FD1);
+    2. go through the FDs `L → P` of `F`; whenever the whole left side is already in the closure (`L ⊆ X⁺`), add
+       the right side: `X⁺ := X⁺ ∪ P` (this is FD2 and FD3);
+    3. repeat step 2 until a pass adds nothing.
+
+    **The test:** `X → Y` follows from `F` **exactly when `Y ⊆ X⁺`**.
+
+    ### Example: HS⁺ in the timetable
+
+    | step | FD used | the left side is in X⁺? | added | X⁺ |
+    |---|---|---|---|---|
+    | start | – | – | – | `{H, S}` |
+    | 1 | `HS → R` | H, S ✓ | R | `{H, S, R}` |
+    | 2 | `HR → C` | H, R ✓ | C | `{H, S, R, C}` |
+    | 3 | `C → T` | C ✓ | T | `{H, S, R, C, T}` |
+    | 4 | `CS → G` | C, S ✓ | G | `{H, S, R, C, T, G}` |
+    | 5 | `HT → R` | ✓ | nothing new | all attributes – stop |
+
+    `HS⁺` contains all six attributes, so `HS → CTRHSG`: the hour and the student determine everything. The other
+    closures (slide 13):
+
+    | X | X⁺ | does X determine everything? |
+    |---|---|---|
+    | `C` | `{C, T}` | no |
+    | `HR` | `{H, R, C, T}` | no (S, G missing) |
+    | `HT` | `{H, T, R, C}` | no |
+    | `CS` | `{C, S, G, T}` | no (H, R missing) |
+    | `HS` | `{H, S, R, C, G, T}` | **yes** |
+
+    Does `CT → R` hold? `CT⁺ = {C, T}`, R is not there – **no**. Does `HS → G`? G ∈ `HS⁺` – **yes**.
+
+    ## Superkey, key, key attribute
+
+    For a relation `R(A)` and a set `K ⊆ A` (slide 12):
+
+    - `K` is a **superkey** if `K → A`, i.e. `K⁺ = A` (it determines all attributes);
+    - `K` is a **key** (candidate key) if it is a superkey and **no proper subset** `K' ⊂ K` is a superkey – it is
+      **minimal**;
+    - a relation can have **several keys**; one of them is chosen as the **primary key** (`PRIMARY KEY`), the others
+      are usually declared `UNIQUE`;
+    - an attribute that is part of **some** key is a **key attribute** (prime attribute); the others are **non-key
+      attributes**. The normal forms need this distinction.
+
+    `HS` is a key of TIMETABLE: `HS⁺` = all and `H⁺ = {H}`, `S⁺ = {S}` – neither part alone is enough.
+    `HSG` is a superkey, but not a key (G is extra). Minimal does not mean "the smallest": keys of one relation can
+    have a different number of attributes.
+
+    ## Finding all keys
+
+    Trying all subsets of attributes is hopeless (6 attributes = 63 subsets). Sort the attributes first by where they
+    appear in `F`:
+
+    | the attribute appears | consequence |
+    |---|---|
+    | **only on left sides** or **nowhere** in F | nothing determines it, so it is in **every** key |
+    | **only on right sides** | it is determined by others, so it is in **no** key |
+    | on both sides | maybe – try it |
+
+    **Procedure:**
+
+    1. Put the "left only / nowhere" attributes together – the **core**. Compute the closure of the core. If it is all
+       attributes, the core is the **only** key – done.
+    2. Otherwise add to the core **one** attribute from the "both sides" group at a time and compute the closures.
+       Each one that gives all attributes is a key.
+    3. Then try **pairs** (then triples …) from the "both sides" group, but skip every set that contains an already
+       found key – it would be a superkey, not a key.
+
+    ### Timetable
+
+    `F = { C → T, HR → C, HT → R, CS → G, HS → R }`: left only – **H, S**; right only – **G**; both – C, T, R.
+    Core `HS`, `HS⁺` = all ⇒ **HS is the only key**. Key attributes H, S; non-key C, T, R, G.
+
+    ### Lab 8, Task 1
+
+    `R(a, b, c, d, e)`, `F = { c → de, a → c, e → a, d → b }`.
+
+    1. Left only / nowhere: **none** → the core is empty. Right only: **b** (it is never on a left side) → b is in no
+       key. Both sides: a, c, d, e.
+    2. Single attributes:
+
+       | X | the computation | X⁺ | key? |
+       |---|---|---|---|
+       | `a` | a → c, c → de, d → b | `{a, c, d, e, b}` | **yes** |
+       | `c` | c → de, e → a, d → b | `{c, d, e, a, b}` | **yes** |
+       | `d` | d → b | `{d, b}` | no |
+       | `e` | e → a, a → c, c → de, d → b | `{e, a, c, d, b}` | **yes** |
+
+    3. Pairs: every pair without a, c, e would be only `bd` – but b is in no key. Done.
+
+    **Keys: {a}, {c}, {e}.** They form a cycle `a → c → e → a` (c → de gives e), so each of them determines the
+    others. Key attributes a, c, e; non-key b, d.
+
+    ### Lab 8, Task 2
+
+    `R(a, b, c, d, e, f)`, `F = { f → ab, f → e, a → f }`.
+
+    1. Nowhere in F: **c, d** → in every key. Right only: **b, e** → in no key. Both sides: a, f.
+    2. Core `cd`: `{c, d}⁺ = {c, d}` – not enough.
+    3. Core + one attribute:
+
+       | X | the computation | X⁺ | key? |
+       |---|---|---|---|
+       | `acd` | a → f, f → ab, f → e | `{a, c, d, f, b, e}` | **yes** |
+       | `cdf` | f → ab, f → e | `{c, d, f, a, b, e}` | **yes** |
+
+    **Keys: {a, c, d} and {c, d, f}.** The slide also asks whether `acdf` is a key: it determines everything, but it
+    contains the key `acd` – it is a **superkey**, not a key. And `fc⁺ = {f, c, a, b, e}` lacks d, so `fc` is not even a
+    superkey.
+
+    ## Keys in the data (SQL)
+
+    A key has unique values, so a query that finds repeated values of a set of attributes finds sets that are
+    **not** keys:
+
+    ```sql
+    SELECT X, COUNT(*) FROM table GROUP BY X HAVING COUNT(*) > 1;
+    ```
+
+    Like with FDs, the data can only refute: no duplicates now does not make `X` a key – the FDs decide.
+  cs: |
+    ## Odvozování závislostí
+
+    FZ zapsané v zadání nejsou všechny, které platí. Když má kurz jednoho učitele (`C → T`) a v jedné místnosti je
+    v jednu hodinu jeden kurz (`HR → C`), pak je v jedné místnosti v jednu hodinu i jeden učitel (`HR → T`), i když to
+    nikdo nenapsal. Množina **všech** FZ, které z `F` plynou, se značí `F⁺`.
+
+    Lecture 9 (slide 10) používá čtyři pravidla. Pro množiny atributů `X`, `Y`, `Z` relace `R(A)`:
+
+    | pravidlo | jestliže … | pak … | příklad (rozvrh) |
+    |---|---|---|---|
+    | **FD1** triviální závislost (reflexivita) | `Y ⊆ X` | `X → Y` | `TR → T` |
+    | **FD2** tranzitivita | `X → Y` a `Y → Z` | `X → Z` | `HS → HR`, `HR → C` ⇒ `HS → C` |
+    | **FD3** kompozice (sjednocení) pravých stran | `X → Y` a `X → Z` | `X → YZ` | `CS → S`, `CS → G` ⇒ `CS → SG` |
+    | **FD4** dekompozice (rozklad) pravé strany | `X → YZ` | `X → Y` a `X → Z` | `HR → CT` ⇒ `HR → C` |
+
+    Původní **Armstrongovy axiomy** (1974) jsou tři: **reflexivita** (= FD1), **rozšíření** (*augmentation*)
+    `X → Y ⇒ XZ → YZ` a **tranzitivita** (= FD2). Oba systémy jsou *úplné* – odvodí přesně ty FZ, které z `F` plynou.
+    Rozšíření v seznamu na slidu není, ale dá se odvodit:
+
+    | # | FZ | pravidlo | z |
+    |---|---|---|---|
+    | 1 | `X → Y` | zadaná | |
+    | 2 | `XZ → X` | FD1 | |
+    | 3 | `XZ → Y` | FD2 | 2, 1 |
+    | 4 | `XZ → Z` | FD1 | |
+    | 5 | `XZ → YZ` | FD3 | 3, 4 |
+
+    Další často používané odvozené pravidlo je **pseudotranzitivita**: `X → Y` a `WY → Z` ⇒ `WX → Z`.
+
+    Pravidlo, které **neexistuje**: *rozklad levé strany*. Z `HR → C` **nejde** odvodit `H → C` ani `R → C` – v jedné
+    místnosti je během týdne mnoho kurzů.
+
+    ### Příklad: HR a HT jsou ekvivalentní (slide 11)
+
+    `TIMETABLE(R, H, T, C, S, G)`, `F = { C → T, HR → C, HT → R, CS → G, HS → R }`.
+
+    | # | odvozená FZ | pravidlo | z |
+    |---|---|---|---|
+    | 1 | `HR → H` | FD1 | |
+    | 2 | `HT → H` | FD1 | |
+    | 3 | `HT → R` | zadaná | F |
+    | 4 | `HT → HR` | FD3 | 2, 3 |
+    | 5 | `HR → C` | zadaná | F |
+    | 6 | `C → T` | zadaná | F |
+    | 7 | `HR → T` | FD2 | 5, 6 |
+    | 8 | `HR → HT` | FD3 | 1, 7 |
+
+    `HR → HT` a `HT → HR`: dvojice jsou **funkčně ekvivalentní**, `HR ↔ HT`. Znalost hodiny a místnosti a znalost
+    hodiny a učitele jsou zaměnitelné.
+
+    ## Uzávěr množiny atributů X⁺
+
+    Odvozovat ručně FZ po FZ je pomalé. K odpovědi na „plyne `X → Y` z `F`?“ stačí spočítat **uzávěr** (*closure*)
+    `X`: množinu všech atributů, které funkčně závisejí na `X` (slide 12), značí se `X⁺`.
+
+    **Algoritmus:**
+
+    1. `X⁺ := X` (každá množina určuje sama sebe – FD1);
+    2. procházej FZ `L → P` z `F`; kdykoli je celá levá strana už v uzávěru (`L ⊆ X⁺`), přidej pravou stranu:
+       `X⁺ := X⁺ ∪ P` (to je FD2 a FD3);
+    3. opakuj krok 2, dokud průchod nic nepřidá.
+
+    **Test:** `X → Y` plyne z `F` **právě tehdy, když `Y ⊆ X⁺`**.
+
+    ### Příklad: HS⁺ v rozvrhu
+
+    | krok | použitá FZ | je levá strana v X⁺? | přidáno | X⁺ |
+    |---|---|---|---|---|
+    | start | – | – | – | `{H, S}` |
+    | 1 | `HS → R` | H, S ✓ | R | `{H, S, R}` |
+    | 2 | `HR → C` | H, R ✓ | C | `{H, S, R, C}` |
+    | 3 | `C → T` | C ✓ | T | `{H, S, R, C, T}` |
+    | 4 | `CS → G` | C, S ✓ | G | `{H, S, R, C, T, G}` |
+    | 5 | `HT → R` | ✓ | nic nového | všechny atributy – konec |
+
+    `HS⁺` obsahuje všech šest atributů, takže `HS → CTRHSG`: hodina a student určují všechno. Další uzávěry (slide 13):
+
+    | X | X⁺ | určuje X všechno? |
+    |---|---|---|
+    | `C` | `{C, T}` | ne |
+    | `HR` | `{H, R, C, T}` | ne (chybí S, G) |
+    | `HT` | `{H, T, R, C}` | ne |
+    | `CS` | `{C, S, G, T}` | ne (chybí H, R) |
+    | `HS` | `{H, S, R, C, G, T}` | **ano** |
+
+    Platí `CT → R`? `CT⁺ = {C, T}`, R v něm není – **ne**. Platí `HS → G`? G ∈ `HS⁺` – **ano**.
+
+    ## Nadklíč, klíč, klíčový atribut
+
+    Pro relaci `R(A)` a množinu `K ⊆ A` (slide 12):
+
+    - `K` je **nadklíč** (*superkey*), když `K → A`, tj. `K⁺ = A` (určuje všechny atributy);
+    - `K` je **klíč** (kandidátní klíč, *candidate key*), když je to nadklíč a **žádná vlastní podmnožina**
+      `K' ⊂ K` nadklíčem není – je **minimální**;
+    - relace může mít **víc klíčů**; jeden se vybere jako **primární klíč** (`PRIMARY KEY`), ostatní se obvykle
+      deklarují jako `UNIQUE`;
+    - atribut, který je součástí **nějakého** klíče, je **klíčový atribut** (*prime attribute*); ostatní jsou
+      **neklíčové atributy**. Normální formy toto rozlišení potřebují.
+
+    `HS` je klíčem TIMETABLE: `HS⁺` = vše a `H⁺ = {H}`, `S⁺ = {S}` – samotná část nestačí. `HSG` je nadklíč, ale ne
+    klíč (G je navíc). Minimální neznamená „nejmenší“: klíče jedné relace mohou mít různý počet atributů.
+
+    ## Hledání všech klíčů
+
+    Zkoušet všechny podmnožiny atributů je beznadějné (6 atributů = 63 podmnožin). Nejdřív atributy roztřiď podle
+    toho, kde se v `F` vyskytují:
+
+    | atribut se vyskytuje | důsledek |
+    |---|---|
+    | **jen na levých stranách** nebo **nikde** v F | nic ho neurčuje, takže je v **každém** klíči |
+    | **jen na pravých stranách** | určují ho jiné, takže není v **žádném** klíči |
+    | na obou stranách | možná – vyzkoušej |
+
+    **Postup:**
+
+    1. Dej dohromady atributy „jen vlevo / nikde“ – **jádro**. Spočítej uzávěr jádra. Jsou-li v něm všechny atributy,
+       je jádro **jediný** klíč – hotovo.
+    2. Jinak přidávej k jádru **po jednom** atribut ze skupiny „obě strany“ a počítej uzávěry. Každá množina, která dá
+       všechny atributy, je klíč.
+    3. Pak zkoušej **dvojice** (pak trojice …) ze skupiny „obě strany“, ale vynech každou množinu, která obsahuje už
+       nalezený klíč – byla by to nadklíč, ne klíč.
+
+    ### Rozvrh
+
+    `F = { C → T, HR → C, HT → R, CS → G, HS → R }`: jen vlevo – **H, S**; jen vpravo – **G**; obě strany – C, T, R.
+    Jádro `HS`, `HS⁺` = vše ⇒ **HS je jediný klíč**. Klíčové atributy H, S; neklíčové C, T, R, G.
+
+    ### Lab 8, Task 1
+
+    `R(a, b, c, d, e)`, `F = { c → de, a → c, e → a, d → b }`.
+
+    1. Jen vlevo / nikde: **žádný** → jádro je prázdné. Jen vpravo: **b** (nikdy není na levé straně) → b není
+       v žádném klíči. Obě strany: a, c, d, e.
+    2. Jednotlivé atributy:
+
+       | X | výpočet | X⁺ | klíč? |
+       |---|---|---|---|
+       | `a` | a → c, c → de, d → b | `{a, c, d, e, b}` | **ano** |
+       | `c` | c → de, e → a, d → b | `{c, d, e, a, b}` | **ano** |
+       | `d` | d → b | `{d, b}` | ne |
+       | `e` | e → a, a → c, c → de, d → b | `{e, a, c, d, b}` | **ano** |
+
+    3. Dvojice: jediná dvojice bez a, c, e by byla `bd` – ale b není v žádném klíči. Hotovo.
+
+    **Klíče: {a}, {c}, {e}.** Tvoří cyklus `a → c → e → a` (c → de dá e), takže každý z nich určuje ostatní. Klíčové
+    atributy a, c, e; neklíčové b, d.
+
+    ### Lab 8, Task 2
+
+    `R(a, b, c, d, e, f)`, `F = { f → ab, f → e, a → f }`.
+
+    1. Nikde v F: **c, d** → v každém klíči. Jen vpravo: **b, e** → v žádném klíči. Obě strany: a, f.
+    2. Jádro `cd`: `{c, d}⁺ = {c, d}` – nestačí.
+    3. Jádro + jeden atribut:
+
+       | X | výpočet | X⁺ | klíč? |
+       |---|---|---|---|
+       | `acd` | a → f, f → ab, f → e | `{a, c, d, f, b, e}` | **ano** |
+       | `cdf` | f → ab, f → e | `{c, d, f, a, b, e}` | **ano** |
+
+    **Klíče: {a, c, d} a {c, d, f}.** Slide se ptá i na to, zda je `acdf` klíč: určuje všechno, ale obsahuje klíč
+    `acd` – je to **nadklíč**, ne klíč. A `fc⁺ = {f, c, a, b, e}` neobsahuje d, takže `fc` není ani nadklíč.
+
+    ## Klíče v datech (SQL)
+
+    Klíč má jedinečné hodnoty, takže dotaz, který najde opakované hodnoty množiny atributů, najde množiny, které
+    klíčem **nejsou**:
+
+    ```sql
+    SELECT X, COUNT(*) FROM tabulka GROUP BY X HAVING COUNT(*) > 1;
+    ```
+
+    Stejně jako u FZ umějí data jen vyvracet: že teď nejsou duplicity, z `X` klíč nedělá – rozhodují FZ.
+
+boxes:
+  - type: remember
+    title: {en: "The closure algorithm", cs: "Algoritmus uzávěru"}
+    text:
+      en: |
+        1. `X⁺ := X`
+        2. for every `L → P` with `L ⊆ X⁺`: `X⁺ := X⁺ ∪ P`
+        3. repeat until nothing changes
+
+        `X → Y` follows ⇔ `Y ⊆ X⁺`. `X` is a superkey ⇔ `X⁺ = A`. A key is a minimal superkey.
+      cs: |
+        1. `X⁺ := X`
+        2. pro každou `L → P` s `L ⊆ X⁺`: `X⁺ := X⁺ ∪ P`
+        3. opakuj, dokud se nic nemění
+
+        `X → Y` plyne ⇔ `Y ⊆ X⁺`. `X` je nadklíč ⇔ `X⁺ = A`. Klíč je minimální nadklíč.
+  - type: tip
+    title: {en: "Keys quickly", cs: "Klíče rychle"}
+    text:
+      en: "Left only or nowhere → in every key. Right only → in no key. Start from the core, then add the \"both sides\" attributes one by one, then in pairs, skipping supersets of found keys."
+      cs: "Jen vlevo nebo nikde → v každém klíči. Jen vpravo → v žádném klíči. Začni jádrem, pak přidávej atributy „z obou stran“ po jednom, pak po dvojicích a vynech nadmnožiny nalezených klíčů."
+  - type: warning
+    title: {en: "Superkey is not a key", cs: "Nadklíč není klíč"}
+    text:
+      en: "Check minimality: remove each attribute of the candidate in turn and compute the closure of the rest. If some smaller set still determines everything, the candidate is only a superkey (Lab 8: `acdf` contains the key `acd`)."
+      cs: "Ověř minimalitu: postupně z kandidáta odeber každý atribut a spočítej uzávěr zbytku. Pokud nějaká menší množina pořád určuje všechno, je kandidát jen nadklíč (Lab 8: `acdf` obsahuje klíč `acd`)."
+  - type: warning
+    title: {en: "Only the right side can be split", cs: "Rozkládat jde jen pravou stranu"}
+    text:
+      en: "`X → YZ` gives `X → Y` and `X → Z`. But `XY → Z` does **not** give `X → Z`. A common mistake in derivations."
+      cs: "`X → YZ` dá `X → Y` a `X → Z`. Ale `XY → Z` **nedá** `X → Z`. Častá chyba při odvozování."
+
+examples:
+  - id: ck-key-in-data
+    doc_check: false
+    title: {en: "HS has no duplicates", cs: "HS nemá duplicity"}
+    task:
+      en: "Find the pairs (hour, student) that occur in nf_timetable more than once."
+      cs: "Najdi dvojice (hodina, student), které se v nf_timetable vyskytují víc než jednou."
+    sql: |
+      SELECT hour, student, COUNT(*) AS n
+      FROM nf_timetable
+      GROUP BY hour, student
+      HAVING COUNT(*) > 1;
+    rows: 0
+    after:
+      en: "No pair repeats – consistent with HS being the key (and it is the primary key of the table, so the database would not even allow a duplicate)."
+      cs: "Žádná dvojice se neopakuje – v souladu s tím, že HS je klíč (a je to primární klíč tabulky, takže databáze by duplicitu ani nedovolila)."
+
+  - id: ck-not-key
+    doc_check: false
+    title: {en: "HR is not a key", cs: "HR není klíč"}
+    task:
+      en: "Find the pairs (hour, room) that occur in nf_timetable more than once."
+      cs: "Najdi dvojice (hodina, místnost), které se v nf_timetable vyskytují víc než jednou."
+    sql: |
+      SELECT hour, room, COUNT(*) AS n
+      FROM nf_timetable
+      GROUP BY hour, room
+      HAVING COUNT(*) > 1
+      ORDER BY hour;
+    rows: 3
+    after:
+      en: "HR determines only C and T (`HR⁺ = {H, R, C, T}`), not the student – four students sit in S4 on Monday at 7. The data confirm what the closure says."
+      cs: "HR určuje jen C a T (`HR⁺ = {H, R, C, T}`), ne studenta – v pondělí v 7 sedí v S4 čtyři studenti. Data potvrzují, co říká uzávěr."
+
+exercises:
+  - id: ck-ex-course-student
+    doc_check: false
+    task:
+      en: "Show that CS (course, student) is not a key of nf_timetable: return the pairs (course, student) that occur more than once, with the number of rows."
+      cs: "Ukaž, že CS (kurz, student) není klíč nf_timetable: vrať dvojice (kurz, student), které se vyskytují víc než jednou, s počtem řádků."
+    solution: |
+      SELECT course, student, COUNT(*) AS n
+      FROM nf_timetable
+      GROUP BY course, student
+      HAVING COUNT(*) > 1;
+    hint:
+      en: "GROUP BY both columns, HAVING COUNT(*) > 1."
+      cs: "GROUP BY oba sloupce, HAVING COUNT(*) > 1."
+    note:
+      en: "Programming meets twice a week, so a student has two rows in it. `CS⁺ = {C, S, G, T}` – H and R are missing."
+      cs: "Programming je dvakrát týdně, takže student má v něm dva řádky. `CS⁺ = {C, S, G, T}` – chybí H a R."
+
+  - id: ck-quiz-closure
+    type: quiz
+    question:
+      en: "R(A, B, C, D, E), F = { A → B, B → C, CD → E }. What is A⁺?"
+      cs: "R(A, B, C, D, E), F = { A → B, B → C, CD → E }. Co je A⁺?"
+    multiple: false
+    options:
+      - text: {en: "{A, B, C}", cs: "{A, B, C}"}
+        correct: true
+        why: {en: "A → B adds B, B → C adds C; CD → E needs D, which is not there.", cs: "A → B přidá B, B → C přidá C; CD → E potřebuje D, které tam není."}
+      - text: {en: "{A, B}", cs: "{A, B}"}
+        why: {en: "The algorithm continues: B is in the closure now, so B → C applies.", cs: "Algoritmus pokračuje: B už je v uzávěru, takže platí i B → C."}
+      - text: {en: "{A, B, C, E}", cs: "{A, B, C, E}"}
+        why: {en: "CD → E can be used only when both C and D are in the closure.", cs: "CD → E jde použít jen tehdy, když jsou v uzávěru C i D."}
+      - text: {en: "{B, C}", cs: "{B, C}"}
+        why: {en: "The closure always contains X itself.", cs: "Uzávěr vždy obsahuje samotné X."}
+    explanation:
+      en: "A⁺ = {A} → {A, B} → {A, B, C}, then nothing more applies."
+      cs: "A⁺ = {A} → {A, B} → {A, B, C}, dál už nic nepřibude."
+
+  - id: ck-quiz-follows
+    type: quiz
+    question:
+      en: "R(A, B, C, D, E), F = { A → B, B → C, CD → E }. Which FDs follow from F?"
+      cs: "R(A, B, C, D, E), F = { A → B, B → C, CD → E }. Které FZ plynou z F?"
+    options:
+      - text: {en: "A → C", cs: "A → C"}
+        correct: true
+        why: {en: "C ∈ A⁺ = {A, B, C} (transitivity).", cs: "C ∈ A⁺ = {A, B, C} (tranzitivita)."}
+      - text: {en: "AD → E", cs: "AD → E"}
+        correct: true
+        why: {en: "AD⁺ = {A, D, B, C, E}.", cs: "AD⁺ = {A, D, B, C, E}."}
+      - text: {en: "B → E", cs: "B → E"}
+        why: {en: "B⁺ = {B, C}, D is missing for CD → E.", cs: "B⁺ = {B, C}, pro CD → E chybí D."}
+      - text: {en: "C → A", cs: "C → A"}
+        why: {en: "C⁺ = {C}; the arrows go only from A to C.", cs: "C⁺ = {C}; šipky vedou jen od A k C."}
+    explanation:
+      en: "Compute the closure of the left side and look whether the right side is in it."
+      cs: "Spočítej uzávěr levé strany a podívej se, zda je v něm pravá strana."
+
+  - id: ck-quiz-keys
+    type: quiz
+    question:
+      en: "R(A, B, C, D, E), F = { A → B, B → C, CD → E }. Which are the keys?"
+      cs: "R(A, B, C, D, E), F = { A → B, B → C, CD → E }. Které jsou klíče?"
+    options:
+      - text: {en: "{A, D}", cs: "{A, D}"}
+        correct: true
+        why: {en: "A and D are on no right side, so they are in every key; AD⁺ = all.", cs: "A a D nejsou na žádné pravé straně, takže jsou v každém klíči; AD⁺ = vše."}
+      - text: {en: "{A}", cs: "{A}"}
+        why: {en: "A⁺ = {A, B, C}; D and E are missing.", cs: "A⁺ = {A, B, C}; chybí D a E."}
+      - text: {en: "{A, C, D}", cs: "{A, C, D}"}
+        why: {en: "A superkey, but it contains the key AD – not minimal.", cs: "Nadklíč, ale obsahuje klíč AD – není minimální."}
+      - text: {en: "{C, D}", cs: "{C, D}"}
+        why: {en: "CD⁺ = {C, D, E}; A, B are missing (nothing determines A).", cs: "CD⁺ = {C, D, E}; chybí A, B (A nic neurčuje)."}
+    explanation:
+      en: "The core (left only / nowhere) is AD and its closure is everything, so AD is the only key."
+      cs: "Jádro (jen vlevo / nikde) je AD a jeho uzávěr je všechno, takže AD je jediný klíč."
+
+  - id: ck-quiz-lab8-task1
+    type: quiz
+    question:
+      en: "Lab 8, Task 1: R(a, b, c, d, e), F = { c → de, a → c, e → a, d → b }. Which are the keys?"
+      cs: "Lab 8, Task 1: R(a, b, c, d, e), F = { c → de, a → c, e → a, d → b }. Které jsou klíče?"
+    options:
+      - text: {en: "{a}", cs: "{a}"}
+        correct: true
+        why: {en: "a → c → de → b: a⁺ = all.", cs: "a → c → de → b: a⁺ = vše."}
+      - text: {en: "{c}", cs: "{c}"}
+        correct: true
+        why: {en: "c → de, e → a, d → b.", cs: "c → de, e → a, d → b."}
+      - text: {en: "{e}", cs: "{e}"}
+        correct: true
+        why: {en: "e → a and then as for a.", cs: "e → a a dál jako u a."}
+      - text: {en: "{d}", cs: "{d}"}
+        why: {en: "d⁺ = {d, b}.", cs: "d⁺ = {d, b}."}
+      - text: {en: "{b, d}", cs: "{b, d}"}
+        why: {en: "b is only on a right side, so it is in no key; and bd⁺ = {b, d}.", cs: "b je jen na pravé straně, takže není v žádném klíči; a bd⁺ = {b, d}."}
+    explanation:
+      en: "a, c, e form a cycle of dependencies – each of them determines the others, so each is a key."
+      cs: "a, c, e tvoří cyklus závislostí – každý určuje ostatní, takže každý je klíč."
+
+  - id: ck-quiz-superkey
+    type: quiz
+    question:
+      en: "Lab 8, Task 2: R(a, b, c, d, e, f), F = { f → ab, f → e, a → f }, keys acd and cdf. What is acdf?"
+      cs: "Lab 8, Task 2: R(a, b, c, d, e, f), F = { f → ab, f → e, a → f }, klíče acd a cdf. Co je acdf?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "A key", cs: "Klíč"}
+        why: {en: "It is not minimal: removing f leaves the key acd.", cs: "Není minimální: po odebrání f zbude klíč acd."}
+      - text: {en: "A superkey, but not a key", cs: "Nadklíč, ale ne klíč"}
+        correct: true
+        why: {en: "It determines everything and contains a smaller set that does too.", cs: "Určuje všechno a obsahuje menší množinu, která to dokáže také."}
+      - text: {en: "Neither – it does not determine e", cs: "Ani jedno – neurčuje e"}
+        why: {en: "f → e, so e is in the closure.", cs: "f → e, takže e v uzávěru je."}
+    explanation:
+      en: "Every superset of a key is a superkey; a key is a superkey with nothing to remove."
+      cs: "Každá nadmnožina klíče je nadklíč; klíč je nadklíč, ze kterého nejde nic odebrat."
+
+  - id: ck-quiz-rules
+    type: quiz
+    question:
+      en: "Which derivations are correct?"
+      cs: "Která odvození jsou správná?"
+    options:
+      - text: {en: "HR → CT ⇒ HR → C (FD4)", cs: "HR → CT ⇒ HR → C (FD4)"}
+        correct: true
+        why: {en: "Decomposition of the right side.", cs: "Dekompozice pravé strany."}
+      - text: {en: "HS → R, HR → C ⇒ HS → C", cs: "HS → R, HR → C ⇒ HS → C"}
+        correct: true
+        why: {en: "HS → HR (FD1 + FD3), then transitivity with HR → C. Or: C ∈ HS⁺.", cs: "HS → HR (FD1 + FD3), pak tranzitivita s HR → C. Nebo: C ∈ HS⁺."}
+      - text: {en: "HR → C ⇒ H → C", cs: "HR → C ⇒ H → C"}
+        why: {en: "The left side cannot be decomposed – the hour alone does not determine the course.", cs: "Levou stranu nejde rozložit – samotná hodina kurz neurčuje."}
+      - text: {en: "C → T ⇒ T → C", cs: "C → T ⇒ T → C"}
+        why: {en: "FDs cannot be reversed – a teacher can teach more courses.", cs: "FZ nejde obracet – učitel může učit víc kurzů."}
+    explanation:
+      en: "When unsure, compute the closure of the left side instead of looking for the right rule."
+      cs: "Když si nejsi jistý, spočítej uzávěr levé strany místo hledání správného pravidla."
+
+  - id: ck-quiz-attrs
+    type: quiz
+    question:
+      en: "In F an attribute appears only on right sides of the FDs. What follows?"
+      cs: "Atribut se v F vyskytuje jen na pravých stranách FZ. Co z toho plyne?"
+    multiple: false
+    options:
+      - text: {en: "It is in no key", cs: "Není v žádném klíči"}
+        correct: true
+        why: {en: "It is determined by other attributes, so a key containing it would not be minimal.", cs: "Určují ho jiné atributy, takže klíč, který by ho obsahoval, by nebyl minimální."}
+      - text: {en: "It is in every key", cs: "Je v každém klíči"}
+        why: {en: "That holds for attributes on no right side (left only or nowhere).", cs: "To platí pro atributy, které nejsou na žádné pravé straně (jen vlevo nebo nikde)."}
+      - text: {en: "It is a key by itself", cs: "Sám je klíčem"}
+        why: {en: "It determines nothing (it is on no left side).", cs: "Neurčuje nic (není na žádné levé straně)."}
+    explanation:
+      en: "Example: G in the timetable (CS → G) – no key contains it."
+      cs: "Příklad: G v rozvrhu (CS → G) – žádný klíč ho neobsahuje."

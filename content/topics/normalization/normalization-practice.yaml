@@ -1,0 +1,635 @@
+id: normalization-practice
+group: normalization
+title: {en: "Normalization step by step", cs: "Normalizace krok za krokem"}
+lecture: "Lecture 9; Lab 8, slide 2 (a complete example in the style of the lab)"
+dataset: normalization
+tables: [nf_orders_raw, nf_orders_flat, nf_customer, nf_order, nf_product, nf_category, nf_order_item]
+
+overview:
+  what:
+    en: "A complete solved case: orders of an e-shop exported from a spreadsheet go from one table **without 1NF** through **1NF** and **2NF** to **3NF / BCNF**. Every step: find the problem, name the FD, split the table, explain why – and check the result in SQL."
+    cs: "Celý řešený případ: objednávky e-shopu vyexportované z tabulkového procesoru projdou z jedné tabulky **bez 1NF** přes **1NF** a **2NF** do **3NF / BCNF**. V každém kroku: najdi problém, pojmenuj FZ, rozděl tabulku, zdůvodni – a výsledek zkontroluj v SQL."
+  why:
+    en: "The definitions are short, the real work is in the steps: reading FDs out of a messy table, choosing the key, moving the data. Doing it once on a realistic table makes every later normalization task routine."
+    cs: "Definice jsou krátké, skutečná práce je v krocích: vyčíst FZ z neuspořádané tabulky, zvolit klíč, přesunout data. Když to jednou uděláš na realistické tabulce, každá další úloha na normalizaci je rutina."
+  when:
+    en: "After [Functional dependencies](/topic/functional-dependencies), [Closure and keys](/topic/closure-keys) and [Normal forms](/topic/normal-forms). All tables of the example are in the database *Normalization* (prefix `nf_`), so you can query each stage."
+    cs: "Po stránkách [Funkční závislosti](/topic/functional-dependencies), [Uzávěr a klíče](/topic/closure-keys) a [Normální formy](/topic/normal-forms). Všechny tabulky příkladu jsou v databázi *Normalizace* (předpona `nf_`), takže si můžeš každou fázi dotazovat."
+
+diagrams:
+  shop-2nf:
+    notation: relational
+    caption: {en: "After step 2 (2NF): three tables", cs: "Po kroku 2 (2NF): tři tabulky"}
+    at: {order_part: [0, 0], order_item: [300, 40], product_part: [600, 0]}
+    schema: |
+      order_part(#order_no, *order_date, *email, *first_name, *last_name, city)
+      product_part(#product_code, *product_name, *category, *vat_rate, *unit_price)
+      order_item(#order_no, #product_code, *quantity)
+      order_item[order_no] ⊆ order_part[order_no]
+      order_item[product_code] ⊆ product_part[product_code]
+  shop-3nf:
+    notation: relational
+    caption: {en: "The result in 3NF (and BCNF): the tables nf_customer, nf_order, nf_order_item, nf_product, nf_category", cs: "Výsledek ve 3NF (a BCNF): tabulky nf_customer, nf_order, nf_order_item, nf_product, nf_category"}
+    at: {nf_customer: [0, 0], nf_order: [300, 0], nf_order_item: [300, 180], nf_product: [600, 180], nf_category: [900, 180]}
+    schema: |
+      nf_customer(#email, *first_name, *last_name, city)
+      nf_order(#order_no, *order_date, *email)
+      nf_category(#category, *vat_rate)
+      nf_product(#product_code, *product_name, *unit_price, *category)
+      nf_order_item(#order_no, #product_code, *quantity)
+      nf_order[email] ⊆ nf_customer[email]
+      nf_product[category] ⊆ nf_category[category]
+      nf_order_item[order_no] ⊆ nf_order[order_no]
+      nf_order_item[product_code] ⊆ nf_product[product_code]
+
+theory:
+  en: |
+    ## The assignment
+
+    A small e-shop has kept its orders in a spreadsheet. The export is the table `nf_orders_raw`:
+
+    | <u>order_no</u> | order_date | customer_name | email | city | items |
+    |---|---|---|---|---|---|
+    | 1001 | 2026-11-02 | Jan Novák | jan.novak@example.cz | Praha | Myš ×2; Klávesnice ×1 |
+    | 1002 | 2026-11-03 | Eva Malá | eva.mala@example.cz | Brno | Káva zrnková ×3 |
+    | 1003 | 2026-11-05 | Jan Novák | jan.novak@example.cz | Praha | Káva zrnková ×1; Myš ×1; Čaj zelený ×2 |
+    | 1004 | 2026-11-07 | Petr Svoboda | petr.svoboda@example.cz | Ostrava | Klávesnice ×1 |
+    | 1005 | 2026-11-08 | Eva Malá | eva.mala@example.cz | Brno | Čaj zelený ×1; Myš ×1 |
+
+    The rules of the shop (they give the FDs):
+
+    - an order has a number, one date and one customer;
+    - a customer is identified by the e-mail and has one name and one city;
+    - a product has a code, a name, a price (CZK without VAT) and belongs to one category;
+    - the VAT rate is given by the category (electronics 21 %, food 12 %);
+    - an order contains each product at most once, with a quantity.
+
+    The goal: a schema in 3NF in which every fact is stored once.
+
+    ## Step 1: into 1NF – one value in each cell
+
+    **The problem.** `items` holds a **list of nested records** (product + quantity) and `customer_name` a composite
+    value (first name + surname). Questions like "how many mice were sold" need cutting strings; the price of a product
+    is not stored at all.
+
+    **The fix.**
+
+    1. `customer_name` → `first_name`, `last_name` (a composite value → more columns);
+    2. `items` → **one row per ordered product** with the columns `product_code`, `quantity`; the order data
+       repeat in each of its rows for now;
+    3. add the data of the product from the price list: `product_name`, `category`, `vat_rate`, `unit_price`.
+
+    The result is the "flat" table `nf_orders_flat` with 12 columns and 9 rows (the first SQL example below shows it):
+
+    `nf_orders_flat(order_no, order_date, email, first_name, last_name, city, product_code, product_name, category,
+    vat_rate, unit_price, quantity)`
+
+    It is in 1NF – but full of redundancy: Jan Novák's name and city are in 5 rows, the price of a mouse in 3 rows,
+    the VAT of electronics in 5 rows.
+
+    ## Step 2: the FDs and the key
+
+    From the rules of the shop:
+
+    | rule | FD |
+    |---|---|
+    | an order has one date and one customer | `order_no → order_date, email` |
+    | a customer has one name and city | `email → first_name, last_name, city` |
+    | a product has one name, category and price | `product_code → product_name, category, unit_price` |
+    | VAT is given by the category | `category → vat_rate` |
+    | an order has each product once, with a quantity | `order_no, product_code → quantity` |
+
+    **The key** ([procedure](/topic/closure-keys)): `order_no` and `product_code` are on no right side, so they are in
+    every key. Their closure:
+
+    | step | FD used | added | closure |
+    |---|---|---|---|
+    | start | | | `{order_no, product_code}` |
+    | 1 | `order_no → order_date, email` | order_date, email | + 2 attributes |
+    | 2 | `email → first_name, last_name, city` | first_name, last_name, city | + 3 |
+    | 3 | `product_code → product_name, category, unit_price` | product_name, category, unit_price | + 3 |
+    | 4 | `category → vat_rate` | vat_rate | + 1 |
+    | 5 | `order_no, product_code → quantity` | quantity | all 12 attributes |
+
+    **The only key is `(order_no, product_code)`.** Key attributes: order_no, product_code; all others are non-key.
+
+    ## Step 3: into 2NF – remove the dependencies on a part of the key
+
+    **The problem.** Two FDs have a **part of the key** on the left side:
+
+    - `order_no → order_date, email` (and through email also first_name, last_name, city);
+    - `product_code → product_name, category, unit_price` (and through category also vat_rate).
+
+    These are partial dependencies – 2NF is violated. Consequences: a changed price of the mouse must be changed in all
+    rows with a mouse; a new product cannot be stored until somebody orders it; cancelling order 1004 deletes the only
+    record that Petr Svoboda exists.
+
+    **The fix.** Each part of the key takes **everything it determines** into its own table; the original table keeps
+    only the key and what depends on the whole key:
+
+    {{er:shop-2nf}}
+
+    Why it is lossless: `order_item` and `order_part` share `order_no`, the key of `order_part`; `order_item` and
+    `product_part` share `product_code`, the key of `product_part`.
+
+    ## Step 4: into 3NF – remove the transitive dependencies
+
+    **The problem.** Each of the new tables has a single-attribute key, so it is in 2NF, but:
+
+    - in `order_part`: `order_no → email → first_name, last_name, city` – the customer's data depend on the key only
+      through the non-key `email`. Jan Novák is still stored twice (orders 1001 and 1003);
+    - in `product_part`: `product_code → category → vat_rate` – the VAT rate of a category is stored with every product.
+      A change of the VAT of food would have to touch all food products.
+
+    **The fix.** The same recipe: `email → …` into `customer`, `category → vat_rate` into `category`. The original
+    tables keep `email` and `category` as foreign keys.
+
+    {{er:shop-3nf}}
+
+    ## Step 5: the check
+
+    | table | key | FDs inside | normal form |
+    |---|---|---|---|
+    | `nf_customer` | email | `email → first_name, last_name, city` | BCNF |
+    | `nf_order` | order_no | `order_no → order_date, email` | BCNF |
+    | `nf_category` | category | `category → vat_rate` | BCNF |
+    | `nf_product` | product_code | `product_code → product_name, unit_price, category` | BCNF |
+    | `nf_order_item` | (order_no, product_code) | `order_no, product_code → quantity` | BCNF |
+
+    - **every FD** of the assignment lies inside one table – the dependencies are preserved;
+    - every split followed an FD whose left side became a key – the decomposition is lossless (the SQL below checks it
+      on the data);
+    - every left side is a key – BCNF.
+
+    | anomaly before | after |
+    |---|---|
+    | a changed price of the mouse – 3 rows | 1 row in `nf_product` |
+    | a new VAT rate for food – 4 rows | 1 row in `nf_category` |
+    | a product that nobody has ordered yet cannot be stored | a row in `nf_product` |
+    | cancelling the only order of a customer deletes the customer | the customer stays in `nf_customer` |
+
+    ## Two things the theory does not tell you
+
+    **The price at the time of the order.** In the final schema an order item has no price; the total of an order is
+    computed from `nf_product.unit_price`. When the price of the mouse goes up, **the totals of old orders change
+    too** – an invoice must never do that. Real shops therefore store the price paid in the item:
+    `order_item(order_no, product_code, quantity, price_paid)`. That is **not redundancy**: the price paid and the
+    current price are two different facts, and `order_no, product_code → price_paid` depends on the whole key. The same
+    holds for the delivery address of an order versus the current address of the customer. Normalization removes
+    copies of the **same** fact – first decide which facts you really have.
+
+    **The natural key.** `email` is the key of the customer and is copied into `nf_order`. When a customer changes the
+    e-mail, all his orders must change too (`ON UPDATE CASCADE`, see [Foreign keys](/topic/foreign-keys)). That is why
+    tables usually get a **surrogate key** (`customer_id`) and the e-mail is just `UNIQUE`. The normal form stays the
+    same – `customer_id` and `email` are both keys.
+  cs: |
+    ## Zadání
+
+    Malý e-shop vedl objednávky v tabulkovém procesoru. Export je tabulka `nf_orders_raw`:
+
+    | <u>order_no</u> | order_date | customer_name | email | city | items |
+    |---|---|---|---|---|---|
+    | 1001 | 2026-11-02 | Jan Novák | jan.novak@example.cz | Praha | Myš ×2; Klávesnice ×1 |
+    | 1002 | 2026-11-03 | Eva Malá | eva.mala@example.cz | Brno | Káva zrnková ×3 |
+    | 1003 | 2026-11-05 | Jan Novák | jan.novak@example.cz | Praha | Káva zrnková ×1; Myš ×1; Čaj zelený ×2 |
+    | 1004 | 2026-11-07 | Petr Svoboda | petr.svoboda@example.cz | Ostrava | Klávesnice ×1 |
+    | 1005 | 2026-11-08 | Eva Malá | eva.mala@example.cz | Brno | Čaj zelený ×1; Myš ×1 |
+
+    Pravidla obchodu (dají FZ):
+
+    - objednávka má číslo, jedno datum a jednoho zákazníka;
+    - zákazník je určený e-mailem a má jedno jméno a jedno město;
+    - produkt má kód, název, cenu (Kč bez DPH) a patří do jedné kategorie;
+    - sazbu DPH určuje kategorie (elektronika 21 %, potraviny 12 %);
+    - objednávka obsahuje každý produkt nejvýš jednou, s množstvím.
+
+    Cíl: schéma ve 3NF, ve kterém je každý fakt uložený jednou.
+
+    ## Krok 1: do 1NF – v každé buňce jedna hodnota
+
+    **Problém.** `items` obsahuje **seznam vnořených záznamů** (produkt + množství) a `customer_name` složenou hodnotu
+    (jméno + příjmení). Otázky typu „kolik myší se prodalo“ vyžadují řezání řetězců; cena produktu není uložená vůbec.
+
+    **Oprava.**
+
+    1. `customer_name` → `first_name`, `last_name` (složená hodnota → víc sloupců);
+    2. `items` → **jeden řádek na objednaný produkt** se sloupci `product_code`, `quantity`; údaje objednávky se
+       zatím opakují v každém jejím řádku;
+    3. doplň údaje produktu z ceníku: `product_name`, `category`, `vat_rate`, `unit_price`.
+
+    Výsledkem je „plochá“ tabulka `nf_orders_flat` s 12 sloupci a 9 řádky (ukazuje ji první SQL příklad níže):
+
+    `nf_orders_flat(order_no, order_date, email, first_name, last_name, city, product_code, product_name, category,
+    vat_rate, unit_price, quantity)`
+
+    Je v 1NF – ale plná redundance: jméno a město Jana Nováka je v 5 řádcích, cena myši ve 3 řádcích, DPH elektroniky
+    v 5 řádcích.
+
+    ## Krok 2: FZ a klíč
+
+    Z pravidel obchodu:
+
+    | pravidlo | FZ |
+    |---|---|
+    | objednávka má jedno datum a jednoho zákazníka | `order_no → order_date, email` |
+    | zákazník má jedno jméno a město | `email → first_name, last_name, city` |
+    | produkt má jeden název, kategorii a cenu | `product_code → product_name, category, unit_price` |
+    | DPH určuje kategorie | `category → vat_rate` |
+    | objednávka má každý produkt jednou, s množstvím | `order_no, product_code → quantity` |
+
+    **Klíč** ([postup](/topic/closure-keys)): `order_no` a `product_code` nejsou na žádné pravé straně, takže jsou
+    v každém klíči. Jejich uzávěr:
+
+    | krok | použitá FZ | přidáno | uzávěr |
+    |---|---|---|---|
+    | start | | | `{order_no, product_code}` |
+    | 1 | `order_no → order_date, email` | order_date, email | + 2 atributy |
+    | 2 | `email → first_name, last_name, city` | first_name, last_name, city | + 3 |
+    | 3 | `product_code → product_name, category, unit_price` | product_name, category, unit_price | + 3 |
+    | 4 | `category → vat_rate` | vat_rate | + 1 |
+    | 5 | `order_no, product_code → quantity` | quantity | všech 12 atributů |
+
+    **Jediný klíč je `(order_no, product_code)`.** Klíčové atributy: order_no, product_code; ostatní jsou neklíčové.
+
+    ## Krok 3: do 2NF – odstraň závislosti na části klíče
+
+    **Problém.** Dvě FZ mají na levé straně **část klíče**:
+
+    - `order_no → order_date, email` (a přes email i first_name, last_name, city);
+    - `product_code → product_name, category, unit_price` (a přes category i vat_rate).
+
+    To jsou částečné závislosti – 2NF je porušená. Důsledky: změnu ceny myši je nutné provést ve všech řádcích s myší;
+    nový produkt nejde uložit, dokud si ho někdo neobjedná; zrušením objednávky 1004 zmizí jediný záznam o tom, že
+    Petr Svoboda existuje.
+
+    **Oprava.** Každá část klíče si vezme **vše, co určuje**, do vlastní tabulky; původní tabulce zůstane jen klíč
+    a to, co závisí na celém klíči:
+
+    {{er:shop-2nf}}
+
+    Proč je to bezztrátové: `order_item` a `order_part` sdílejí `order_no`, klíč `order_part`; `order_item`
+    a `product_part` sdílejí `product_code`, klíč `product_part`.
+
+    ## Krok 4: do 3NF – odstraň tranzitivní závislosti
+
+    **Problém.** Každá z nových tabulek má jednoatributový klíč, takže je ve 2NF, ale:
+
+    - v `order_part`: `order_no → email → first_name, last_name, city` – údaje zákazníka závisejí na klíči jen přes
+      neklíčový `email`. Jan Novák je pořád uložený dvakrát (objednávky 1001 a 1003);
+    - v `product_part`: `product_code → category → vat_rate` – sazba DPH kategorie je uložená u každého produktu. Změna
+      DPH potravin by musela sáhnout na všechny potraviny.
+
+    **Oprava.** Stejný recept: `email → …` do `customer`, `category → vat_rate` do `category`. Původní tabulky si
+    `email` a `category` ponechají jako cizí klíče.
+
+    {{er:shop-3nf}}
+
+    ## Krok 5: kontrola
+
+    | tabulka | klíč | FZ uvnitř | normální forma |
+    |---|---|---|---|
+    | `nf_customer` | email | `email → first_name, last_name, city` | BCNF |
+    | `nf_order` | order_no | `order_no → order_date, email` | BCNF |
+    | `nf_category` | category | `category → vat_rate` | BCNF |
+    | `nf_product` | product_code | `product_code → product_name, unit_price, category` | BCNF |
+    | `nf_order_item` | (order_no, product_code) | `order_no, product_code → quantity` | BCNF |
+
+    - **každá FZ** zadání leží uvnitř jedné tabulky – závislosti jsou zachované;
+    - každé rozdělení šlo po FZ, jejíž levá strana se stala klíčem – dekompozice je bezztrátová (SQL níže to ověří na
+      datech);
+    - každá levá strana je klíč – BCNF.
+
+    | anomálie předtím | potom |
+    |---|---|
+    | změna ceny myši – 3 řádky | 1 řádek v `nf_product` |
+    | nová sazba DPH potravin – 4 řádky | 1 řádek v `nf_category` |
+    | produkt, který si zatím nikdo neobjednal, nejde uložit | řádek v `nf_product` |
+    | zrušení jediné objednávky zákazníka smaže zákazníka | zákazník zůstane v `nf_customer` |
+
+    ## Dvě věci, které teorie neřekne
+
+    **Cena v okamžiku objednávky.** Ve výsledném schématu nemá položka objednávky cenu; součet objednávky se počítá
+    z `nf_product.unit_price`. Když myš zdraží, **změní se i součty starých objednávek** – to faktura nikdy nesmí.
+    Skutečné obchody proto ukládají zaplacenou cenu do položky: `order_item(order_no, product_code, quantity,
+    price_paid)`. To **není redundance**: zaplacená cena a aktuální cena jsou dva různé fakty a `order_no, product_code
+    → price_paid` závisí na celém klíči. Totéž platí pro doručovací adresu objednávky oproti aktuální adrese zákazníka.
+    Normalizace odstraňuje kopie **stejného** faktu – nejdřív rozhodni, které fakty opravdu máš.
+
+    **Přirozený klíč.** `email` je klíčem zákazníka a kopíruje se do `nf_order`. Když zákazník změní e-mail, musí se
+    změnit i všechny jeho objednávky (`ON UPDATE CASCADE`, viz [Cizí klíče](/topic/foreign-keys)). Proto tabulky obvykle
+    dostanou **náhradní klíč** (`customer_id`) a e-mail je jen `UNIQUE`. Normální forma zůstane stejná – `customer_id`
+    i `email` jsou klíče.
+
+boxes:
+  - type: remember
+    title: {en: "The procedure", cs: "Postup"}
+    text:
+      en: |
+        1. **1NF:** composite values → columns, lists → rows of a new table.
+        2. Write the **FDs** from the rules, find **all keys** (closure).
+        3. **2NF:** every FD with a *part of a key* on the left → a new table (left side = key), the right side leaves.
+        4. **3NF:** every FD between *non-key* attributes → the same.
+        5. **Check:** each FD inside one table, each split lossless, each left side a key (BCNF).
+      cs: |
+        1. **1NF:** složené hodnoty → sloupce, seznamy → řádky nové tabulky.
+        2. Sepiš **FZ** z pravidel, najdi **všechny klíče** (uzávěr).
+        3. **2NF:** každá FZ s *částí klíče* vlevo → nová tabulka (levá strana = klíč), pravá strana odejde.
+        4. **3NF:** každá FZ mezi *neklíčovými* atributy → totéž.
+        5. **Kontrola:** každá FZ uvnitř jedné tabulky, každé rozdělení bezztrátové, každá levá strana klíč (BCNF).
+  - type: tip
+    title: {en: "Normalization and the E-R model", cs: "Normalizace a E-R model"}
+    text:
+      en: "The five tables are exactly what a correct E-R model gives: entities Customer, Order, Product, Category and the M:N relationship Order – Product with the attribute quantity. Normalization and conceptual modelling meet in the same place – each of them checks the other."
+      cs: "Pět tabulek je přesně to, co dá správný E-R model: entity Customer, Order, Product, Category a vztah M:N Order – Product s atributem quantity. Normalizace a konceptuální modelování dojdou na stejné místo – každé kontroluje to druhé."
+
+examples:
+  - id: pr-flat
+    doc_check: false
+    title: {en: "Step 1: the table in 1NF", cs: "Krok 1: tabulka v 1NF"}
+    task:
+      en: "Show the flat table nf_orders_flat."
+      cs: "Zobraz plochou tabulku nf_orders_flat."
+    sql: SELECT * FROM nf_orders_flat ORDER BY order_no, product_code;
+    rows: 9
+    result:
+      highlight:
+        - {groups: [email], only_duplicates: true}
+      legend:
+        en: "One colour = one customer: name and city are repeated in every row of every order of the customer."
+        cs: "Jedna barva = jeden zákazník: jméno a město se opakují v každém řádku každé jeho objednávky."
+
+  - id: pr-check-fds
+    doc_check: false
+    title: {en: "Step 2: check the FDs on the data", cs: "Krok 2: ověř FZ na datech"}
+    task:
+      en: "For each FD of the assignment count the values of its left side that violate it in nf_orders_flat."
+      cs: "U každé FZ zadání spočítej hodnoty její levé strany, které ji v nf_orders_flat porušují."
+    sql: |
+      SELECT 'order_no → order_date, email' AS fd, COUNT(*) AS violations
+      FROM (SELECT order_no FROM nf_orders_flat GROUP BY order_no
+            HAVING COUNT(DISTINCT order_date) > 1 OR COUNT(DISTINCT email) > 1) v
+      UNION ALL
+      SELECT 'email → first_name, last_name, city', COUNT(*)
+      FROM (SELECT email FROM nf_orders_flat GROUP BY email
+            HAVING COUNT(DISTINCT first_name) > 1 OR COUNT(DISTINCT last_name) > 1
+                OR COUNT(DISTINCT city) > 1) v
+      UNION ALL
+      SELECT 'product_code → product_name, category, unit_price', COUNT(*)
+      FROM (SELECT product_code FROM nf_orders_flat GROUP BY product_code
+            HAVING COUNT(DISTINCT product_name) > 1 OR COUNT(DISTINCT category) > 1
+                OR COUNT(DISTINCT unit_price) > 1) v
+      UNION ALL
+      SELECT 'category → vat_rate', COUNT(*)
+      FROM (SELECT category FROM nf_orders_flat GROUP BY category
+            HAVING COUNT(DISTINCT vat_rate) > 1) v;
+    rows: 4
+    after:
+      en: "Zero everywhere: the data do not contradict the FDs. If a row showed a non-zero count, the data would contain an error (a typo in a city, two prices of one product) – or the FD would be wrong. Clean the data before the migration, otherwise `INSERT … SELECT DISTINCT` creates two rows with the same key and fails."
+      cs: "Všude nula: data FZ neodporují. Kdyby některý řádek ukázal nenulový počet, obsahovala by data chybu (překlep ve městě, dvě ceny jednoho produktu) – nebo by byla chybná FZ. Data vyčisti před migrací, jinak `INSERT … SELECT DISTINCT` vytvoří dva řádky se stejným klíčem a selže."
+
+  - id: pr-customers
+    doc_check: false
+    title: {en: "Step 4: the data of the new table", cs: "Krok 4: data nové tabulky"}
+    task:
+      en: "Compute the content of nf_customer from the flat table."
+      cs: "Spočítej obsah nf_customer z ploché tabulky."
+    source:
+      sql: SELECT email, first_name, last_name, city, order_no FROM nf_orders_flat ORDER BY email, order_no;
+      caption: {en: "Source: nf_orders_flat (some columns)", cs: "Zdroj: nf_orders_flat (některé sloupce)"}
+      highlight:
+        - {groups: [email]}
+      legend:
+        en: "One colour = one customer; DISTINCT turns each colour into one row."
+        cs: "Jedna barva = jeden zákazník; DISTINCT z každé barvy udělá jeden řádek."
+    sql: SELECT DISTINCT email, first_name, last_name, city FROM nf_orders_flat ORDER BY email;
+    result:
+      highlight:
+        - {groups: [email]}
+      legend:
+        en: "9 rows became 3 – this is what `INSERT INTO nf_customer SELECT DISTINCT …` stores (and what the table nf_customer of the database contains)."
+        cs: "Z 9 řádků jsou 3 – přesně to uloží `INSERT INTO nf_customer SELECT DISTINCT …` (a to obsahuje tabulka nf_customer databáze)."
+    layout: side-by-side
+
+  - id: pr-lossless
+    doc_check: false
+    title: {en: "Step 5: the join gives back the flat table", cs: "Krok 5: spojení vrátí plochou tabulku"}
+    task:
+      en: "Join the five normalized tables and find the rows that differ from nf_orders_flat."
+      cs: "Spoj pět normalizovaných tabulek a najdi řádky, které se liší od nf_orders_flat."
+    sql: |
+      SELECT o.order_no, o.order_date, c.email, c.first_name, c.last_name, c.city,
+             p.product_code, p.product_name, p.category, k.vat_rate, p.unit_price, i.quantity
+      FROM nf_order o
+      JOIN nf_customer   c ON c.email = o.email
+      JOIN nf_order_item i ON i.order_no = o.order_no
+      JOIN nf_product    p ON p.product_code = i.product_code
+      JOIN nf_category   k ON k.category = p.category
+      {{y|EXCEPT}}
+      SELECT * FROM nf_orders_flat;
+    rows: 0
+    after:
+      en: "Empty – and the join has 9 rows like the flat table (try it without the `EXCEPT` part). The decomposition is lossless on the data."
+      cs: "Prázdné – a spojení má 9 řádků jako plochá tabulka (zkus to bez části s `EXCEPT`). Dekompozice je na datech bezztrátová."
+
+  - id: pr-totals
+    doc_check: false
+    title: {en: "The normalized schema answers the questions", cs: "Normalizované schéma odpoví na otázky"}
+    task:
+      en: "Compute the total of each order without VAT and with VAT."
+      cs: "Spočítej součet každé objednávky bez DPH a s DPH."
+    sql: |
+      SELECT o.order_no,
+             SUM(i.quantity * p.unit_price) AS without_vat,
+             SUM(i.quantity * p.unit_price * (100 + k.vat_rate)) / 100.0 AS with_vat
+      FROM nf_order o
+      JOIN nf_order_item i ON i.order_no = o.order_no
+      JOIN nf_product    p ON p.product_code = i.product_code
+      JOIN nf_category   k ON k.category = p.category
+      GROUP BY o.order_no
+      ORDER BY o.order_no;
+    rows: 5
+    after:
+      en: "With the original text column `items` this query would be impossible in plain SQL. `100.0` makes the division decimal (an integer division would cut the hellers off)."
+      cs: "S původním textovým sloupcem `items` by tento dotaz v čistém SQL nešel. `100.0` zajistí desetinné dělení (celočíselné by uřízlo haléře)."
+
+  - id: pr-vat-change
+    doc_check: false
+    title: {en: "No more update anomaly", cs: "Anomálie aktualizace zmizela"}
+    task:
+      en: "The VAT of food changes to 15 %. Change it and list the products with their rates."
+      cs: "DPH potravin se mění na 15 %. Změň ji a vypiš produkty s jejich sazbami."
+    sql: |
+      UPDATE nf_category SET vat_rate = 15 WHERE category = 'potraviny';
+
+      SELECT p.product_name, k.category, k.vat_rate
+      FROM nf_product p JOIN nf_category k ON k.category = p.category
+      ORDER BY p.product_name;
+    result:
+      highlight:
+        - {rows: "category = 'potraviny'", color: green}
+      legend:
+        en: "Green: both food products got the new rate – one `UPDATE` of one row did it."
+        cs: "Zeleně: obě potraviny dostaly novou sazbu – stačil jeden `UPDATE` jednoho řádku."
+    after:
+      en: "In nf_orders_flat the same change means updating 4 rows and hoping no row with `potraviny` is forgotten."
+      cs: "V nf_orders_flat by stejná změna znamenala upravit 4 řádky a doufat, že se na žádný řádek s `potraviny` nezapomene."
+
+after:
+  en: "Exercises: compute the content of the new tables from the flat table, and query the normalized tables."
+  cs: "Cvičení: spočítej obsah nových tabulek z ploché tabulky a dotazuj se nad normalizovanými tabulkami."
+
+exercises:
+  - id: pr-ex-product
+    doc_check: false
+    task:
+      en: "Return the content of the table nf_product(product_code, product_name, unit_price, category) computed from nf_orders_flat – each product once."
+      cs: "Vrať obsah tabulky nf_product(product_code, product_name, unit_price, category) spočítaný z nf_orders_flat – každý produkt jednou."
+    solution: SELECT DISTINCT product_code, product_name, unit_price, category FROM nf_orders_flat;
+    hint:
+      en: "The left side of the FD product_code → … and its right side, DISTINCT."
+      cs: "Levá strana FZ product_code → … a její pravá strana, DISTINCT."
+
+  - id: pr-ex-order-item
+    doc_check: false
+    task:
+      en: "Return the content of nf_order_item(order_no, product_code, quantity) computed from nf_orders_flat."
+      cs: "Vrať obsah nf_order_item(order_no, product_code, quantity) spočítaný z nf_orders_flat."
+    solution: SELECT order_no, product_code, quantity FROM nf_orders_flat;
+    note:
+      en: "No DISTINCT is needed: (order_no, product_code) is the key of the flat table, so the rows are unique already."
+      cs: "DISTINCT není potřeba: (order_no, product_code) je klíč ploché tabulky, takže řádky už jsou jedinečné."
+
+  - id: pr-ex-vat-copies
+    doc_check: false
+    task:
+      en: "How many times is the VAT rate of each category stored in nf_orders_flat? Return category, vat_rate and the number of rows."
+      cs: "Kolikrát je v nf_orders_flat uložená sazba DPH každé kategorie? Vrať category, vat_rate a počet řádků."
+    solution: |
+      SELECT category, vat_rate, COUNT(*) AS copies
+      FROM nf_orders_flat
+      GROUP BY category, vat_rate;
+
+  - id: pr-ex-orders
+    doc_check: false
+    task:
+      en: "From the normalized tables, return every order with the name and city of the customer: order_no, order_date, first_name, last_name, city."
+      cs: "Z normalizovaných tabulek vrať každou objednávku se jménem a městem zákazníka: order_no, order_date, first_name, last_name, city."
+    solution: |
+      SELECT o.order_no, o.order_date, c.first_name, c.last_name, c.city
+      FROM nf_order o JOIN nf_customer c ON c.email = o.email;
+    hint:
+      en: "nf_order has the foreign key email."
+      cs: "nf_order má cizí klíč email."
+
+  - id: pr-ex-customer-total
+    doc_check: false
+    task:
+      en: "For each customer return the e-mail and the total of all his orders without VAT (quantity × unit_price)."
+      cs: "Pro každého zákazníka vrať e-mail a součet všech jeho objednávek bez DPH (quantity × unit_price)."
+    solution: |
+      SELECT o.email, SUM(i.quantity * p.unit_price) AS total
+      FROM nf_order o
+      JOIN nf_order_item i ON i.order_no = o.order_no
+      JOIN nf_product p ON p.product_code = i.product_code
+      GROUP BY o.email;
+    hint:
+      en: "nf_order → nf_order_item → nf_product, GROUP BY email."
+      cs: "nf_order → nf_order_item → nf_product, GROUP BY email."
+    note:
+      en: "Jan Novák 2470 CZK, Eva Malá 1340 CZK, Petr Svoboda 890 CZK."
+      cs: "Jan Novák 2470 Kč, Eva Malá 1340 Kč, Petr Svoboda 890 Kč."
+
+  - id: pr-quiz-key
+    type: quiz
+    question:
+      en: "What is the key of nf_orders_flat (one row per ordered product)?"
+      cs: "Co je klíčem nf_orders_flat (jeden řádek na objednaný produkt)?"
+    multiple: false
+    options:
+      - text: {en: "(order_no, product_code)", cs: "(order_no, product_code)"}
+        correct: true
+        why: {en: "Both are on no right side, and their closure contains all 12 attributes.", cs: "Oba nejsou na žádné pravé straně a jejich uzávěr obsahuje všech 12 atributů."}
+      - text: {en: "order_no", cs: "order_no"}
+        why: {en: "An order has more rows (more products).", cs: "Objednávka má víc řádků (víc produktů)."}
+      - text: {en: "(order_no, email, product_code)", cs: "(order_no, email, product_code)"}
+        why: {en: "A superkey – email follows from order_no.", cs: "Nadklíč – email plyne z order_no."}
+      - text: {en: "(email, product_code)", cs: "(email, product_code)"}
+        why: {en: "A customer can buy the same product in two orders (Jan Novák, mouse).", cs: "Zákazník si může stejný produkt koupit ve dvou objednávkách (Jan Novák, myš)."}
+    explanation:
+      en: "Attributes on no right side are in every key; here their closure is already everything."
+      cs: "Atributy, které nejsou na žádné pravé straně, jsou v každém klíči; tady je jejich uzávěr už všechno."
+
+  - id: pr-quiz-2nf
+    type: quiz
+    question:
+      en: "Which FDs of nf_orders_flat violate 2NF (a non-key attribute depends on a part of the key)?"
+      cs: "Které FZ v nf_orders_flat porušují 2NF (neklíčový atribut závisí na části klíče)?"
+    options:
+      - text: {en: "order_no → order_date", cs: "order_no → order_date"}
+        correct: true
+        why: {en: "order_no is a part of the key.", cs: "order_no je část klíče."}
+      - text: {en: "product_code → unit_price", cs: "product_code → unit_price"}
+        correct: true
+        why: {en: "product_code is a part of the key.", cs: "product_code je část klíče."}
+      - text: {en: "category → vat_rate", cs: "category → vat_rate"}
+        why: {en: "category is not a part of the key – a dependency between non-key attributes, it violates 3NF.", cs: "category není část klíče – závislost mezi neklíčovými atributy, porušuje 3NF."}
+      - text: {en: "order_no, product_code → quantity", cs: "order_no, product_code → quantity"}
+        why: {en: "It depends on the whole key – that is fine.", cs: "Závisí na celém klíči – to je v pořádku."}
+    explanation:
+      en: "2NF: partial dependencies. 3NF: transitive ones (email → city, category → vat_rate)."
+      cs: "2NF: částečné závislosti. 3NF: tranzitivní (email → city, category → vat_rate)."
+
+  - id: pr-quiz-3nf
+    type: quiz
+    question:
+      en: "After the 2NF step, product_part(<u>product_code</u>, product_name, category, vat_rate, unit_price) remains. What is wrong with it?"
+      cs: "Po kroku do 2NF zbyla product_part(<u>product_code</u>, product_name, category, vat_rate, unit_price). Co je na ní špatně?"
+    multiple: false
+    options:
+      - text: {en: "category → vat_rate is transitive – it violates 3NF", cs: "category → vat_rate je tranzitivní – porušuje 3NF"}
+        correct: true
+        why: {en: "product_code → category → vat_rate; the rate of a category is stored with each product.", cs: "product_code → category → vat_rate; sazba kategorie je uložená u každého produktu."}
+      - text: {en: "It violates 2NF", cs: "Porušuje 2NF"}
+        why: {en: "The key has one attribute – no partial dependency.", cs: "Klíč má jeden atribut – částečná závislost není."}
+      - text: {en: "Nothing, it is in BCNF", cs: "Nic, je v BCNF"}
+        why: {en: "category is not a superkey.", cs: "category není nadklíč."}
+    explanation:
+      en: "Fix: category(<u>category</u>, \\*vat_rate) and product(<u>product_code</u>, \\*product_name, \\*unit_price, \\*category)."
+      cs: "Oprava: category(<u>category</u>, \\*vat_rate) a product(<u>product_code</u>, \\*product_name, \\*unit_price, \\*category)."
+
+  - id: pr-quiz-price
+    type: quiz
+    question:
+      en: "Should an order item store the price paid (price_paid), when the product table has unit_price?"
+      cs: "Má položka objednávky ukládat zaplacenou cenu (price_paid), když tabulka produktů má unit_price?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "Yes – it is a different fact (the price at the time of the order), not redundancy", cs: "Ano – je to jiný fakt (cena v okamžiku objednávky), ne redundance"}
+        correct: true
+        why: {en: "order_no, product_code → price_paid depends on the whole key; the current price can change later.", cs: "order_no, product_code → price_paid závisí na celém klíči; aktuální cena se později může změnit."}
+      - text: {en: "No – it violates 3NF", cs: "Ne – porušuje 3NF"}
+        why: {en: "It would violate 3NF only if price_paid always equalled the current price (product_code → price_paid).", cs: "Porušovalo by to 3NF jen tehdy, kdyby price_paid byla vždy rovna aktuální ceně (product_code → price_paid)."}
+      - text: {en: "No – it violates 2NF", cs: "Ne – porušuje 2NF"}
+        why: {en: "The price paid depends on the order and the product together.", cs: "Zaplacená cena závisí na objednávce a produktu dohromady."}
+    explanation:
+      en: "Normal forms judge FDs. Which FDs hold is decided by the meaning of the data – a historical price is not the same fact as the current one."
+      cs: "Normální formy posuzují FZ. Které FZ platí, rozhoduje význam dat – historická cena není stejný fakt jako aktuální."
+
+  - id: pr-quiz-tables
+    type: quiz
+    question:
+      en: "Which tables does the 3NF schema of the e-shop have?"
+      cs: "Jaké tabulky má schéma e-shopu ve 3NF?"
+    multiple: false
+    options:
+      - text: {en: "customer, order, order_item, product, category", cs: "customer, order, order_item, product, category"}
+        correct: true
+        why: {en: "One table for each left side of an FD.", cs: "Jedna tabulka na každou levou stranu FZ."}
+      - text: {en: "customer, order, product", cs: "customer, order, product"}
+        why: {en: "Where would the quantity (it depends on order and product) and the VAT rate go?", cs: "Kam by šlo množství (závisí na objednávce a produktu) a sazba DPH?"}
+      - text: {en: "order, order_item, product", cs: "order, order_item, product"}
+        why: {en: "That is the 2NF schema – the transitive dependencies remain.", cs: "To je schéma ve 2NF – tranzitivní závislosti zůstaly."}
+    explanation:
+      en: "Five FDs with five different left sides → five tables."
+      cs: "Pět FZ s pěti různými levými stranami → pět tabulek."

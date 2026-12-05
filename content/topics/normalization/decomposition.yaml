@@ -1,0 +1,550 @@
+id: decomposition
+group: normalization
+title: {en: "Decomposition and synthesis", cs: "Dekompozice a syntéza"}
+lecture: "Lecture 9, slides 3, 6–7, 15, 17; Lab 8, slides 4–5"
+dataset: normalization
+tables: [nf_program, nf_timetable]
+
+overview:
+  what:
+    en: "**Decomposition** replaces a relation by several smaller ones (projections). A good decomposition is **lossless** (the join gives exactly the original data) and **preserves the dependencies** (every FD can still be checked inside one table). Two algorithms: **decomposition into BCNF** and **synthesis into 3NF**."
+    cs: "**Dekompozice** nahradí relaci několika menšími (projekcemi). Dobrá dekompozice je **bezztrátová** (spojení dá přesně původní data) a **zachovává závislosti** (každou FZ jde dál kontrolovat v jedné tabulce). Dva algoritmy: **dekompozice do BCNF** a **syntéza do 3NF**."
+  why:
+    en: "Splitting a table removes redundancy, but a careless split creates **spurious rows** when the tables are joined again, or loses a rule that only a whole table could check. The conditions on this page tell you whether a split is safe before you migrate the data."
+    cs: "Rozdělení tabulky odstraní redundanci, ale neopatrné rozdělení vytvoří při zpětném spojení **falešné řádky**, nebo ztratí pravidlo, které uměla hlídat jen celá tabulka. Podmínky na této stránce řeknou, zda je rozdělení bezpečné, ještě než data přesuneš."
+  when:
+    en: "After finding the violations of the [normal forms](/topic/normal-forms). The algorithms need [closures and keys](/topic/closure-keys). A complete practical case is on [Normalization step by step](/topic/normalization-practice)."
+    cs: "Po nalezení porušení [normálních forem](/topic/normal-forms). Algoritmy potřebují [uzávěry a klíče](/topic/closure-keys). Celý praktický případ je na stránce [Normalizace krok za krokem](/topic/normalization-practice)."
+
+theory:
+  en: |
+    ## What a decomposition is
+
+    A **decomposition** of `R(A)` is a set of relation schemas `R₁(A₁), …, Rₙ(Aₙ)` with `A₁ ∪ … ∪ Aₙ = A`; the data of
+    each `Rᵢ` are the projection of `R` on `Aᵢ` (in SQL `SELECT DISTINCT Aᵢ FROM R`). Each of the new relations gets
+    the FDs of `F` that apply to its attributes (the **projection of F**, written `Fᵢ`).
+
+    We want three properties:
+
+    1. **lossless join** – `R = R₁ ⋈ … ⋈ Rₙ` for every allowed content of `R`: the join gives back exactly the
+       original rows, no fewer and **no more**;
+    2. **dependency preservation** – every FD of `F` follows from `F₁ ∪ … ∪ Fₙ`, so it can be enforced by keys of the
+       individual tables;
+    3. the new relations are in the **target normal form** (3NF or BCNF).
+
+    Losslessness is a must. Dependency preservation is very desirable – without it some rule needs a trigger or the
+    application.
+
+    ## A lossy decomposition: spurious rows
+
+    Split PROGRAM(<u>name_c, name_m</u>, address, show_date) wrongly into `R₁(name_c, name_m)` and
+    `R₂(name_m, address, show_date)`. The common attribute is `name_m` – but a movie runs in more cinemas. The join
+    pairs every cinema of a movie with every address and date of the movie: 9 rows instead of 5, four of them
+    **spurious** (the first SQL example below). "Lossy" does not mean that rows are missing – rows are **added**, and
+    the information which of them are true is lost.
+
+    ## The condition for a lossless decomposition into two
+
+    A decomposition of `R` into `R₁(A₁)` and `R₂(A₂)` is lossless **exactly when the common attributes determine one of
+    the parts**:
+
+    `A₁ ∩ A₂ → A₁`  or  `A₁ ∩ A₂ → A₂`
+
+    (Heath's theorem), i.e. the common attributes are a **superkey of one of the new relations**. That is why the
+    normal-form recipe always works: the new table `X ∪ Y` is made from a violating FD `X → Y`, the remaining table
+    keeps `X`, the common part is `X` and `X → Y`.
+
+    | decomposition of PROGRAM | common attributes | determine a part? | lossless? |
+    |---|---|---|---|
+    | `(name_c, address)` + `(name_c, name_m, show_date)` | `name_c` | `name_c → address` ✓ | **yes** |
+    | `(name_c, name_m)` + `(name_m, address, show_date)` | `name_m` | `name_m` determines neither | **no** |
+
+    A decomposition into more relations is lossless if it arises by repeated lossless splitting into two. (For a
+    general set of relations there is the "chase" test with a table of symbols – beyond the scope of the course.)
+
+    ## Dependency preservation
+
+    Take each `Rᵢ`, write the FDs that hold among its attributes, put them together and check whether every FD of the
+    original `F` follows from them (compute its closure). If an FD has its attributes spread over several tables, only
+    a join can check it.
+
+    Example from [Normal forms](/topic/normal-forms): ENROLLMENT(student, course, teacher), `F = { student, course →
+    teacher; teacher → course }`, decomposed into BCNF as `teaches(teacher, course)` + `enrolled(student, teacher)`.
+    The projections are `{ teacher → course }` and nothing; `student, course → teacher` does not follow – the
+    dependency is **lost**.
+
+    ## Algorithm 1: decomposition into BCNF
+
+    1. If some relation `Rᵢ` is not in BCNF, take a violating FD `X → Y` (X not a superkey of `Rᵢ`). Let `Y` be
+       everything X determines in `Rᵢ`: `Y = X⁺ ∩ Aᵢ − X`.
+    2. Replace `Rᵢ` by `X ∪ Y` (the new table with the key `X`) and `Aᵢ − Y` (the rest, which keeps `X`).
+    3. Repeat until all relations are in BCNF.
+
+    Each step is lossless (the common part `X` determines `X ∪ Y`). The result is **always lossless** and in BCNF, but
+    it **may lose dependencies**.
+
+    **Lab 8, Task 2:** `R(a, b, c, d, e, f)`, `F = { f → ab, f → e, a → f }`, keys `acd`, `cdf`.
+
+    | step | relation | violating FD | X⁺ ∩ A | split into |
+    |---|---|---|---|---|
+    | 1 | `R(a, b, c, d, e, f)` | `f → abe` (f is not a superkey) | `f⁺ = {f, a, b, e}` | `R₁(f, a, b, e)`, `R₂(c, d, f)` |
+    | 2 | `R₁(f, a, b, e)` | – keys `f` and `a`, every left side is a key | | BCNF ✓ |
+    | 3 | `R₂(c, d, f)` | – no non-trivial FD | | BCNF ✓ |
+
+    ```relschema
+    r1(#f, a, b, e)
+    r2(#c, #d, #f)
+    r2[f] ⊆ r1[f]
+    ```
+
+    All three FDs live in `R₁`, so here the dependencies are preserved too. (The abstract task does not say which
+    attributes are mandatory, so there are no stars.)
+
+    ## Algorithm 2: synthesis into 3NF
+
+    The synthesis builds the tables directly from the FDs and guarantees **all three** properties: 3NF, lossless,
+    dependency preserving.
+
+    1. **Minimal cover** of `F`:
+       - split the right sides into single attributes;
+       - remove **redundant attributes on the left**: in `XB → A`, `B` is redundant if `A ∈ X⁺` (then use `X → A`);
+       - remove **redundant FDs**: `X → A` is redundant if `A ∈ X⁺` computed **without** this FD.
+    2. For each left side `X` create a relation `X ∪ {all A with X → A}`; `X` is its key.
+    3. If no relation contains a key of `R`, add one relation consisting of a key.
+    4. Remove relations contained in another one.
+
+    ### The timetable (slides 6–7)
+
+    `F = { C → T, HR → C, HT → R, CS → G, HS → R }`, key `HS`.
+
+    1. The right sides are single. Left sides: in `HR → C` neither `H⁺ = {H}` nor `R⁺ = {R}` contains C; the same for
+       the others – no redundant attribute. Redundant FDs: removing any of them, its right side disappears from the
+       closure of its left side (e.g. without `C → T`: `C⁺ = {C}`) – none is redundant.
+    2. Relations: `CT`, `HRC`, `HTR`, `CSG`, `HSR`.
+    3. `HSR` contains the key `HS` – nothing to add.
+    4. No relation is inside another.
+
+    ```relschema
+    ct(#c, *t)
+    hrc(#h, #r, *c)
+    htr(#h, #t, *r)
+    csg(#c, #s, g)
+    hsr(#h, #s, *r)
+    ```
+
+    (Each relation has more keys – `hrc` also `HC`, `htr` also `HR` – but only one can be underlined. Foreign keys are
+    left out, the point here is the split.)
+
+    ### Which of R_I – R_VII is the best? (slide 7)
+
+    The slide offers seven decompositions of `CTRHSG` and asks which is the best, without an answer. Checking each:
+
+    | | relations | lossless | preserves FDs | normal form | verdict |
+    |---|---|---|---|---|---|
+    | R_I | CT, HRC, HTR, CSG, HSR | yes | **yes** | all BCNF | **the best** – the result of the synthesis |
+    | R_II | CT, HSC, CSG, HSR | yes | no (`HR → C`, `HT → R` lost) | BCNF | two rules of the timetable cannot be checked |
+    | R_III | CT, HSR, CSG, HRC | yes | no (`HT → R`) | BCNF | a teacher could be in two rooms at once |
+    | R_IV | CT, HRC, CSG, HSC | yes | no (`HT → R`) | BCNF | the same |
+    | R_V | HRCT, CSG, HSR | yes | **yes** | HRCT only 3NF (`C → T`, C not a superkey) | a good alternative with fewer tables, some redundancy |
+    | R_VI | CT, HRC, CSG | **no** | no | – | wrong: no relation contains the key HS, which student is where at which hour is lost |
+    | R_VII | CSTHR, CSG | yes | yes | CSTHR not even 3NF | only G was moved out |
+
+    The answer: **R_I** (lossless, preserves all FDs, BCNF). If fewer tables matter more than the last bit of
+    redundancy, R_V (3NF).
+
+    ### Lab 8, Task 1 by synthesis
+
+    `F = { c → de, a → c, e → a, d → b }` → minimal cover `c → d, c → e, a → c, e → a, d → b` (nothing redundant).
+    Relations by left sides: `cde`, `ac`, `ae`, `db`; the key `a` is in `ac`. That is four relations – correct, but
+    `a`, `c`, `e` are **equivalent** (each determines the others), so the relations with these left sides may be
+    merged into one: `R₁(a, c, d, e)` + `R₂(d, b)` – exactly the solution of Lab 8.
+
+    ## In SQL
+
+    Migrating to the decomposed schema is `CREATE TABLE` + `INSERT … SELECT DISTINCT` (examples on
+    [Normal forms](/topic/normal-forms)). Before dropping the old table, verify the losslessness on the data: the
+    join of the new tables `EXCEPT` the old table must be empty, and the numbers of rows must agree.
+  cs: |
+    ## Co je dekompozice
+
+    **Dekompozice** relace `R(A)` je množina schémat `R₁(A₁), …, Rₙ(Aₙ)` s `A₁ ∪ … ∪ Aₙ = A`; data každé `Rᵢ` jsou
+    projekcí `R` na `Aᵢ` (v SQL `SELECT DISTINCT Aᵢ FROM R`). Každá nová relace dostane ty FZ z `F`, které se týkají
+    jejích atributů (**projekce F**, značí se `Fᵢ`).
+
+    Chceme tři vlastnosti:
+
+    1. **bezztrátové spojení** (*lossless join*) – `R = R₁ ⋈ … ⋈ Rₙ` pro každý dovolený obsah `R`: spojení vrátí
+       přesně původní řádky, ani méně, ani **víc**;
+    2. **zachování závislostí** (*dependency preservation*) – každá FZ z `F` plyne z `F₁ ∪ … ∪ Fₙ`, takže ji jde
+       vynutit klíči jednotlivých tabulek;
+    3. nové relace jsou v **cílové normální formě** (3NF nebo BCNF).
+
+    Bezztrátovost je nutnost. Zachování závislostí je velmi žádoucí – bez něj potřebuje některé pravidlo trigger nebo
+    aplikaci.
+
+    ## Ztrátová dekompozice: falešné řádky
+
+    Rozdělme PROGRAM(<u>name_c, name_m</u>, address, show_date) chybně na `R₁(name_c, name_m)` a
+    `R₂(name_m, address, show_date)`. Společný atribut je `name_m` – jenže film běží ve víc kinech. Spojení spáruje
+    každé kino filmu s každou adresou a datem filmu: 9 řádků místo 5, čtyři z nich **falešné** (*spurious tuples*,
+    první SQL příklad níže). „Ztrátová“ neznamená, že řádky chybějí – řádky **přibudou** a ztratí se informace, které
+    z nich jsou pravdivé.
+
+    ## Podmínka bezztrátové dekompozice na dvě relace
+
+    Dekompozice `R` na `R₁(A₁)` a `R₂(A₂)` je bezztrátová **právě tehdy, když společné atributy určují jednu z částí**:
+
+    `A₁ ∩ A₂ → A₁`  nebo  `A₁ ∩ A₂ → A₂`
+
+    (Heathova věta), tj. společné atributy jsou **nadklíčem jedné z nových relací**. Proto recept z normálních forem
+    vždy funguje: nová tabulka `X ∪ Y` vznikne z porušující FZ `X → Y`, zbylá tabulka si ponechá `X`, společná část
+    je `X` a `X → Y`.
+
+    | dekompozice PROGRAM | společné atributy | určují jednu část? | bezztrátová? |
+    |---|---|---|---|
+    | `(name_c, address)` + `(name_c, name_m, show_date)` | `name_c` | `name_c → address` ✓ | **ano** |
+    | `(name_c, name_m)` + `(name_m, address, show_date)` | `name_m` | `name_m` neurčuje žádnou | **ne** |
+
+    Dekompozice na víc relací je bezztrátová, pokud vznikne opakovaným bezztrátovým rozdělením na dvě. (Pro obecnou
+    množinu relací existuje test „chase“ s tabulkou symbolů – nad rámec předmětu.)
+
+    ## Zachování závislostí
+
+    Vezmi každou `Rᵢ`, sepiš FZ, které platí mezi jejími atributy, dej je dohromady a ověř, zda z nich plyne každá FZ
+    původní `F` (spočítej uzávěr). Má-li FZ atributy rozházené do víc tabulek, zkontroluje ji jen spojení.
+
+    Příklad ze stránky [Normální formy](/topic/normal-forms): ENROLLMENT(student, course, teacher), `F = { student,
+    course → teacher; teacher → course }`, rozložená do BCNF na `teaches(teacher, course)` + `enrolled(student,
+    teacher)`. Projekce jsou `{ teacher → course }` a nic; `student, course → teacher` z nich neplyne – závislost se
+    **ztratila**.
+
+    ## Algoritmus 1: dekompozice do BCNF
+
+    1. Není-li některá relace `Rᵢ` v BCNF, vezmi porušující FZ `X → Y` (X není nadklíč `Rᵢ`). Za `Y` vezmi vše, co X
+       v `Rᵢ` určuje: `Y = X⁺ ∩ Aᵢ − X`.
+    2. Nahraď `Rᵢ` relacemi `X ∪ Y` (nová tabulka s klíčem `X`) a `Aᵢ − Y` (zbytek, který si ponechá `X`).
+    3. Opakuj, dokud nejsou všechny relace v BCNF.
+
+    Každý krok je bezztrátový (společná část `X` určuje `X ∪ Y`). Výsledek je **vždy bezztrátový** a v BCNF, ale
+    **může ztratit závislosti**.
+
+    **Lab 8, Task 2:** `R(a, b, c, d, e, f)`, `F = { f → ab, f → e, a → f }`, klíče `acd`, `cdf`.
+
+    | krok | relace | porušující FZ | X⁺ ∩ A | rozdělení na |
+    |---|---|---|---|---|
+    | 1 | `R(a, b, c, d, e, f)` | `f → abe` (f není nadklíč) | `f⁺ = {f, a, b, e}` | `R₁(f, a, b, e)`, `R₂(c, d, f)` |
+    | 2 | `R₁(f, a, b, e)` | – klíče `f` a `a`, každá levá strana je klíč | | BCNF ✓ |
+    | 3 | `R₂(c, d, f)` | – žádná netriviální FZ | | BCNF ✓ |
+
+    ```relschema
+    r1(#f, a, b, e)
+    r2(#c, #d, #f)
+    r2[f] ⊆ r1[f]
+    ```
+
+    Všechny tři FZ žijí v `R₁`, takže tady se závislosti i zachovaly. (Abstraktní zadání neříká, které atributy jsou
+    povinné, proto nejsou hvězdičky.)
+
+    ## Algoritmus 2: syntéza do 3NF
+
+    Syntéza staví tabulky přímo z FZ a zaručí **všechny tři** vlastnosti: 3NF, bezztrátovost, zachování závislostí.
+
+    1. **Minimální pokrytí** `F`:
+       - rozlož pravé strany na jednotlivé atributy;
+       - odstraň **nadbytečné atributy vlevo**: v `XB → A` je `B` nadbytečný, když `A ∈ X⁺` (pak použij `X → A`);
+       - odstraň **nadbytečné FZ**: `X → A` je nadbytečná, když `A ∈ X⁺` spočítaném **bez** této FZ.
+    2. Pro každou levou stranu `X` vytvoř relaci `X ∪ {všechna A s X → A}`; `X` je jejím klíčem.
+    3. Pokud žádná relace neobsahuje klíč `R`, přidej relaci tvořenou klíčem.
+    4. Odstraň relace obsažené v jiné relaci.
+
+    ### Rozvrh (slide 6–7)
+
+    `F = { C → T, HR → C, HT → R, CS → G, HS → R }`, klíč `HS`.
+
+    1. Pravé strany jsou jednoduché. Levé strany: v `HR → C` ani `H⁺ = {H}`, ani `R⁺ = {R}` neobsahuje C; stejně
+       u ostatních – žádný nadbytečný atribut. Nadbytečné FZ: po odebrání kterékoli zmizí její pravá strana z uzávěru
+       levé strany (např. bez `C → T`: `C⁺ = {C}`) – žádná není nadbytečná.
+    2. Relace: `CT`, `HRC`, `HTR`, `CSG`, `HSR`.
+    3. `HSR` obsahuje klíč `HS` – nic se nepřidává.
+    4. Žádná relace není uvnitř jiné.
+
+    ```relschema
+    ct(#c, *t)
+    hrc(#h, #r, *c)
+    htr(#h, #t, *r)
+    csg(#c, #s, g)
+    hsr(#h, #s, *r)
+    ```
+
+    (Každá relace má víc klíčů – `hrc` i `HC`, `htr` i `HR` – ale podtrhnout jde jen jeden. Cizí klíče jsou vynechané,
+    jde tu o rozdělení.)
+
+    ### Který z návrhů R_I – R_VII je nejlepší? (slide 7)
+
+    Slide nabízí sedm dekompozic `CTRHSG` a ptá se, která je nejlepší, odpověď nedává. Kontrola každé:
+
+    | | relace | bezztrátová | zachová FZ | normální forma | verdikt |
+    |---|---|---|---|---|---|
+    | R_I | CT, HRC, HTR, CSG, HSR | ano | **ano** | všechny BCNF | **nejlepší** – výsledek syntézy |
+    | R_II | CT, HSC, CSG, HSR | ano | ne (ztratí `HR → C`, `HT → R`) | BCNF | dvě pravidla rozvrhu nejde hlídat |
+    | R_III | CT, HSR, CSG, HRC | ano | ne (`HT → R`) | BCNF | učitel by mohl být ve dvou místnostech najednou |
+    | R_IV | CT, HRC, CSG, HSC | ano | ne (`HT → R`) | BCNF | totéž |
+    | R_V | HRCT, CSG, HSR | ano | **ano** | HRCT jen 3NF (`C → T`, C není nadklíč) | dobrá alternativa s méně tabulkami, trochu redundance |
+    | R_VI | CT, HRC, CSG | **ne** | ne | – | chybná: žádná relace neobsahuje klíč HS, ztratí se, který student je kde v kterou hodinu |
+    | R_VII | CSTHR, CSG | ano | ano | CSTHR není ani ve 3NF | vyčlenila jen G |
+
+    Odpověď: **R_I** (bezztrátová, zachová všechny FZ, BCNF). Když je méně tabulek důležitější než poslední kousek
+    redundance, pak R_V (3NF).
+
+    ### Lab 8, Task 1 syntézou
+
+    `F = { c → de, a → c, e → a, d → b }` → minimální pokrytí `c → d, c → e, a → c, e → a, d → b` (nic nadbytečného).
+    Relace podle levých stran: `cde`, `ac`, `ae`, `db`; klíč `a` je v `ac`. To jsou čtyři relace – správně, ale
+    `a`, `c`, `e` jsou **ekvivalentní** (každý určuje ostatní), takže relace s těmito levými stranami jde sloučit do
+    jedné: `R₁(a, c, d, e)` + `R₂(d, b)` – přesně řešení z Lab 8.
+
+    ## V SQL
+
+    Přechod na rozložené schéma je `CREATE TABLE` + `INSERT … SELECT DISTINCT` (příklady na stránce
+    [Normální formy](/topic/normal-forms)). Před smazáním staré tabulky ověř bezztrátovost na datech: spojení nových
+    tabulek `EXCEPT` stará tabulka musí být prázdné a počty řádků musí souhlasit.
+
+boxes:
+  - type: remember
+    title: {en: "Lossless into two", cs: "Bezztrátově na dvě"}
+    text:
+      en: "`R₁ ∩ R₂ → R₁` or `R₁ ∩ R₂ → R₂`: the common attributes are a superkey of one part. Splitting by a FD `X → Y` into `XY` and `R − Y` is always lossless."
+      cs: "`R₁ ∩ R₂ → R₁` nebo `R₁ ∩ R₂ → R₂`: společné atributy jsou nadklíčem jedné části. Rozdělení podle FZ `X → Y` na `XY` a `R − Y` je vždy bezztrátové."
+  - type: remember
+    title: {en: "Two algorithms", cs: "Dva algoritmy"}
+    text:
+      en: |
+        | | lossless | preserves FDs | result |
+        |---|---|---|---|
+        | decomposition into BCNF | always | not always | BCNF |
+        | synthesis into 3NF | always | always | 3NF (often BCNF) |
+      cs: |
+        | | bezztrátová | zachová FZ | výsledek |
+        |---|---|---|---|
+        | dekompozice do BCNF | vždy | ne vždy | BCNF |
+        | syntéza do 3NF | vždy | vždy | 3NF (často BCNF) |
+  - type: warning
+    title: {en: "Data that happen to join correctly", cs: "Data, která se náhodou spojí správně"}
+    text:
+      en: "Losslessness is about **all** allowed data. R_VI of the timetable joins back to exactly 8 rows on the sample data – only because every student attends all hours of his course. One student skipping the Tuesday lesson would produce a spurious row. Decide by the FDs, test with the data."
+      cs: "Bezztrátovost se týká **všech** dovolených dat. R_VI z rozvrhu se na ukázkových datech spojí přesně na 8 řádků – jen proto, že každý student chodí na všechny hodiny svého kurzu. Jediný student, který vynechá úterní hodinu, by vytvořil falešný řádek. Rozhoduj podle FZ, data použij jako test."
+
+examples:
+  - id: dec-lossy
+    doc_check: false
+    title: {en: "A lossy decomposition: spurious rows", cs: "Ztrátová dekompozice: falešné řádky"}
+    task:
+      en: "Split nf_program into (name_c, name_m) and (name_m, address, show_date), join the parts back over name_m and mark the rows that are not in the original."
+      cs: "Rozděl nf_program na (name_c, name_m) a (name_m, address, show_date), spoj části zpět přes name_m a označ řádky, které v originálu nejsou."
+    sql: |
+      WITH r1 AS (SELECT DISTINCT name_c, name_m FROM nf_program),
+           r2 AS (SELECT DISTINCT name_m, address, show_date FROM nf_program)
+      SELECT r1.name_c, r1.name_m, r2.address, r2.show_date,
+             CASE WHEN EXISTS (SELECT 1 FROM nf_program p
+                               WHERE p.name_c = r1.name_c AND p.name_m = r1.name_m
+                                 AND p.address = r2.address AND p.show_date = r2.show_date)
+                  THEN 1 ELSE 0 END AS in_original
+      FROM r1 JOIN r2 ON {{r|r2.name_m = r1.name_m}}
+      ORDER BY r1.name_m, r1.name_c;
+    rows: 9
+    result:
+      highlight:
+        - {rows: "in_original = 0", color: red}
+      legend:
+        en: "Red: spurious rows – Blaník at Starostrašnická 3, Mír at Václavské nám. 4 … They come from joining over name_m, which determines nothing."
+        cs: "Červeně: falešné řádky – Blaník ve Starostrašnické 3, Mír na Václavském nám. 4 … Vznikly spojením přes name_m, které nic neurčuje."
+    after:
+      en: "9 rows instead of 5. Looking at the result alone, nobody can tell which address belongs to which cinema – the information is lost."
+      cs: "9 řádků místo 5. Jen z výsledku nikdo nepozná, která adresa patří ke kterému kinu – informace je ztracená."
+
+  - id: dec-count
+    doc_check: false
+    title: {en: "Counting rows: lossless vs. lossy", cs: "Počet řádků: bezztrátová × ztrátová"}
+    task:
+      en: "Compare the number of rows of nf_program with the joins of the good decomposition (over name_c) and of the bad one (over name_m)."
+      cs: "Porovnej počet řádků nf_program se spojením dobré dekompozice (přes name_c) a špatné (přes name_m)."
+    sql: |
+      WITH good1 AS (SELECT DISTINCT name_c, address FROM nf_program),
+           good2 AS (SELECT DISTINCT name_c, name_m, show_date FROM nf_program),
+           bad1  AS (SELECT DISTINCT name_c, name_m FROM nf_program),
+           bad2  AS (SELECT DISTINCT name_m, address, show_date FROM nf_program)
+      SELECT (SELECT COUNT(*) FROM nf_program) AS original,
+             (SELECT COUNT(*) FROM good1 JOIN good2 ON good2.name_c = good1.name_c) AS lossless_join,
+             (SELECT COUNT(*) FROM bad1 JOIN bad2 ON bad2.name_m = bad1.name_m) AS lossy_join;
+    result:
+      highlight:
+        - {cells: {column: lossy_join, color: red}}
+      legend:
+        en: "Red: the lossy join has more rows than the original."
+        cs: "Červeně: ztrátové spojení má víc řádků než originál."
+    after:
+      en: "A quick test before a migration. Equal counts are not a proof (the rows could differ) – combine it with `EXCEPT` as on [Normal forms](/topic/normal-forms)."
+      cs: "Rychlý test před migrací. Stejné počty nejsou důkaz (řádky se mohou lišit) – zkombinuj ho s `EXCEPT` jako na stránce [Normální formy](/topic/normal-forms)."
+
+  - id: dec-timetable
+    doc_check: false
+    title: {en: "R_I joins back to the timetable", cs: "R_I se spojí zpět na rozvrh"}
+    task:
+      en: "Simulate the relations HSR, HRC, CT and CSG of the decomposition R_I by subqueries and join them back into the timetable."
+      cs: "Nasimuluj relace HSR, HRC, CT a CSG dekompozice R_I poddotazy a spoj je zpět do rozvrhu."
+    sql: |
+      WITH hsr AS (SELECT DISTINCT hour, student, room FROM nf_timetable),
+           hrc AS (SELECT DISTINCT hour, room, course FROM nf_timetable),
+           ct  AS (SELECT DISTINCT course, teacher FROM nf_timetable),
+           csg AS (SELECT DISTINCT course, student, grade FROM nf_timetable)
+      SELECT hrc.course, ct.teacher, hsr.room, hsr.hour, hsr.student, csg.grade
+      FROM hsr
+      JOIN hrc ON hrc.hour = hsr.hour AND hrc.room = hsr.room
+      JOIN ct  ON ct.course = hrc.course
+      JOIN csg ON csg.course = hrc.course AND csg.student = hsr.student
+      ORDER BY hsr.hour, hsr.student;
+    rows: 8
+    after:
+      en: "Start from HSR, which contains the key: hour + student → room, room + hour → course, course → teacher, course + student → grade. Every join follows an FD, so no spurious row can appear. HTR is not needed for the join – it is in R_I to enforce `HT → R`."
+      cs: "Začni od HSR, která obsahuje klíč: hodina + student → místnost, místnost + hodina → kurz, kurz → učitel, kurz + student → známka. Každé spojení jde po FZ, takže falešný řádek vzniknout nemůže. HTR ke spojení potřeba není – v R_I je kvůli vynucení `HT → R`."
+
+exercises:
+  - id: dec-ex-lossy-count
+    doc_check: false
+    task:
+      en: "Join the projections (name_c, name_m) and (name_m, show_date) of nf_program over name_m (simulate them by WITH) and return the rows name_c, name_m, show_date of the join."
+      cs: "Spoj projekce (name_c, name_m) a (name_m, show_date) z nf_program přes name_m (nasimuluj je pomocí WITH) a vrať řádky name_c, name_m, show_date spojení."
+    solution: |
+      WITH r1 AS (SELECT DISTINCT name_c, name_m FROM nf_program),
+           r2 AS (SELECT DISTINCT name_m, show_date FROM nf_program)
+      SELECT r1.name_c, r1.name_m, r2.show_date
+      FROM r1 JOIN r2 ON r2.name_m = r1.name_m;
+    hint:
+      en: "Two CTEs, JOIN on name_m. Expect more rows than nf_program has."
+      cs: "Dva poddotazy ve WITH, JOIN přes name_m. Čekej víc řádků, než má nf_program."
+    note:
+      en: "9 rows: Top gun and Kmotr get the dates of both cinemas. The decomposition is lossy – name_m does not determine the date."
+      cs: "9 řádků: Top gun i Kmotr dostanou data obou kin. Dekompozice je ztrátová – name_m datum neurčuje."
+
+  - id: dec-ex-movie-back
+    doc_check: false
+    task:
+      en: "Join the projections (name_m, actor, year) and (actor, nationality) of nf_movie back over actor and return all four columns."
+      cs: "Spoj projekce (name_m, actor, year) a (actor, nationality) z nf_movie zpět přes actor a vrať všechny čtyři sloupce."
+    solution: |
+      WITH m AS (SELECT DISTINCT name_m, actor, year FROM nf_movie),
+           a AS (SELECT DISTINCT actor, nationality FROM nf_movie)
+      SELECT m.name_m, m.actor, a.nationality, m.year
+      FROM m JOIN a ON a.actor = m.actor;
+    note:
+      en: "5 rows, the original table: the common attribute actor determines nationality, so the decomposition is lossless."
+      cs: "5 řádků, původní tabulka: společný atribut actor určuje nationality, takže dekompozice je bezztrátová."
+
+  - id: dec-quiz-lossless
+    type: quiz
+    question:
+      en: "R(A, B, C), F = { A → B }. Which decompositions are lossless?"
+      cs: "R(A, B, C), F = { A → B }. Které dekompozice jsou bezztrátové?"
+    options:
+      - text: {en: "R₁(A, B), R₂(A, C)", cs: "R₁(A, B), R₂(A, C)"}
+        correct: true
+        why: {en: "The common A determines R₁ (A → B).", cs: "Společné A určuje R₁ (A → B)."}
+      - text: {en: "R₁(A, B), R₂(B, C)", cs: "R₁(A, B), R₂(B, C)"}
+        why: {en: "The common B determines nothing – spurious rows are possible.", cs: "Společné B neurčuje nic – mohou vzniknout falešné řádky."}
+      - text: {en: "R₁(A, C), R₂(B, C)", cs: "R₁(A, C), R₂(B, C)"}
+        why: {en: "The common C determines nothing.", cs: "Společné C neurčuje nic."}
+    explanation:
+      en: "A decomposition into two is lossless ⇔ R₁ ∩ R₂ → R₁ or R₁ ∩ R₂ → R₂."
+      cs: "Dekompozice na dvě je bezztrátová ⇔ R₁ ∩ R₂ → R₁ nebo R₁ ∩ R₂ → R₂."
+
+  - id: dec-quiz-spurious
+    type: quiz
+    question:
+      en: "What happens when you join the relations of a lossy decomposition?"
+      cs: "Co se stane, když spojíš relace ztrátové dekompozice?"
+    multiple: false
+    options:
+      - text: {en: "Rows appear that were not in the original (spurious rows)", cs: "Objeví se řádky, které v originálu nebyly (falešné řádky)"}
+        correct: true
+        why: {en: "The join pairs values that never belonged together.", cs: "Spojení spáruje hodnoty, které k sobě nikdy nepatřily."}
+      - text: {en: "Some rows of the original are missing", cs: "Některé řádky originálu chybějí"}
+        why: {en: "The join of projections always contains all original rows; the problem is the extra ones.", cs: "Spojení projekcí vždy obsahuje všechny původní řádky; problém jsou ty navíc."}
+      - text: {en: "The database refuses the join", cs: "Databáze spojení odmítne"}
+        why: {en: "SQL joins anything; it does not know the FDs.", cs: "SQL spojí cokoli; FZ nezná."}
+    explanation:
+      en: "\"Lossy\" = the information which combinations are true is lost."
+      cs: "„Ztrátová“ = ztratí se informace, které kombinace jsou pravdivé."
+
+  - id: dec-quiz-preserve
+    type: quiz
+    question:
+      en: "ENROLLMENT(student, course, teacher), F = { student, course → teacher; teacher → course } is decomposed into teaches(teacher, course) and enrolled(student, teacher). Which FD is lost?"
+      cs: "ENROLLMENT(student, course, teacher), F = { student, course → teacher; teacher → course } je rozložená na teaches(teacher, course) a enrolled(student, teacher). Která FZ se ztratí?"
+    multiple: false
+    options:
+      - text: {en: "student, course → teacher", cs: "student, course → teacher"}
+        correct: true
+        why: {en: "No table contains student, course and teacher together.", cs: "Žádná tabulka neobsahuje student, course a teacher dohromady."}
+      - text: {en: "teacher → course", cs: "teacher → course"}
+        why: {en: "It is the key of teaches.", cs: "Je to klíč tabulky teaches."}
+      - text: {en: "None", cs: "Žádná"}
+        why: {en: "From { teacher → course } alone, student, course → teacher does not follow.", cs: "Ze samotné { teacher → course } student, course → teacher neplyne."}
+    explanation:
+      en: "Decomposition into BCNF is lossless, but it may lose dependencies; synthesis into 3NF never does."
+      cs: "Dekompozice do BCNF je bezztrátová, ale může ztratit závislosti; syntéza do 3NF nikdy."
+
+  - id: dec-quiz-algorithms
+    type: quiz
+    question:
+      en: "What does the synthesis into 3NF guarantee?"
+      cs: "Co zaručuje syntéza do 3NF?"
+    options:
+      - text: {en: "Lossless join", cs: "Bezztrátové spojení"}
+        correct: true
+        why: {en: "Step 3 adds a relation with a key if needed.", cs: "Krok 3 v případě potřeby přidá relaci s klíčem."}
+      - text: {en: "Dependency preservation", cs: "Zachování závislostí"}
+        correct: true
+        why: {en: "Every FD of the minimal cover has its own relation.", cs: "Každá FZ minimálního pokrytí má vlastní relaci."}
+      - text: {en: "BCNF of all relations", cs: "BCNF všech relací"}
+        why: {en: "Only 3NF; BCNF may be impossible together with dependency preservation.", cs: "Jen 3NF; BCNF spolu se zachováním závislostí může být nemožná."}
+      - text: {en: "The smallest possible number of relations", cs: "Nejmenší možný počet relací"}
+        why: {en: "Not necessarily – Lab 8 Task 1 gives four relations that can be merged into two.", cs: "Ne nutně – Lab 8 Task 1 dá čtyři relace, které jde sloučit do dvou."}
+    explanation:
+      en: "3NF + lossless + dependency preserving is always reachable; BCNF + dependency preserving is not."
+      cs: "3NF + bezztrátovost + zachování závislostí jde dosáhnout vždy; BCNF + zachování závislostí ne."
+
+  - id: dec-quiz-cover
+    type: quiz
+    question:
+      en: "F = { A → B, AB → C }. Which step of the minimal cover applies?"
+      cs: "F = { A → B, AB → C }. Který krok minimálního pokrytí se uplatní?"
+    multiple: false
+    options:
+      - text: {en: "B is redundant in AB → C, so it becomes A → C", cs: "B je v AB → C nadbytečné, vznikne A → C"}
+        correct: true
+        why: {en: "A⁺ = {A, B, C} contains C, so A alone determines C.", cs: "A⁺ = {A, B, C} obsahuje C, takže C určuje už samotné A."}
+      - text: {en: "A → B is redundant", cs: "A → B je nadbytečná"}
+        why: {en: "Without it A⁺ = {A}; B would be lost.", cs: "Bez ní A⁺ = {A}; B by se ztratilo."}
+      - text: {en: "Nothing, F is minimal", cs: "Nic, F je minimální"}
+        why: {en: "AB → C has a redundant attribute on the left.", cs: "AB → C má nadbytečný atribut vlevo."}
+    explanation:
+      en: "Minimal cover {A → B, A → C} → one relation R(A, B, C) with the key A."
+      cs: "Minimální pokrytí {A → B, A → C} → jedna relace R(A, B, C) s klíčem A."
+
+  - id: dec-quiz-timetable
+    type: quiz
+    question:
+      en: "Why is R_VI = { CT, HRC, CSG } a wrong decomposition of TIMETABLE (key HS)?"
+      cs: "Proč je R_VI = { CT, HRC, CSG } chybná dekompozice TIMETABLE (klíč HS)?"
+    multiple: false
+    options:
+      - text: {en: "It is lossy: no relation contains H and S together", cs: "Je ztrátová: žádná relace neobsahuje H a S dohromady"}
+        correct: true
+        why: {en: "Which student is in which room at which hour can no longer be stored.", cs: "Který student je kdy v které místnosti, už nejde uložit."}
+      - text: {en: "CT is not in BCNF", cs: "CT není v BCNF"}
+        why: {en: "CT has the key C and the only FD C → T – it is in BCNF.", cs: "CT má klíč C a jedinou FZ C → T – je v BCNF."}
+      - text: {en: "It has too few relations", cs: "Má málo relací"}
+        why: {en: "The number is not the problem; the missing key is.", cs: "Počet není problém; problém je chybějící klíč."}
+    explanation:
+      en: "A decomposition must keep a relation containing a key (step 3 of the synthesis); R_I has HSR."
+      cs: "Dekompozice musí ponechat relaci obsahující klíč (krok 3 syntézy); R_I má HSR."

@@ -35,8 +35,8 @@ text jako `RA/MidTermTest.pptx`.
 | Lab 6 SQL I | 25 dotazů SQL nad databází hospital | `sql-hospital` (SQL › Procvičování) | **hotovo v tomto kroku** |
 | L6, L7, L8 | SQL | sekce SQL | hotovo |
 | Lab 7 | DDL z Data Modeleru, připojení k PostgreSQL, klienti, Mockaroo, záloha | odstavec v `er-to-relational` (praktické rady: rezervovaná slova, krátké názvy klíčů) | **hotovo (fáze 5)** |
-| Lecture 9 Normalization | návrh schématu, kvalita, FZ, odvozování (Armstrong), uzávěr, klíč, 1NF–BCNF, 4NF | `functional-dependencies`, `closure-keys`, `normal-forms`, `decomposition` | chybí (fáze 6) |
-| Lab 8 | 1NF–3NF na příkladech, Task 1 a 2 (klíče, uzávěr, 3NF) | totéž | chybí (fáze 6) |
+| Lecture 9 Normalization | návrh schématu, kvalita, FZ, odvozování (Armstrong), uzávěr, klíč, 1NF–BCNF, 4NF | `functional-dependencies`, `closure-keys`, `normal-forms`, `decomposition`, `normalization-practice` | hotovo (fáze 6) |
+| Lab 8 | 1NF–3NF na příkladech, Task 1 a 2 (klíče, uzávěr, 3NF) | totéž | hotovo (fáze 6) |
 | Lecture 10 Transactions | požadavky, transakce, hranice, stavový diagram, ACID, žurnál, obnova, checkpoint, rozvrh, ztráta aktualizace, dirty read, úrovně izolace, zamykání, legální rozvrh, deadlock, 2PL, striktní 2PL | `acid`, `schedules`, `locking`, `recovery` (+ návrh `isolation-levels`) | chybí (fáze 7) |
 | Lecture 11 Physical view | úrovně pohledu, fyzická a logická struktura Oracle, 2/vícevrstvá architektura, heap, IOT, cluster, ROWID, B-strom, B*-strom, bitmapový index, zpracování SQL (parse/bind/execute/fetch), OLTP × DSS, optimalizace | **v menu není** – návrh nové skupiny (fáze 8) | chybí (fáze 8) |
 | BIE-DBS Cookbook | seznam přednášek a labů, struktura zkoušky, body | `how-to-use` (případně odstavec o zkoušce) | stačí odkaz |
@@ -111,7 +111,7 @@ Společné pro všechny fáze:
   `constraints`, `foreign-keys`. Lab 5 Hotels a Bank jako řešené příklady. Pokud je stránka moc dlouhá,
   navrhni rozdělení na dvě.
 
-### Fáze 6 – normalizace
+### Fáze 6 – normalizace (hotovo 5. 12. 2026)
 - `functional-dependencies`, `closure-keys`, `normal-forms`, `decomposition` (L9 celá, Lab 8):
   anomálie (vložení, aktualizace, smazání) na příkladu, FZ jako IO, triviální FZ, Armstrongova pravidla
   a odvozená pravidla, uzávěr množiny atributů X⁺ (algoritmus krok po kroku), klíč, nadklíč, hledání všech
@@ -119,6 +119,13 @@ Společné pro všechny fáze:
   dekompozice bezztrátová a se zachováním závislostí, syntéza do 3NF.
   Kde to jde, ilustruj na SQL (tabulka s redundancí v Moje databáze, dotaz `GROUP BY … HAVING COUNT(DISTINCT)`
   ověří, zda FZ v datech platí).
+- Navíc (schváleno): stránka `normalization-practice` (e-shop od jedné „excelové“ tabulky přes 1NF, 2NF a 3NF,
+  u každého kroku proč, jak problém najít a jak tabulku rozdělit; migrace dat `INSERT … SELECT DISTINCT`,
+  kontrola bezztrátovosti `EXCEPT`) a ukázková databáze `normalization` (12 tabulek s prefixem `nf_`).
+- **Návrh na později (nestavět bez schválení):** nový typ cvičení `type: fd` s automatickou kontrolou – zadání
+  `R(a,b,c,…)` a množina F, student zadá uzávěr X⁺, všechny klíče nebo nejvyšší normální formu; kontrola výpočtem
+  (uzávěr, hledání klíčů a test NF jsou krátké funkce v Pythonu), vysvětlení krok po kroku jako na stránce
+  `closure-keys`. Teď to suplují kvízy s vypočtenými odpověďmi.
 
 ### Fáze 7 – transakce
 - `acid`, `schedules`, `locking`, `recovery` (L10 celá) a návrh nové stránky `isolation-levels`
@@ -233,4 +240,27 @@ Lab 5 (fáze 5):
 MidTermTest (fáze 5):
 - Slide 3: překlep „conisits_of“ v diagramu.
 
-Lecture 9 a další: doplní další fáze.
+Lecture 9 (fáze 6):
+- Slide 7: otázka „which decomposition is best“ (R_I–R_VII) nemá na slidech odpověď. V aplikaci rozbor: nejlepší je
+  R_I (3NF, bezztrátová, zachovává FZ); R_II–R_IV ztrácí FZ, R_V je ve 3NF a FZ zachová, R_VI je ztrátová, R_VII není
+  ve 3NF.
+- Slide 10: nadpis „Armstrong's axioms“, ale vypsaná pravidla FD1–FD4 (triviální, tranzitivita, kompozice,
+  dekompozice) jsou jiný úplný systém; klasické Armstrongovy axiomy jsou reflexivita, rozšíření (augmentation),
+  tranzitivita. V aplikaci oba systémy s odvozením.
+- Slide 18: příklad kina je označený jako tranzitivní závislost, ale jde o částečnou závislost na části klíče
+  (porušení 2NF, ne 3NF); slide míchá 2NF a 3NF.
+- Slide 19: definice BCNF „atributy primárního klíče musí být nezávislé“ je nepřesná (správně: levá strana každé
+  netriviální FZ je nadklíč; slide 20 to má dobře); také 3NF „neklíčové atributy jsou navzájem nezávislé“ je volné.
+- Překlepy: „leaded“ (slide 6), „Starotrašnická“ (slide 15), české „a“ v anglickém textu (slide 13), „essense“
+  (slide 15, 17).
+
+Lab 8 (fáze 6):
+- Slide 2: `Address(zip, name)` – správně `(zip, city)`; překlep „volates“. Poznámka: PSČ → obec v ČR striktně
+  neplatí (jedno PSČ může mít víc obcí), v aplikaci je to uvedené.
+- Slide 3: „Keys Laboratories“ (překlep).
+- Slide 4: „v R1 jen atribut e není klíčový“ – chyba: e je klíč (e → a, z a se odvodí zbytek), neklíčový je d.
+  V seznamu FZ relace R1 je navíc d → b, ačkoli b v R1 není.
+- Slide 5: „Calculate transitive closure for values FC+“ – nejasné zadání (míněn uzávěr množiny atributů, ne
+  tranzitivní uzávěr F).
+
+Lecture 10 a další: doplní další fáze.

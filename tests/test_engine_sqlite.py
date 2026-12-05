@@ -33,8 +33,12 @@ def test_hospital_data():
 def test_tables_and_counts(engine, sandbox):
     info = {t.name: t for t in engine.tables(sandbox)}
     assert set(info) == {"cinema", "movie", "customer", "employee", "actor", "copy", "rental",
-                         "reservation", "performance", "movie_cast", "pat", "doc", "vis"}
+                         "reservation", "performance", "movie_cast", "pat", "doc", "vis",
+                         "nf_program", "nf_timetable", "nf_movie", "nf_enrollment", "nf_person_raw",
+                         "nf_orders_raw", "nf_orders_flat", "nf_customer", "nf_order", "nf_category",
+                         "nf_product", "nf_order_item"}
     assert (info["pat"].row_count, info["doc"].row_count, info["vis"].row_count) == (9, 6, 24)
+    assert (info["nf_orders_flat"].row_count, info["nf_order_item"].row_count) == (9, 9)
     assert info["movie"].row_count == 10 and info["performance"].row_count == 11
     rental = info["rental"]
     assert [c.name for c in rental.columns if c.pk] == ["copy_n", "personal_n", "customer_n"]

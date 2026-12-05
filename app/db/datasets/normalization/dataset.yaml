@@ -1,0 +1,6 @@
+# Database of the normalization pages (Lecture 9, Lab 8): badly designed tables and their decomposition.
+order: 3
+title: {en: Normalization, cs: Normalizace}
+description:
+  en: "Tables with redundancy from Lecture 9 (cinema program, timetable, movies, enrollment) and an e-shop before and after normalization (12 tables, prefix nf_)."
+  cs: "Tabulky s redundancí z Lecture 9 (program kin, rozvrh, filmy, zápis) a e-shop před normalizací a po ní (12 tabulek, předpona nf_)."

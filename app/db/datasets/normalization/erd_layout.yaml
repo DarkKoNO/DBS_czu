@@ -1,0 +1,13 @@
+# Default positions of the tables in the data model: table: [x, y] (top-left corner).
+nf_program:     [0, 0]
+nf_timetable:   [240, 0]
+nf_movie:       [480, 0]
+nf_enrollment:  [720, 0]
+nf_person_raw:  [960, 0]
+nf_orders_raw:  [0, 260]
+nf_orders_flat: [240, 260]
+nf_customer:    [0, 600]
+nf_order:       [240, 600]
+nf_order_item:  [480, 600]
+nf_product:     [720, 600]
+nf_category:    [960, 600]

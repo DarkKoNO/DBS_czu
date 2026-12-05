@@ -164,6 +164,7 @@ sections:
           - {id: closure-keys, title: {en: "Closure, keys, Armstrong's axioms", cs: "Uzávěr, klíče, Armstrongova pravidla"}}
           - {id: normal-forms, title: {en: Normal forms (1NF – BCNF), cs: Normální formy (1NF – BCNF)}}
           - {id: decomposition, title: {en: Decomposition and synthesis, cs: Dekompozice a syntéza}}
+          - {id: normalization-practice, title: {en: Normalization step by step, cs: Normalizace krok za krokem}}
       - id: tx-theory
         title: {en: Transaction theory, cs: Teorie transakcí}
         topics:

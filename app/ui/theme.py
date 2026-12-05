@@ -65,7 +65,9 @@ body.body--dark pre.sql-error { background: #3a1d1d; color: #ff9a9a; border-colo
 .hl-b { background: #DDEBF7 !important; } .hl-o { background: #FCE4D6 !important; } .hl-p { background: #E8DDF3 !important; }
 .hl-t { background: #CFEDEB !important; } .hl-gr { background: #E7E6E6 !important; } .hl-k { background: #FFE699 !important; }
 .hl-mark { border-radius: 3px; padding: 0 2px; color: #000 !important; font-weight: 600; }
-body.body--dark .hl-mark .sq-k { color: #0033B3; }
+body.body--dark .hl-mark .sq-k { color: #0033B3; } body.body--dark .hl-mark .sq-s { color: #A31515; }
+body.body--dark .hl-mark .sq-c { color: #2E7D32; } body.body--dark .hl-mark .sq-n { color: #B85C00; }
+body.body--dark .hl-mark .sq-q { color: #6A1B9A; }
 body.body--dark [class^="hl-"] td, body.body--dark td[class^="hl-"], body.body--dark tr[class^="hl-"] td { color: #111; }
 
 /* result tables */

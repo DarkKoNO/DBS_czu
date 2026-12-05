@@ -36,7 +36,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 - **výuková DB:** jen pro čtení, každý příkaz končí ROLLBACK;
 - **moje databáze:** trvalá; „Vymazat a nahrát…“ nahraje vybrané ukázkové databáze (strukturu, nebo i data);
 - **TCL:** konzole dvou relací na dočasné kopii;
-- **ukázkové databáze jako složky:** Kino (cinema), Nemocnice (hospital);
+- **ukázkové databáze jako složky:** Kino (cinema), Nemocnice (hospital), Normalizace (normalization, tabulky `nf_`);
 - **SQLite** (výchozí) a **PostgreSQL** (volitelné).
 
 **Datový model (ERD):**
@@ -94,7 +94,6 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   L11 slide 2, 5), každá s 2 příklady a 6 otázkami kvízu. Věcné nepřesnosti ve slidech jsou v
   `docs/CONTENT_PLAN.md`, kap. 5.
 - **Chybí (stav „připravuje se“)**, pořadí podle `docs/CONTENT_PLAN.md`:
-  - fáze 6: funkční závislosti, uzávěr a klíče, normální formy, dekompozice;
   - fáze 7: ACID, rozvrhy, zamykání, zotavení (+ návrh úrovní izolace);
   - fáze 8: fyzická vrstva (Lecture 11, v menu zatím není), závěrečná kontrola.
 - **Konceptuální modelování** (fáze 3, 5. 12. 2026): kreslení E-R diagramů (4 notace) a stránka `er-model`
@@ -119,7 +118,19 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   Badge–Name–Testing, Hotels, Bank; 5 příkladů, 1 cvičení SQL, 6 otázek kvízu. Každý případ: E-R diagram „před“,
   relační schéma textem i obrázkem „po“, SQL. 17 nových nálezů ve slidech (L5, Lab 5, MidTerm) je v
   `docs/CONTENT_PLAN.md`, kap. 5.
-- **Další krok:** fáze 6 (normalizace), viz `docs/NEXT_CHAT_BRIEF.md`.
+- **Normalizace** (fáze 6, 5. 12. 2026): pět stránek (schváleno, pátá navíc na přání vyučujícího).
+  `functional-dependencies`: dva přístupy k návrhu, anomálie vložení / aktualizace / smazání na tabulce PROGRAM
+  (spustitelné SQL), FZ jako IO, triviální FZ, ověření FZ v datech `GROUP BY … HAVING COUNT(DISTINCT …) > 1`.
+  `closure-keys`: Armstrongovy axiomy × pravidla FD1–FD4 ze slidů, odvození krok po kroku, algoritmus uzávěru X⁺
+  s tabulkou kroků, nadklíč, klíč, postup hledání všech klíčů, řešené Lab 8 Task 1 a 2. `normal-forms`: 1NF–BCNF,
+  u každé tabulka s porušením, jak ho poznat, oprava rozdělením (diagram relačního modelu + SQL), 4NF informativně,
+  rozhodovací tabulka. `decomposition`: ztrátová × bezztrátová (Heathova podmínka, SQL `EXCEPT`), zachování FZ,
+  algoritmus BCNF, syntéza 3NF, rozbor R_I–R_VII ze slidu 7. `normalization-practice`: e-shop z jedné tabulky
+  krok za krokem do 3NF, migrace dat a kontrola. Celkem 23 příkladů, 46 cvičení (15 SQL, 31 kvíz). Nová ukázková
+  databáze `normalization` (12 tabulek `nf_`). Opraveno: v tmavém režimu byly řetězce a čísla uvnitř zvýraznění
+  (`hl-mark`) málo čitelné (týkalo se všech stránek). 9 nových nálezů ve slidech (L9, Lab 8) je v
+  `docs/CONTENT_PLAN.md`, kap. 5. Návrh typu cvičení na FZ s automatickou kontrolou je tamtéž (kap. 4, fáze 6).
+- **Další krok:** fáze 7 (transakce), viz `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -136,7 +147,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |
-| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest, Lecture 11, Lecture 5 a Lab 5 (45 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
+| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest, Lecture 11, Lecture 5, Lab 5, Lecture 9 a Lab 8 (54 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
 | 14 | stránka `er-model` na mobilu | diagramy se zmenší na šířku stránky (čitelné přes ⤢) |
 | 15 | obrázek relačního schématu (`notation: relational`) nemá zvětšení ⤢ | na mobilu malý; tabulky jde přetáhnout |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
@@ -157,6 +168,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | teorie bez SQL: cvičení typu kvíz s vysvětlením; E-R diagramy vlastním kreslením v notaci Data Modeleru | ano |
 | doplňování obsahu po fázích, každá v novém chatu (`docs/CONTENT_PLAN.md`) | ano |
 | formát E-R diagramů v YAML a vzory; ERD v RA a SQL ve stejné notaci Data Modeleru; srovnání notací na `er-model` | ano (fáze 3) |
+| normalizace: 4 stránky podle plánu + `normalization-practice` (praktický příklad krok za krokem), ukázková DB `normalization`; typ cvičení na FZ jen jako návrh | ano (fáze 6) |
 
 ## 5. Pokrytí obsahu (výstup `tools/content_report.py`)
 
@@ -237,10 +249,11 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | SQL | Procvičování | `sql-hospital` | SQL nad databází hospital (Lab 6) | hotovo | Lab 6 | 4 | 21 |
 | SQL | Procvičování | `cheat-sheet` | Tahák | hotovo | Study material, Appendix B | 0 | 0 |
 | SQL | Procvičování | `dialects` | PostgreSQL vs Oracle vs SQLite | hotovo | Study material, Appendix B; boxes Oracle on the topic pages | 0 | 0 |
-| Pokročilé DBS | Normalizace a funkční závislosti | `functional-dependencies` | Funkční závislosti | připravuje se |  | 0 | 0 |
-| Pokročilé DBS | Normalizace a funkční závislosti | `closure-keys` | Uzávěr, klíče, Armstrongova pravidla | připravuje se |  | 0 | 0 |
-| Pokročilé DBS | Normalizace a funkční závislosti | `normal-forms` | Normální formy (1NF – BCNF) | připravuje se |  | 0 | 0 |
-| Pokročilé DBS | Normalizace a funkční závislosti | `decomposition` | Dekompozice a syntéza | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `functional-dependencies` | Funkční závislosti | hotovo | Lecture 9, slides 2–8 | 6 | 9 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `closure-keys` | Uzávěr, klíče, Armstrongova pravidla | hotovo | Lecture 9, slides 9–13; Lab 8, slides 3 and 5 | 2 | 8 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `normal-forms` | Normální formy (1NF – BCNF) | hotovo | Lecture 9, slides 14–21; Lab 8, slides 2–4 | 6 | 11 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `decomposition` | Dekompozice a syntéza | hotovo | Lecture 9, slides 3, 6–7, 15, 17; Lab 8, slides 4–5 | 3 | 8 |
+| Pokročilé DBS | Normalizace a funkční závislosti | `normalization-practice` | Normalizace krok za krokem | hotovo | Lecture 9; Lab 8, slide 2 (a complete example in the style of the lab) | 6 | 10 |
 | Pokročilé DBS | Teorie transakcí | `acid` | Vlastnosti ACID | připravuje se |  | 0 | 0 |
 | Pokročilé DBS | Teorie transakcí | `schedules` | Rozvrhy a serializovatelnost | připravuje se |  | 0 | 0 |
 | Pokročilé DBS | Teorie transakcí | `locking` | Zamykání a 2PL | připravuje se |  | 0 | 0 |
@@ -248,4 +261,4 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Nástroje | Playground | `playground` | Playground (SQL a RA) | stránka aplikace |  | 0 | 0 |
 | Nástroje | Nastavení | `settings` | Nastavení | stránka aplikace |  | 0 | 0 |
 
-Hotových stránek: 73, připravuje se: 8, stránky aplikace: 4, s chybou: 0; příkladů 303, cvičení 241.
+Hotových stránek: 78, připravuje se: 4, stránky aplikace: 4, s chybou: 0; příkladů 326, cvičení 287.
