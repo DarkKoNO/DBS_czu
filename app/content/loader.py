@@ -12,7 +12,7 @@ from typing import Any
 import yaml
 
 from .. import highlight
-from . import diagram
+from . import diagram, relschema
 from .markdown import render as render_markdown
 from ..db.engine import DATASETS, SAMPLE_TABLES
 from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, QuizOption, Section, Step,
@@ -53,7 +53,8 @@ def _visible(value: Text | None, field: str, errors: list[str]) -> Text | None:
     if not value:
         errors.append(f"field '{field}' is empty")
     for lang, text in value.items():
-        if not _TAG.sub("", render_markdown(text)).strip():
+        out = render_markdown(text)
+        if not _TAG.sub("", out).strip() and "data-model=" not in out:      # a diagram alone is visible
             errors.append(f"field '{field}' ({lang}) is empty")
     return value
 
@@ -318,6 +319,7 @@ def load_topic(path: Path, known_tables: set[str]) -> Topic:
     # conceptual diagrams first: the texts refer to them ({{er:id}}, tagged with the language here)
     diagrams = diagram.parse_all(d.get("diagrams"), topic_id, errors)
     d = {k: (v if k == "diagrams" else diagram.tag_texts(v, topic_id, set(diagrams), errors, k)) for k, v in d.items()}
+    relschema.check_texts({k: v for k, v in d.items() if k != "diagrams"}, errors)
     group = str(d.get("group") or "")
     if not group:
         errors.append("missing field 'group'")

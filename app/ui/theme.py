@@ -246,6 +246,24 @@ body.body--dark .ra-var { color: #9cc3ea; }
 .ra-steps > div { max-width: 100%; }
 
 /* ERD */
+/* relational schema in the notation of the course (app/content/relschema.py) and its picture (diagram.py) */
+.relschema { font-size: 1.02em; line-height: 1.75; margin: 6px 0 10px; padding: 6px 14px; border-left: 3px solid #2e75b6;
+  background: rgba(46,117,182,.06); border-radius: 0 6px 6px 0; width: fit-content; max-width: 100%; overflow-x: auto; }
+.relschema .rs-rel { font-weight: 700; }
+.relschema .rs-key { text-decoration: underline; text-underline-offset: 3px; }
+.relschema .rs-star { color: #c62828; font-weight: 700; }
+.relschema .rs-fkattr, .relschema .rs-fk { color: #1a4fd6; }
+.relschema .rs-gap { height: 4px; }
+.body--dark .relschema { background: rgba(127,176,255,.08); border-left-color: #7fb0ff; }
+.body--dark .relschema .rs-fkattr, .body--dark .relschema .rs-fk { color: #8db8ff; }
+.body--dark .relschema .rs-star { color: #ff8a80; }
+.rs-fig { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; margin: 6px 0 12px; }
+.rs-fig .rs-pic { flex: 1 1 340px; min-width: 0; }
+.rs-fig .relschema { flex: 0 1 auto; margin: 0; }
+.rs-fig .erd-host svg { max-height: 420px; }
+.rs-fig.rs-fig-stack { display: block; }
+.rs-fig.rs-fig-stack .relschema { margin-bottom: 8px; }
+.rs-fig.rs-fig-stack .erd-host svg { max-height: 560px; }
 .erd-host { position: relative; width: 100%; }
 .erd-host svg { display: block; width: 100%; height: auto; max-height: 520px; user-select: none; touch-action: none; }
 .tw-body .erd-host svg, .erd-editor .erd-host svg { max-height: none; }

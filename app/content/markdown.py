@@ -6,6 +6,8 @@ Extensions of normal Markdown:
 - ```sql blocks      rendered with the same SQL highlighter as the examples,
 - ```ra blocks       relational algebra with coloured operators,
 - ```rel blocks      small abstract relations side by side (R, S, a1, b1 …), see rel_block(),
+- ```relschema       a relational schema in the notation of the course: emp(#emp_id, *name), r[a] ⊆ s[b]
+                     (key underlined, see relschema.py),
 - {{er:id}}          a conceptual (E-R) diagram of the topic (the loader tags it {{er:topic/id|lang}}, see diagram.py).
 """
 from __future__ import annotations
@@ -16,7 +18,7 @@ import re
 import markdown2
 
 from ..db.engine import MARK
-from . import diagram
+from . import diagram, relschema
 
 TABLE_LINK = re.compile(r"\[\[([A-Za-z_][A-Za-z0-9_]*)\]\]")
 SQL_FENCE = re.compile(r"```sql[ \t]*\n(.*?)```", re.S | re.I)
@@ -185,6 +187,12 @@ def render(text: str | None) -> str:
 
     text = REL_FENCE.sub(keep_rel, text)
 
+    def keep_relschema(m: re.Match) -> str:
+        blocks.append(relschema.block_html(m.group(1)))
+        return f"\n\nSQLBLOCK{len(blocks) - 1}END\n\n"
+
+    text = relschema.FENCE.sub(keep_relschema, text)
+
     def keep_er(m: re.Match) -> str:
         blocks.append(diagram.diagram_html(m.group(1), m.group(2)))
         return f"\n\nSQLBLOCK{len(blocks) - 1}END\n\n"
@@ -210,6 +218,7 @@ def plain_text(text: str | None) -> str:
     if not text:
         return ""
     text = diagram.TAGGED.sub("", text)
+    text = relschema.FENCE.sub(lambda m: m.group(1).replace("#", ""), text)
     text = MARK.sub(lambda m: m.group(2), text)
     text = TABLE_LINK.sub(lambda m: m.group(1), text)
     return re.sub(r"[`*_#>|]", " ", text)

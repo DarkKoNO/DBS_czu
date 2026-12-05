@@ -14,6 +14,8 @@
  * view mode: a click on a name inserts it into the editor (stErdInsert), the ▦ icon opens the table data,
  *            a moved table is sent to the server (event erd_pos) and kept for this user
  * edit mode: the administrator's layout editor (stErdGetPos / stErdAuto)
+ * static mode: a relational schema of the content (notation: relational, app/content/diagram.py) – no database,
+ *              tables can be moved, nothing is clicked, highlighted or saved; a column may have uq (UNIQUE, mark U)
  */
 (function () {
   const G = { bw: 175, hh: 21, rh: 16, icon: 18 };
@@ -31,7 +33,7 @@
     if (tables.join() === active.join()) return;
     active = tables;
     document.querySelectorAll('.erd-host').forEach(h => {
-      if (h._model && h._model.mode !== 'edit') { h._model.hl = active.slice(); render(h); }
+      if (h._model && h._model.mode === 'view') { h._model.hl = active.slice(); render(h); }
     });
   }
   ['focusin', 'pointerdown'].forEach(t => document.addEventListener(t, editorActivated, true));
@@ -39,7 +41,7 @@
   window.stErdSetActive = function (tables) {
     active = (tables || []).slice();
     document.querySelectorAll('.erd-host').forEach(h => {
-      if (h._model && h._model.mode !== 'edit') { h._model.hl = active.slice(); render(h); }
+      if (h._model && h._model.mode === 'view') { h._model.hl = active.slice(); render(h); }
     });
   };
 
@@ -172,7 +174,7 @@
     return ctx2d.measureText(String(s)).width;
   };
   function tableSvg(m, t, x, y) {
-    const hot = m.hl.includes(t.name), edit = m.mode === 'edit';
+    const hot = m.hl.includes(t.name), edit = m.mode !== 'view';        // edit, static: no ▦ icon
     const nameW = G.bw - (edit ? 0 : G.icon);
     let s = `<g class="erd-t${hot ? ' erd-hot' : ''}${t.view ? ' erd-isview' : ''}" data-t="${esc(t.name)}" transform="translate(${x},${y})">`;
     s += `<rect class="erd-box" width="${G.bw}" height="${boxH(t)}" rx="9"/>`;
@@ -184,8 +186,8 @@
     }
     t.cols.forEach((c, i) => {
       const yy = G.hh + G.rh * i;
-      const tip = `${t.name}.${c.n}: ${c.t}` + (c.fk ? ` → ${c.fk[0]}` : '') + (c.nn ? ' NOT NULL' : '');
-      const key = (c.pk ? 'P' : '') + (c.fk ? 'F' : '');
+      const tip = `${t.name}.${c.n}` + (c.t ? `: ${c.t}` : '') + (c.fk ? ` → ${c.fk[0]}` : '') + (c.nn ? ' NOT NULL' : '') + (c.uq ? ' UNIQUE' : '');
+      const key = (c.pk ? 'P' : '') + (c.fk ? 'F' : '') + (c.uq && !c.pk ? 'U' : '');
       // the type shrinks (or is cut) when it does not fit next to the name
       const room = G.bw - 30 - 7 - textW(c.n, 11) - 6;
       let ty = c.t, tpx = 10;
@@ -256,14 +258,14 @@
         if (!d) return;
         const done = d; d = null;
         if (done.moved) {
-          if (m.mode !== 'edit') {
+          if (m.mode === 'view') {
             host._custom = true;
             emitEvent('erd_pos', { key: m.key, pos: pos });
           }
           render(host);                           // new bounds
           return;
         }
-        if (m.mode === 'edit' || ev.type !== 'pointerup') return;
+        if (m.mode !== 'view' || ev.type !== 'pointerup') return;
         const target = document.elementFromPoint(ev.clientX, ev.clientY) || ev.target;
         if (target.closest && target.closest('.erd-open')) emitEvent('table_click', done.n);
         else {
@@ -281,7 +283,7 @@
     if (!raw || host._raw === raw) return;
     host._raw = raw;
     const m = JSON.parse(raw);
-    if (m.mode !== 'edit') m.hl = active.slice();       // the server does not know the active editor
+    if (m.mode === 'view') m.hl = active.slice();       // the server does not know the active editor
     host._model = m;
     host._custom = !!m.custom;
     let pos = Object.assign({}, m.pos || {});

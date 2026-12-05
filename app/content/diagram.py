@@ -12,6 +12,8 @@ import json
 import re
 from typing import Any
 
+from . import relschema
+
 NOTATIONS = ("barker", "ie", "uml", "chen")
 CARDS = {"1:1": (False, False), "1:N": (False, True), "N:1": (True, False), "M:N": (True, True)}
 ATTR_FLAGS = {"#", "*", "o", "U"}
@@ -110,6 +112,8 @@ def parse(d: Any, where: str, errors: list[str]) -> dict | None:
     if not isinstance(d, dict):
         errors.append(f"{where}: a diagram must be a mapping (entities, relationships, …)")
         return None
+    if d.get("notation") == "relational":
+        return _parse_relational(d, where, errors)
     unknown = set(d) - {"caption", "notation", "entities", "relationships", "arcs"}
     if unknown:
         errors.append(f"{where}: unknown keys {sorted(unknown)}")
@@ -204,6 +208,73 @@ def parse(d: Any, where: str, errors: list[str]) -> dict | None:
     return {"notation": notation, "caption": caption, "entities": entities, "rels": rels, "arcs": arcs}
 
 
+def _parse_relational(d: dict, where: str, errors: list[str]) -> dict | None:
+    """`notation: relational`: a relational schema in the notation of the course (relschema.py), shown as the
+    text and as a picture of tables in the notation of Data Modeler (erd.js, mode "static").
+
+        schema: |                 # relschema text: rel(#key, *mandatory, optional), r[a] ⊆ s[b]
+        unique: [car.emp_id]      # UNIQUE columns (not written in the text; the line becomes 1:1)
+        at: {employee: [0, 0]}    # positions of the tables (missing ones are placed automatically)
+        text: false               # only the picture (default: text and picture side by side)
+    """
+    unknown = set(d) - {"caption", "notation", "schema", "unique", "at", "text"}
+    if unknown:
+        errors.append(f"{where}: unknown keys {sorted(unknown)}")
+    caption = _name(d["caption"], f"{where}.caption", errors) if d.get("caption") is not None else None
+    if not isinstance(d.get("schema"), str):
+        errors.append(f"{where}.schema: the relational schema as text is required")
+        return None
+    schema, errs = relschema.parse(d["schema"])
+    errors.extend(f"{where}.schema: {e}" for e in errs)
+    if not schema["relations"]:
+        errors.append(f"{where}.schema: no relation")
+    cols = {(r["name"], a["n"]) for r in schema["relations"] for a in r["attrs"]}
+    unique = set()
+    for u in d.get("unique") or []:
+        rel, _, col = str(u).partition(".")
+        if (rel, col) not in cols:
+            errors.append(f"{where}.unique: unknown column '{u}' (write relation.attribute)")
+        unique.add((rel, col))
+    at = d.get("at") or {}
+    if not isinstance(at, dict):
+        errors.append(f"{where}.at: must be a mapping {{relation: [x, y]}}")
+        at = {}
+    names = {r["name"] for r in schema["relations"]}
+    pos = {}
+    for k, v in at.items():
+        if k not in names:
+            errors.append(f"{where}.at: unknown relation '{k}'")
+        elif not (isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v)):
+            errors.append(f"{where}.at.{k}: must be [x, y]")
+        else:
+            pos[k] = [int(v[0]), int(v[1])]
+    return {"notation": "relational", "caption": caption, "schema": schema, "unique": sorted(unique),
+            "pos": pos, "text": d.get("text", True) is not False}
+
+
+def relational_model(d: dict) -> dict:
+    """The model for erd.js (the same as the data model of a database, app/ui/erd.py, but without a database)."""
+    schema, unique = d["schema"], {tuple(u) for u in d["unique"]}
+    fk_of = {(f["from"], c): [f["to"], tc] for f in schema["fks"] for c, tc in zip(f["cols"], f["tcols"])}
+    tables, fks = [], []
+    for r in schema["relations"]:
+        tables.append({"name": r["name"], "view": False,
+                       "cols": [{"n": a["n"], "t": "", "pk": a["key"], "nn": a["req"],
+                                 "uq": (r["name"], a["n"]) in unique, "fk": fk_of.get((r["name"], a["n"]))}
+                                for a in r["attrs"]]})
+    for f in schema["fks"]:
+        child = next(r for r in schema["relations"] if r["name"] == f["from"])
+        pk = {a["n"] for a in child["attrs"] if a["key"]}
+        req = {a["n"] for a in child["attrs"] if a["req"]}
+        fks.append({"from": f["from"], "col": f["cols"][0], "to": f["to"], "tcol": f["tcols"][0],
+                    "parentMin1": set(f["cols"]) <= req,
+                    "childMax1": (bool(pk) and set(f["cols"]) == pk)
+                    or (len(f["cols"]) == 1 and (f["from"], f["cols"][0]) in unique),
+                    "ident": bool(set(f["cols"]) & pk)})
+    return {"key": "", "mode": "static", "hl": [], "tables": tables, "fks": fks,
+            "defaults": d["pos"], "pos": d["pos"], "custom": False}
+
+
 def parse_all(value: Any, topic_id: str, errors: list[str]) -> dict[str, dict]:
     """`diagrams:` of a topic -> {id: diagram}; registers them for markdown.render."""
     if value is None:
@@ -274,6 +345,14 @@ def diagram_html(ref: str, lang: str) -> str:
     d = REGISTRY.get(ref)
     if d is None:
         return f'<div class="cm-missing">[diagram {html.escape(ref)}]</div>'
+    if d["notation"] == "relational":
+        data = html.escape(json.dumps(relational_model(d), ensure_ascii=False), quote=True)
+        data = data.replace("[", "&#91;").replace("]", "&#93;")
+        text = relschema.to_html(d["schema"]) if d["text"] else ""
+        cap = f'<div class="cm-caption">{html.escape(d["caption"][lang])}</div>' if d["caption"] else ""
+        big = len(d["schema"]["relations"]) > 4             # a large schema: the picture below the text
+        return (f'<div class="rs-fig{" rs-fig-stack" if big else ""}">{text}'
+                f'<div class="rs-pic"><div class="erd-host" data-model="{data}"></div>{cap}</div></div>')
     data = html.escape(json.dumps(model(d, lang), ensure_ascii=False), quote=True)
     # brackets as entities: "[[" (XOR arcs) must not be read as a table link [[name]] of the markdown
     data = data.replace("[", "&#91;").replace("]", "&#93;")
