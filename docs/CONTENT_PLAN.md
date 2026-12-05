@@ -1,0 +1,148 @@
+# Plán obsahu podle prezentací (k 5. 12. 2026)
+
+Soupis všech podkladů v `podklady_dokumenty/Přednášky všechny/`, co z nich aplikace pokrývá a v jakém
+pořadí se doplní zbytek. Každá fáze = **jeden nový chat** (kontext jednoho chatu nestačí na víc než jednu
+větší skupinu stránek). Zadání fází jsou v kap. 4; `docs/NEXT_CHAT_BRIEF.md` vždy ukazuje na tu příští.
+
+## 1. Jak číst prezentace
+
+Mnoho slidů je jen obrázek (diagramy E-R, tabulky rozvrhů, pravidla FZ). Text a obrázky slidů vytáhne:
+
+```
+python tools/extract_slides.py "Lecture 9"
+```
+
+Výstup je v `data/slides/<prezentace>/` (`slides.md` + `sNN-*.png`, mimo git). Obrázky si prohlédni nástrojem
+Read, text slidů sám nestačí.
+
+## 2. Soupis podkladů → stránky aplikace
+
+Prezentace L3+4, Lab 3, Lab 4, L6, L7, L8 jsou **bajtově shodné** se soubory v `podklady_dokumenty/RA/`
+a `podklady_dokumenty/SQL/`, ze kterých je obsah RA a SQL už hotový. `MidTermTest Example.pptx` má stejný
+text jako `RA/MidTermTest.pptx`.
+
+| prezentace | témata | stránky v aplikaci | stav |
+|---|---|---|---|
+| Lecture -1 Introduction | data × informace, DB/DBMS/DBS, vlastnosti DB technologie, přínosy, rozhraní SQL (DDL/DML/TCL/DCL), architektura DBMS, slovník dat | `what-is-dbs`, `dbs-architecture` | chybí (fáze 2) |
+| Lecture 2 Conceptual modelling | 3 úrovně pohledu, proč konceptuální model, OO návrh/UML, entita, atribut, IO, kardinalita 1:1/1:N/M:N, parcialita, notace, slabá entita (2 situace), atributy vztahu, rozklad M:N, rekurzivní vztah, ISA, XOR | `dbs-architecture` (úrovně), `er-model`, `er-cardinality`, `er-weak-isa` | chybí (fáze 3, 4) |
+| Lab 1 | Data Modeler, Student/Badge/Teacher, Person–Car, identifikační vztah, DUNA, knihovna, autopůjčovna | cvičení k `er-model`, `er-cardinality` | chybí (fáze 3, 4) |
+| Lab 2 | Employee/Teacher (ISA), role Person–Teacher/Student, Zebra (smyčka), Shop (smyčka a IO), pacient–pokoj, videopůjčovna, T1 budova–místnost–nábytek, T2 rozvrh | `er-weak-isa`, `er-cardinality` | chybí (fáze 4) |
+| MidTermTest, slide 2–3 | E-R model ZOO, transformace Region–Place–Rabbit | `er-weak-isa`, `er-to-relational` | chybí (fáze 4, 5) |
+| MidTermTest, slide 4–5 | RA dotazy (e-shop) | `ra-practice` | hotovo |
+| Lecture 3 and 4, Lab 3, Lab 4 | relační algebra | sekce Relační algebra | hotovo |
+| Lecture 5 Transformation | CREATE/ALTER/DROP, IO, referenční akce, datové typy (→ sekce SQL, hotovo); postup transformace, silná entita, 1:1 (3 varianty parciality), 1:N (2), rekurzivní vztah, M:N (silná / slabá entita), slabá entita, ISA (varianty), migrace klíče, smyčky | `er-to-relational` (+ odkazy na `create-table`, `constraints`, `foreign-keys`) | transformace chybí (fáze 5) |
+| Lab 5 | zápis `R(…)`, `R[a] ⊆ S[b]`; Person, Driver–Car, Zoo, Cinema–Program, Badge–Name–Testing, Hotels, Bank | `er-to-relational` | chybí (fáze 5) |
+| Lab 6 SQL I | 25 dotazů SQL nad databází hospital | `sql-hospital` (SQL › Procvičování) | **hotovo v tomto kroku** |
+| L6, L7, L8 | SQL | sekce SQL | hotovo |
+| Lab 7 | DDL z Data Modeleru, připojení k PostgreSQL, klienti, Mockaroo, záloha | jen box/odstavec v `er-to-relational` (praktické rady: rezervovaná slova, krátké názvy klíčů) | fáze 5 |
+| Lecture 9 Normalization | návrh schématu, kvalita, FZ, odvozování (Armstrong), uzávěr, klíč, 1NF–BCNF, 4NF | `functional-dependencies`, `closure-keys`, `normal-forms`, `decomposition` | chybí (fáze 6) |
+| Lab 8 | 1NF–3NF na příkladech, Task 1 a 2 (klíče, uzávěr, 3NF) | totéž | chybí (fáze 6) |
+| Lecture 10 Transactions | požadavky, transakce, hranice, stavový diagram, ACID, žurnál, obnova, checkpoint, rozvrh, ztráta aktualizace, dirty read, úrovně izolace, zamykání, legální rozvrh, deadlock, 2PL, striktní 2PL | `acid`, `schedules`, `locking`, `recovery` (+ návrh `isolation-levels`) | chybí (fáze 7) |
+| Lecture 11 Physical view | úrovně pohledu, fyzická a logická struktura Oracle, 2/vícevrstvá architektura, heap, IOT, cluster, ROWID, B-strom, B*-strom, bitmapový index, zpracování SQL (parse/bind/execute/fetch), OLTP × DSS, optimalizace | **v menu není** – návrh nové skupiny (fáze 8) | chybí (fáze 8) |
+| BIE-DBS Cookbook | seznam přednášek a labů, struktura zkoušky, body | `how-to-use` (případně odstavec o zkoušce) | stačí odkaz |
+
+Struktura zkoušky (Cookbook, slide 5–6) potvrzuje, že teorie se zkouší z: konceptuální modelování,
+transformace, normální formy, klíče a uzávěr, transakce (diagram, ACID, izolace), fyzické uložení.
+
+## 3. Rozhodnutí s vyučujícím (5. 12. 2026)
+
+| rozhodnutí | |
+|---|---|
+| typ cvičení u témat bez SQL: **kvíz s vysvětlením** (jedna nebo více správných odpovědí, po odpovědi vysvětlení) | ano |
+| FZ s automatickou kontrolou, E-R → CREATE TABLE s kontrolou struktury, řešené příklady po krocích | zatím ne |
+| konceptuální E-R diagramy: **vlastní kreslení v notaci Data Modeleru** (jako na slidech), ne Mermaid ani statické obrázky | ano |
+| každá fáze v novém chatu | ano |
+| výklad k teorii dopsat (slidy jsou heslovité), vlastními slovy, s příklady na databázi Kino nebo hospital, kde to jde | ano |
+
+## 4. Fáze
+
+Společné pro všechny fáze:
+- přečti `CLAUDE.md`, `docs/STATUS.md`, `docs/CONTENT.md` a tuto kapitolu;
+- vytáhni slidy (`tools/extract_slides.py`) a **prohlédni obrázky**;
+- výklad piš sám a srozumitelně: „V kostce“ (co, proč, kdy), teorie s vlastními příklady, boxy
+  (pozor / zapamatuj si / tip), u každé stránky aspoň 3–5 otázek kvízu s vysvětlením odpovědi;
+- **česká terminologie** jako v české literatuře (kardinalita, parcialita / povinnost členství, slabá entita,
+  identifikační závislost, funkční závislost, uzávěr, klíč, nadklíč, rozvrh, uspořádatelnost, uváznutí…),
+  anglický termín v závorce při prvním výskytu;
+- věcné chyby ve slidech hlas vyučujícímu zvlášť (kap. 5), neopravuj je potichu;
+- po fázi: `pytest`, kontrola v prohlížeči (světlý i tmavý režim, > 1440 px, úzké okno), `docs/STATUS.md`,
+  commit, push, a v `docs/NEXT_CHAT_BRIEF.md` přepni na další fázi.
+
+### Fáze 2 – kvíz a Úvod
+1. **Nový typ cvičení `quiz`** (nejdřív krátce ukaž návrh formátu YAML a vzhled, nech schválit):
+   - otázka, možnosti, správná jedna / více, vysvětlení (celkové i k jednotlivým možnostem), dvojjazyčně;
+   - validace v loaderu, vykreslení na stránce tématu, ukládání pokroku jako u ostatních cvičení;
+   - zahrnout do *Všechna cvičení* a *Smíšený test* (filtr podle sekce), testy v `tests/`;
+   - texty UI do `i18n/cs.yaml` a `i18n/en.yaml`.
+2. Stránky `what-is-dbs` (L-1, slide 3–7, 9) a `dbs-architecture` (L-1 slide 8, L2 slide 3–4, L11 slide 2, 5):
+   data × informace, DB/DBMS/DBS, nezávislost dat, vlastnosti a přínosy, jazyky SQL s odkazy do sekce SQL,
+   ANSI/SPARC (externí / konceptuální / interní úroveň, logická a fyzická nezávislost dat), slovník dat
+   (→ stránka `catalog`), typičtí uživatelé, dvou- a vícevrstvá architektura.
+
+### Fáze 3 – kreslení konceptuálního modelu a stránka E-R model
+1. **Konceptuální diagram v notaci Data Modeleru** (nejdřív ukaž návrh formátu a 1–2 vykreslené vzory):
+   - zápis v YAML na stránce: entity (atributy s příznaky `#` identifikátor, `*` povinný, `o` nepovinný,
+     `U` unikátní), vztahy (název, kardinalita, parcialita na každé straně, identifikační), ISA / XOR oblouk;
+   - kreslení v prohlížeči podle stávajícího ERD (`app/ui/erd.py`, `app/static/erd.js`, viz `docs/ARCHITECTURE.md`): plná / čárkovaná
+     půlčára, vraní noha, příčka identifikačního vztahu, podtypy uvnitř nadtypu; rozmístění ruční v YAML
+     (souřadnice), případně automaticky;
+   - vlastnosti: světlý i tmavý režim, zvětšení, bez závislosti na DB.
+2. Stránka `er-model` (L2 slide 2–12, 28; Lab 1 slide 9–10, 12): proč konceptuální model, entita × instance,
+   atributy a jejich IO, vztah, zápis slovní i grafický, notace (Chen × binární / Data Modeler × UML),
+   rozdíl konceptuální × relační schéma (žádné FK v konceptu).
+
+### Fáze 4 – kardinalita, slabé entity, ISA
+- `er-cardinality` (L2 slide 13–18, 21–24; Lab 1 slide 10, 14–15; Lab 2 slide 6–7, 8–11): 1:1, 1:N, M:N,
+  parcialita, různé notace, „jak inicializovat DB s povinným členstvím na obou stranách“, atributy vztahu,
+  rozklad M:N, rekurzivní vztah; zadání z labů jako řešené příklady s diagramem.
+- `er-weak-isa` (L2 slide 19–20, 25–27; Lab 2 slide 2–5; MidTerm slide 2): slabá entita (obě situace),
+  ISA × role (Person–Teacher/Student), XOR, smyčky (Zebra, Shop) a dodatečná IO, ZOO z MidTermu.
+
+### Fáze 5 – převod E-R → relace
+- `er-to-relational` (L5 slide 10–26, Lab 5, MidTerm slide 3, Lab 7 slide 2): postup, zápis `R(…)` a
+  `R[a] ⊆ S[b]`, každý případ (silná entita, 1:1 ×3, 1:N ×2, rekurzivní, M:N ×2, slabá entita, ISA – varianty
+  a jejich výhody, migrace složeného klíče, smyčky) s diagramem před a relacemi + SQL po;
+  příklady DDL **spustitelné** (SQL karty `CREATE TABLE`, výsledek v katalogu), odkazy na `create-table`,
+  `constraints`, `foreign-keys`. Lab 5 Hotels a Bank jako řešené příklady. Pokud je stránka moc dlouhá,
+  navrhni rozdělení na dvě.
+
+### Fáze 6 – normalizace
+- `functional-dependencies`, `closure-keys`, `normal-forms`, `decomposition` (L9 celá, Lab 8):
+  anomálie (vložení, aktualizace, smazání) na příkladu, FZ jako IO, triviální FZ, Armstrongova pravidla
+  a odvozená pravidla, uzávěr množiny atributů X⁺ (algoritmus krok po kroku), klíč, nadklíč, hledání všech
+  klíčů (Lab 8 Task 1 a 2 krok po kroku), 1NF–BCNF s příklady porušení a opravy, 4NF jen informativně,
+  dekompozice bezztrátová a se zachováním závislostí, syntéza do 3NF.
+  Kde to jde, ilustruj na SQL (tabulka s redundancí v Moje databáze, dotaz `GROUP BY … HAVING COUNT(DISTINCT)`
+  ověří, zda FZ v datech platí).
+
+### Fáze 7 – transakce
+- `acid`, `schedules`, `locking`, `recovery` (L10 celá) a návrh nové stránky `isolation-levels`
+  (anomálie a úrovně izolace, L10 slide 13–16; nechat schválit): stavový diagram transakce, ACID,
+  rozvrh, sériový / uspořádatelný rozvrh, konflikty, ztráta aktualizace, dirty read, neopakovatelné čtení,
+  fantom, úrovně izolace (SQL standard × PostgreSQL × Oracle), zámky S/X, legální rozvrh, 2PL a striktní
+  2PL, deadlock, žurnál, checkpoint, obnova (REDO/UNDO). Využij konzoli dvou relací ze stránek TCL
+  (`steps`) pro ukázky anomálií.
+
+### Fáze 8 – fyzická vrstva a závěr
+- **Nová skupina „Fyzická vrstva“** v Pokročilé DBS (navrhni položky a nech schválit), např.
+  `physical-storage` (bloky, ROWID, heap, IOT, cluster), `index-btree` (B-strom, B*-strom, kdy pomáhá),
+  `index-bitmap` (bitmapový index, B-strom × bitmap, OLTP × DSS), `query-processing` (parse / bind / execute /
+  fetch, plán, `EXPLAIN` v SQLite a PostgreSQL, denormalizace, materializované pohledy). Navázat na `indexes`.
+- Závěr: smíšený test i z teorie, `how-to-use` (struktura zkoušky podle Cookbooku), kontrola celé aplikace,
+  `docs/STATUS.md`.
+
+## 5. Nalezené nesrovnalosti v podkladech (hlásit vyučujícímu)
+
+Lab 6 (SQL I):
+- „patients who were at least on three visits“ má v řešení `having count(did) > 3`, tedy *více než tři*
+  (vrátí jen ALLEN a SCOTT); správně `>= 3` (ALLEN, SCOTT, TURNER, JAMES, MILLER).
+- „Names of doctors who already had patients“ vrací `d.*` (všechny sloupce), ne jména.
+- „Names and addresses of patients with diagnose D3 or D4“ nemá řešení.
+- `to_char(pdb, 'YYYY') < 1920` porovnává text s číslem; v PostgreSQL (DBS portál) skončí chybou.
+- Poddotaz ve FROM bez aliasu (`… except (select pid, did from vis)))`) PostgreSQL před verzí 16 odmítne.
+- Vysvětlení u „visited ALL doctors“ (slide 6–9) mluví o `p.name`, tabulkách `patient`, `doctor`, ale dotaz
+  používá `pna`, `pat`, `doc`.
+- Dotaz „Patients visited ALL doctor“ vrací na datech hospital **prázdný výsledek** (doktor Simon nemá
+  pacienta). Není to chyba, ale je dobré to studentům říct (na stránce `sql-hospital` je to vysvětlené).
+
+Lecture 9 a další: doplní další fáze.

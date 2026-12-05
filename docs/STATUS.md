@@ -72,18 +72,21 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 
 ## 2. Obsah – souhrn
 
+- **Soupis všech prezentací** (5. 12. 2026): `docs/CONTENT_PLAN.md` – co která prezentace obsahuje, kde je to
+  v aplikaci, co chybí, rozhodnutí s vyučujícím a plán po fázích (každá fáze = nový chat).
 - **SQL** (sekce SQL, přednášky L6–L8 a studijní dokument): **všechny stránky podle SPEC jsou hotové**
-  (DQL, DML, DDL, TCL, DCL, katalog, procvičování).
+  (DQL, DML, DDL, TCL, DCL, katalog, procvičování). Nově **Lab 6** jako stránka `sql-hospital`
+  (SQL nad databází hospital: 4 příklady, 21 cvičení).
 - **Relační algebra** (Lecture 3 and 4, Lab 3, Lab 4, MidTermTest, výklad hospital): **hotová** včetně
-  procvičování (25 cvičení).
-- **Chybí (stav „připravuje se“):**
-  - Základy DBS: co je DBS, architektura, E-R model, kardinalita, slabé entity / ISA, převod E-R → relace;
-  - Pokročilé DBS: funkční závislosti, uzávěr a klíče, normální formy, dekompozice, ACID, rozvrhy, zamykání,
-    zotavení.
-
-  Zdroje jsou v `podklady_dokumenty/Přednášky všechny/` (Lecture -1, 2, 5, 9, 10, 11, Lab 1, 2, 5, 7, 8).
-- **Další krok:** projít znovu všechny prezentace, doplnit chybějící stránky a zkontrolovat úplnost SQL a RA.
-  Viz `docs/NEXT_CHAT_BRIEF.md`.
+  procvičování (25 cvičení). Prezentace v `Přednášky všechny/` jsou s podklady RA a SQL shodné, nic nechybí.
+- **Chybí (stav „připravuje se“)**, pořadí podle `docs/CONTENT_PLAN.md`:
+  - fáze 2: typ cvičení *kvíz*, Úvod (co je DBS, architektura);
+  - fáze 3–5: kreslení konceptuálního modelu (notace Data Modeleru), E-R model, kardinalita, slabé entity /
+    ISA, převod E-R → relace;
+  - fáze 6: funkční závislosti, uzávěr a klíče, normální formy, dekompozice;
+  - fáze 7: ACID, rozvrhy, zamykání, zotavení (+ návrh úrovní izolace);
+  - fáze 8: fyzická vrstva (Lecture 11, v menu zatím není), závěrečná kontrola.
+- **Další krok:** fáze 2, viz `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -98,7 +101,9 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 7 | mobil: panel tabulek v kartě na úzké obrazovce | CSS je, neověřené |
 | 8 | throttling podle IP za reverse proxy | limit 30 pokusů na IP by platil pro proxy; doplnit čtení skutečné adresy podle použité proxy |
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
-| 10 | stránky a obsah „připravuje se“ | viz kap. 2 |
+| 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
+| 11 | převod SQL → RA: poddotaz ve FROM nad tabulkou s aliasem (`FROM pat p … EXCEPT …`) dá RA s nejednoznačným atributem (`pat.pid` × `missing.pid`) | odvozená relace si nese kvalifikátor původní tabulky; v obsahu obejito jiným zápisem, převodník opravit |
+| 12 | věcné chyby v Lab 6 | `docs/CONTENT_PLAN.md`, kap. 5; nahlásit autorovi slidů |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)
 
@@ -113,6 +118,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | chybové hlášky dvojjazyčně (UI v jazyce uživatele, hlášky databáze anglicky), kód chyby a kontakt na admina | ano |
 | repozitář GitHub `DarkKoNO/DBS_czu`, větev `master`, veřejný | ano |
 | nasazení na NAS přes Portainer stack z GitHubu (image z GHCR) | ano |
+| teorie bez SQL: cvičení typu kvíz s vysvětlením; E-R diagramy vlastním kreslením v notaci Data Modeleru | ano |
+| doplňování obsahu po fázích, každá v novém chatu (`docs/CONTENT_PLAN.md`) | ano |
 
 ## 5. Pokrytí obsahu (výstup `tools/content_report.py`)
 
@@ -189,6 +196,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | SQL | Systémový katalog | `catalog` | Systémový katalog | hotovo | L8; study material 20 | 8 | 3 |
 | SQL | Procvičování | `all-exercises` | Všechna cvičení | stránka aplikace |  | 0 | 0 |
 | SQL | Procvičování | `mixed-test` | Smíšený test | stránka aplikace |  | 0 | 0 |
+| SQL | Procvičování | `sql-hospital` | SQL nad databází hospital (Lab 6) | hotovo | Lab 6 | 4 | 21 |
 | SQL | Procvičování | `cheat-sheet` | Tahák | hotovo | Study material, Appendix B | 0 | 0 |
 | SQL | Procvičování | `dialects` | PostgreSQL vs Oracle vs SQLite | hotovo | Study material, Appendix B; boxes Oracle on the topic pages | 0 | 0 |
 | Pokročilé DBS | Normalizace a funkční závislosti | `functional-dependencies` | Funkční závislosti | připravuje se |  | 0 | 0 |
@@ -202,4 +210,4 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Nástroje | Playground | `playground` | Playground (SQL a RA) | stránka aplikace |  | 0 | 0 |
 | Nástroje | Nastavení | `settings` | Nastavení | stránka aplikace |  | 0 | 0 |
 
-Hotových stránek: 65, připravuje se: 14, stránky aplikace: 4, s chybou: 0; příkladů 283, cvičení 173.
+Hotových stránek: 66, připravuje se: 14, stránky aplikace: 4, s chybou: 0; příkladů 287, cvičení 194.

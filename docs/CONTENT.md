@@ -106,7 +106,7 @@ Nová ukázková databáze = nová složka `app/db/datasets/<název>/` (`dataset
 | studijní dokument SQL | `podklady_dokumenty/SQL/SQL_Lectures_6-8_Study_Material.docx` | výsledky příkladů musí odpovídat dokumentu; kopie dat pro testy je v `tests/fixtures/study_material.json` |
 | přednášky SQL L6–L8 | `podklady_dokumenty/SQL/*.pptx` | zdroj SQL obsahu |
 | relační algebra | `podklady_dokumenty/RA/` (Lecture 3 and 4, Lab 3, Lab 4, MidTermTest, `Relacni_algebra_vyklad_hospital_v2.0.docx`) | zdroj RA obsahu |
-| všechny přednášky a laby | `podklady_dokumenty/Přednášky všechny/` | konceptuální modelování, normalizace, transakce, fyzická vrstva (sekce Základy DBS a Pokročilé DBS) |
+| všechny přednášky a laby | `podklady_dokumenty/Přednášky všechny/` | konceptuální modelování, normalizace, transakce, fyzická vrstva (sekce Základy DBS a Pokročilé DBS); Lab 6 = stránka `sql-hospital`. Text a obrázky slidů vytáhne `python tools/extract_slides.py "<část názvu>"` do `data/slides/`. Soupis a plán: `docs/CONTENT_PLAN.md` |
 | podklady generátoru dokumentu | `podklady/` (jen lokálně, není v gitu) | `docx_generator/content.json`, skripty c01–c21, seznam chyb ve slidech |
 
 Věcné chyby v podkladech se hlásí vyučujícímu zvlášť (`podklady/chyby_v_prezentacich.md`). Do obsahu se

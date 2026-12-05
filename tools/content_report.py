@@ -18,6 +18,7 @@ STATE = {"ready": "hotovo", "coming": "připravuje se", "page": "stránka aplika
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")   # Θ, ∪ … also when redirected to a file on Windows
     content = load_content()
     summary_only = "--summary" in sys.argv
     rows = []

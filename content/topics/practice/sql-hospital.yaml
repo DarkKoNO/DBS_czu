@@ -1,0 +1,404 @@
+id: sql-hospital
+group: practice
+title: {en: "SQL on the hospital database (Lab 6)", cs: "SQL nad databází hospital (Lab 6)"}
+dataset: hospital
+tables: [pat, doc, vis]
+lecture: "Lab 6"
+
+theory:
+  en: |
+    Lab 6 practises SQL on the same **hospital** database as the relational algebra labs: patients [[pat]],
+    doctors [[doc]] and visits [[vis]]. Many tasks are the same as in Lab 3 and Lab 4 – try to write the RA
+    expression first and then translate it into SQL (see *Relational algebra → SQL*).
+
+    The schema and the interesting rows (CLARK without a visit, Simon without a patient, WARD only at Jones)
+    are described on the page *Database hospital* in the relational algebra section.
+
+    | RA | SQL used in this lab |
+    |---|---|
+    | projection `R[A]` | `SELECT DISTINCT A FROM R` |
+    | selection `R(p)` | `WHERE p` |
+    | natural join `R * S` | `R JOIN S USING (…)` |
+    | difference `R \ S` | `EXCEPT` |
+    | semijoin `R <* S` | `SELECT DISTINCT R.* FROM R JOIN S …` or `EXISTS` |
+    | division `R ÷ S` | double `NOT EXISTS`, or `HAVING COUNT(DISTINCT …) = …` |
+
+    Values are case-sensitive: `'SCOTT'`, `'Jones'`, `'orthoped'`. The lab therefore often writes
+    `upper(pna) = 'SCOTT'`, which finds the name however it is written.
+  cs: |
+    Lab 6 procvičuje SQL na stejné databázi **hospital** jako cvičení z relační algebry: pacienti [[pat]],
+    doktoři [[doc]] a návštěvy [[vis]]. Mnoho úloh je stejných jako v Lab 3 a Lab 4 – zkus nejdřív napsat
+    výraz v RA a pak ho přeložit do SQL (viz *Relační algebra → SQL*).
+
+    Schéma a zajímavé řádky (CLARK bez návštěvy, Simon bez pacienta, WARD jen u Jonese) popisuje stránka
+    *Databáze hospital* v sekci Relační algebra.
+
+    | RA | SQL v tomto cvičení |
+    |---|---|
+    | projekce `R[A]` | `SELECT DISTINCT A FROM R` |
+    | selekce `R(p)` | `WHERE p` |
+    | přirozené spojení `R * S` | `R JOIN S USING (…)` |
+    | rozdíl `R \ S` | `EXCEPT` |
+    | polospojení `R <* S` | `SELECT DISTINCT R.* FROM R JOIN S …` nebo `EXISTS` |
+    | dělení `R ÷ S` | dvojité `NOT EXISTS` nebo `HAVING COUNT(DISTINCT …) = …` |
+
+    Hodnoty rozlišují velká a malá písmena: `'SCOTT'`, `'Jones'`, `'orthoped'`. Cvičení proto často píše
+    `upper(pna) = 'SCOTT'`, což jméno najde, ať je zapsané jakkoli.
+
+boxes:
+  - type: oracle
+    title: {en: "Dates in the lab solutions", cs: "Datum v řešeních ze cvičení"}
+    text:
+      en: "The lab solves \"born before 1920\" with Oracle functions: `to_char(pdb, 'YYYY') < 1920` or `pdb < to_date('1920', 'YYYY')`. Comparing a date with a date literal works in every database: `pdb < '1920-01-01'` (PostgreSQL also `DATE '1920-01-01'`). In PostgreSQL the first lab variant fails, because it compares text with a number."
+      cs: "Cvičení řeší „narozen před rokem 1920“ funkcemi Oraclu: `to_char(pdb, 'YYYY') < 1920` nebo `pdb < to_date('1920', 'YYYY')`. Porovnání data s datovým literálem funguje ve všech databázích: `pdb < '1920-01-01'` (v PostgreSQL i `DATE '1920-01-01'`). V PostgreSQL první varianta ze cvičení skončí chybou, protože porovnává text s číslem."
+
+examples:
+  - id: sql-hospital-only-jones
+    doc_check: false
+    title: {en: "\"Only\" with EXCEPT", cs: "„Pouze“ pomocí EXCEPT"}
+    task:
+      en: "Names and addresses of patients visited **only** by doctor Jones (i.e. by no other doctor)."
+      cs: "Jména a adresy pacientů, které navštívil **pouze** doktor Jones (tj. žádný jiný doktor)."
+    sql: |
+      SELECT pna, pad
+      FROM pat JOIN vis USING (pid) JOIN doc USING (did)
+      WHERE dna = 'Jones'
+      EXCEPT
+      SELECT pna, pad
+      FROM pat JOIN vis USING (pid) JOIN doc USING (did)
+      WHERE dna <> 'Jones';
+    after:
+      en: "Jones treated ALLEN, WARD and SCOTT. ALLEN and SCOTT also visited other doctors, so the difference leaves only **WARD**. The same as in RA: patients of Jones \\ patients of other doctors."
+      cs: "Jones ošetřil ALLENA, WARDA a SCOTTA. ALLEN a SCOTT byli i u jiných doktorů, takže rozdíl ponechá jen **WARDA**. Stejně jako v RA: pacienti Jonese \\ pacienti ostatních doktorů."
+    boxes:
+      - type: warning
+        text:
+          en: "`WHERE dna = 'Jones' AND dna <> 'Jones'` is not the answer – one row never satisfies both. \"Only\" always needs a difference (or `NOT EXISTS`) over **all** visits of the patient."
+          cs: "`WHERE dna = 'Jones' AND dna <> 'Jones'` odpovědí není – jeden řádek nikdy nesplní obojí. „Pouze“ vždy potřebuje rozdíl (nebo `NOT EXISTS`) přes **všechny** návštěvy pacienta."
+
+  - id: sql-hospital-doctors-without
+    doc_check: false
+    title: {en: "Doctors without patients", cs: "Doktoři bez pacientů"}
+    task:
+      en: "Names of doctors who have no patients yet."
+      cs: "Jména doktorů, kteří zatím nemají žádného pacienta."
+    sql: |
+      SELECT dna FROM doc
+      EXCEPT
+      SELECT d.dna FROM doc d JOIN vis v ON (d.did = v.did);
+    after:
+      en: "Only **Simon** (face-lifter) has no row in [[vis]]. In RA this is the antijoin `DOC !<* VIS` followed by the projection on DNA."
+      cs: "Jen **Simon** (face-lifter) nemá žádný řádek ve [[vis]]. V RA je to antispojení `DOC !<* VIS` a pak projekce na DNA."
+    boxes:
+      - type: tip
+        text:
+          en: "Subtracting only names works here because the names of doctors are different. In general subtract the keys (`did`) and then join the names, or use `NOT EXISTS`."
+          cs: "Odečítat jen jména tu funguje, protože doktoři mají různá jména. Obecně odečítej klíče (`did`) a jména připoj až potom, nebo použij `NOT EXISTS`."
+
+  - id: sql-hospital-count-left
+    doc_check: false
+    title: {en: "Average and number of visits, including patients without a visit", cs: "Průměr a počet návštěv včetně pacientů bez návštěvy"}
+    task:
+      en: "For each patient the average price of his visits and the number of visits, ordered by the number of visits. Include also patients who had no visit."
+      cs: "Pro každého pacienta průměrná cena jeho návštěv a počet návštěv, seřazeno podle počtu návštěv. Zahrň i pacienty, kteří žádnou návštěvu neměli."
+    sql: |
+      SELECT pid, pna,
+             ROUND(AVG(pri), 2) AS spent,
+             COUNT(did)         AS visits
+      FROM pat LEFT OUTER JOIN vis USING (pid)
+      GROUP BY pid, pna
+      ORDER BY visits;
+    result:
+      highlight:
+        - {rows: "visits = 0", color: yellow}
+      legend:
+        en: "Yellow: CLARK has no visit. The outer join keeps him with NULL in the columns of VIS, COUNT(did) gives 0 and AVG gives NULL."
+        cs: "Žlutě: CLARK nemá žádnou návštěvu. Vnější spojení ho ponechá s NULL ve sloupcích VIS, COUNT(did) dá 0 a AVG dá NULL."
+    boxes:
+      - type: warning
+        title: {en: "COUNT(*) or COUNT(did)?", cs: "COUNT(*), nebo COUNT(did)?"}
+        text:
+          en: "With an outer join `COUNT(*)` would give CLARK **1** – it counts the row filled with NULL. `COUNT(did)` counts only non-NULL values, so it gives the correct 0."
+          cs: "U vnějšího spojení by `COUNT(*)` dalo CLARKOVI **1** – počítá i řádek doplněný NULL. `COUNT(did)` počítá jen hodnoty různé od NULL, a proto dá správnou 0."
+      - type: remember
+        text:
+          en: "AVG ignores NULL prices. TURNER has three visits, but one has no price, so his average is (54 + 65) / 2 = 59.5."
+          cs: "AVG hodnoty NULL vynechává. TURNER má tři návštěvy, jedna ale nemá cenu, takže jeho průměr je (54 + 65) / 2 = 59,5."
+
+  - id: sql-hospital-all-doctors
+    doc_check: false
+    title: {en: "Patients who visited ALL doctors – an empty result", cs: "Pacienti, kteří navštívili VŠECHNY doktory – prázdný výsledek"}
+    task:
+      en: "Patients who visited all doctors (double NOT EXISTS, as in the lab)."
+      cs: "Pacienti, kteří navštívili všechny doktory (dvojité NOT EXISTS, jako ve cvičení)."
+    sql: |
+      SELECT p.pid, p.pna
+      FROM pat p
+      WHERE NOT EXISTS (                  -- there is no doctor d ...
+              SELECT 1
+              FROM doc d
+              WHERE NOT EXISTS (          -- ... whom patient p did not visit
+                      SELECT 1
+                      FROM vis v
+                      WHERE v.did = d.did AND v.pid = p.pid));
+    after:
+      en: "The result is **empty** – and it is correct. Doctor Simon has no patient, so nobody visited all six doctors. ALLEN visited all five doctors who **had any patient**; the lab asks this as a separate task (see the exercises). In RA: `VIS[PID, DID] ÷ DOC[DID]` versus `VIS[PID, DID] ÷ VIS[DID]`."
+      cs: "Výsledek je **prázdný** – a je to správně. Doktor Simon nemá žádného pacienta, takže všech šest doktorů nenavštívil nikdo. ALLEN navštívil všech pět doktorů, kteří **měli nějakého pacienta**; cvičení to zadává jako samostatnou úlohu (viz cvičení). V RA: `VIS[PID, DID] ÷ DOC[DID]` oproti `VIS[PID, DID] ÷ VIS[DID]`."
+    boxes:
+      - type: tip
+        title: {en: "The same with counting", cs: "Totéž počítáním"}
+        text:
+          en: "`... GROUP BY p.pid, p.pna HAVING COUNT(DISTINCT v.did) = (SELECT COUNT(*) FROM doc)` – a patient qualifies if the number of different doctors he visited equals the number of all doctors. Also empty here."
+          cs: "`... GROUP BY p.pid, p.pna HAVING COUNT(DISTINCT v.did) = (SELECT COUNT(*) FROM doc)` – pacient vyhovuje, když se počet různých doktorů, které navštívil, rovná počtu všech doktorů. I tady je výsledek prázdný."
+
+exercises:
+  - id: sql-hospital-ex-1
+    doc_check: false
+    task:
+      en: "List of all specializations of doctors (each only once)."
+      cs: "Seznam všech specializací doktorů (každá jen jednou)."
+    solution: |
+      SELECT DISTINCT spe FROM doc;
+    hint:
+      en: "The projection in RA removes duplicates, SQL needs `DISTINCT`."
+      cs: "Projekce v RA odstraňuje duplicity, SQL potřebuje `DISTINCT`."
+
+  - id: sql-hospital-ex-2
+    doc_check: false
+    task:
+      en: "Names of all orthopedists (specialization `orthoped`)."
+      cs: "Jména všech ortopedů (specializace `orthoped`)."
+    solution: |
+      SELECT dna FROM doc WHERE spe = 'orthoped';
+
+  - id: sql-hospital-ex-3
+    doc_check: false
+    task:
+      en: "Names and addresses of all patients born before 1920."
+      cs: "Jména a adresy všech pacientů narozených před rokem 1920."
+    solution: |
+      SELECT pna, pad FROM pat WHERE pdb < '1920-01-01';
+    hint:
+      en: "Compare the date with the date literal `'1920-01-01'`."
+      cs: "Porovnej datum s datovým literálem `'1920-01-01'`."
+
+  - id: sql-hospital-ex-4
+    doc_check: false
+    task:
+      en: "DIDs of doctors visited by patient SCOTT."
+      cs: "DID doktorů, které navštívil pacient SCOTT."
+    solution: |
+      SELECT DISTINCT did
+      FROM vis JOIN pat USING (pid)
+      WHERE pna = 'SCOTT';
+
+  - id: sql-hospital-ex-5
+    doc_check: false
+    task:
+      en: "Names of internists visited by patient SCOTT."
+      cs: "Jména internistů, které navštívil pacient SCOTT."
+    solution: |
+      SELECT DISTINCT dna
+      FROM doc JOIN vis USING (did) JOIN pat USING (pid)
+      WHERE spe = 'internist' AND pna = 'SCOTT';
+
+  - id: sql-hospital-ex-6
+    doc_check: false
+    task:
+      en: "Names and addresses of patients visited by doctor Jones."
+      cs: "Jména a adresy pacientů, které navštívil doktor Jones."
+    solution: |
+      SELECT DISTINCT pna, pad
+      FROM pat JOIN vis USING (pid) JOIN doc USING (did)
+      WHERE dna = 'Jones';
+
+  - id: sql-hospital-ex-7
+    doc_check: false
+    task:
+      en: "Pairs of names of patients living at the same address (each pair only once)."
+      cs: "Dvojice jmen pacientů, kteří bydlí na stejné adrese (každou dvojici jen jednou)."
+    solution: |
+      SELECT p1.pna, p2.pna
+      FROM pat p1 JOIN pat p2 ON (p1.pad = p2.pad AND p1.pid < p2.pid);
+    hint:
+      en: "A self-join of [[pat]]. The condition `p1.pid < p2.pid` removes the pair of a patient with himself and the reversed pair."
+      cs: "Spojení [[pat]] se sebou samou. Podmínka `p1.pid < p2.pid` odstraní dvojici pacienta se sebou samým i obrácenou dvojici."
+
+  - id: sql-hospital-ex-8
+    doc_check: false
+    task:
+      en: "Names of doctors who already had a patient."
+      cs: "Jména doktorů, kteří už měli nějakého pacienta."
+    solution: |
+      SELECT DISTINCT d.dna
+      FROM doc d JOIN vis v ON (d.did = v.did);
+
+  - id: sql-hospital-ex-9
+    doc_check: false
+    task:
+      en: "Names and addresses of patients with the diagnosis D1. Do not use a natural join (`USING`)."
+      cs: "Jména a adresy pacientů s diagnózou D1. Nepoužívej přirozené spojení (`USING`)."
+    solution: |
+      SELECT DISTINCT pna, pad
+      FROM pat JOIN vis ON (pat.pid = vis.pid)
+      WHERE vis.dia = 'D1';
+
+  - id: sql-hospital-ex-10
+    doc_check: false
+    task:
+      en: "Names and addresses of patients with the diagnosis D3 or D4. Do not use a natural join."
+      cs: "Jména a adresy pacientů s diagnózou D3 nebo D4. Nepoužívej přirozené spojení."
+    solution: |
+      SELECT DISTINCT pna, pad
+      FROM pat JOIN vis ON (pat.pid = vis.pid)
+      WHERE vis.dia IN ('D3', 'D4');
+
+  - id: sql-hospital-ex-11
+    doc_check: false
+    task:
+      en: "Patients (all attributes) who visited any doctor."
+      cs: "Pacienti (všechny atributy), kteří navštívili nějakého doktora."
+    solution: |
+      SELECT DISTINCT pat.*
+      FROM pat JOIN vis ON (pat.pid = vis.pid);
+    hint:
+      en: "This is the semijoin `PAT <* VIS`. Without `DISTINCT` ALLEN would be listed seven times."
+      cs: "Jde o polospojení `PAT <* VIS`. Bez `DISTINCT` by se ALLEN vypsal sedmkrát."
+
+  - id: sql-hospital-ex-12
+    doc_check: false
+    task:
+      en: "Patients (all attributes) who did not visit some of the doctors who had any patient."
+      cs: "Pacienti (všechny atributy), kteří nenavštívili některého z doktorů, kteří měli nějakého pacienta."
+    solution: |
+      SELECT p.*
+      FROM pat p
+      WHERE EXISTS (SELECT 1
+                    FROM vis d
+                    WHERE NOT EXISTS (SELECT 1
+                                      FROM vis v
+                                      WHERE v.did = d.did AND v.pid = p.pid));
+    hint:
+      en: "\"There is a doctor with a patient (a row in [[vis]]) whom patient p did not visit.\" The lab makes all pairs (patient, doctor with a patient) with `CROSS JOIN`, subtracts the pairs in [[vis]] with `EXCEPT` and keeps the patients of the missing pairs – both ways are correct."
+      cs: "„Existuje doktor s pacientem (řádek ve [[vis]]), kterého pacient p nenavštívil.“ Cvičení vytvoří všechny dvojice (pacient, doktor s pacientem) pomocí `CROSS JOIN`, odečte dvojice z [[vis]] pomocí `EXCEPT` a ponechá pacienty z chybějících dvojic – obojí je správně."
+    note:
+      en: "CLARK is also in the result – he has no visit at all, so every pair with him is missing."
+      cs: "Ve výsledku je i CLARK – nemá žádnou návštěvu, takže chybí každá dvojice s ním."
+
+  - id: sql-hospital-ex-13
+    doc_check: false
+    task:
+      en: "Patients (all attributes) who visited all doctors who had any patient."
+      cs: "Pacienti (všechny atributy), kteří navštívili všechny doktory, kteří měli nějakého pacienta."
+    solution: |
+      SELECT p.*
+      FROM pat p
+      WHERE NOT EXISTS (SELECT 1
+                        FROM vis d
+                        WHERE NOT EXISTS (SELECT 1
+                                          FROM vis v
+                                          WHERE v.did = d.did AND v.pid = p.pid));
+    hint:
+      en: "Division by `VIS[DID]`, not by `DOC[DID]`. The lab subtracts the result of the previous exercise from all patients; double `NOT EXISTS` over [[vis]] works too."
+      cs: "Dělení podle `VIS[DID]`, ne podle `DOC[DID]`. Cvičení odečte výsledek předchozí úlohy od všech pacientů; funguje i dvojité `NOT EXISTS` nad [[vis]]."
+
+  - id: sql-hospital-ex-14
+    doc_check: false
+    task:
+      en: "Patients (PID and name) who visited at least one orthopedist."
+      cs: "Pacienti (PID a jméno), kteří navštívili aspoň jednoho ortopeda."
+    solution: |
+      SELECT DISTINCT pid, pna
+      FROM pat JOIN vis USING (pid) JOIN doc USING (did)
+      WHERE spe = 'orthoped';
+
+  - id: sql-hospital-ex-15
+    doc_check: false
+    task:
+      en: "The sum of money spent by all patients together for all visits."
+      cs: "Součet peněz, které všichni pacienti dohromady utratili za všechny návštěvy."
+    solution: |
+      SELECT SUM(pri) FROM vis;
+
+  - id: sql-hospital-ex-16
+    doc_check: false
+    task:
+      en: "The maximal price of a visit."
+      cs: "Maximální cena návštěvy."
+    solution: |
+      SELECT MAX(pri) FROM vis;
+
+  - id: sql-hospital-ex-17
+    doc_check: false
+    task:
+      en: "Patients (all attributes) who paid the maximal price for a visit."
+      cs: "Pacienti (všechny atributy), kteří za návštěvu zaplatili maximální cenu."
+    solution: |
+      SELECT *
+      FROM pat
+      WHERE pid IN (SELECT pid FROM vis
+                    WHERE pri = (SELECT MAX(pri) FROM vis));
+    hint:
+      en: "A subquery in a subquery: first the maximal price, then the visits with this price, then their patients."
+      cs: "Poddotaz v poddotazu: nejdřív maximální cena, pak návštěvy s touto cenou, pak jejich pacienti."
+
+  - id: sql-hospital-ex-18
+    doc_check: false
+    task:
+      en: "For each patient who had a visit: PID, name, average price of his visits (rounded to 2 decimal places) and the number of visits."
+      cs: "Pro každého pacienta, který měl návštěvu: PID, jméno, průměrná cena jeho návštěv (zaokrouhlená na 2 desetinná místa) a počet návštěv."
+    solution: |
+      SELECT pid, pna, ROUND(AVG(pri), 2) AS spent, COUNT(*) AS visits
+      FROM pat JOIN vis USING (pid)
+      GROUP BY pid, pna
+      ORDER BY visits;
+
+  - id: sql-hospital-ex-19
+    doc_check: false
+    task:
+      en: "As the previous exercise, but only patients with at least three visits."
+      cs: "Jako předchozí cvičení, ale jen pacienti s aspoň třemi návštěvami."
+    solution: |
+      SELECT pid, pna, ROUND(AVG(pri), 2) AS spent, COUNT(*) AS visits
+      FROM pat JOIN vis USING (pid)
+      GROUP BY pid, pna
+      HAVING COUNT(*) >= 3
+      ORDER BY visits;
+    hint:
+      en: "A condition on a group belongs to `HAVING`. \"At least three\" is `>= 3`."
+      cs: "Podmínka na skupinu patří do `HAVING`. „Aspoň tři“ je `>= 3`."
+
+  - id: sql-hospital-ex-20
+    doc_check: false
+    task:
+      en: "Patients (PID and name) who visited all orthopedists. Solve it with double NOT EXISTS."
+      cs: "Pacienti (PID a jméno), kteří navštívili všechny ortopedy. Řeš dvojitým NOT EXISTS."
+    solution: |
+      SELECT p.pid, p.pna
+      FROM pat p
+      WHERE NOT EXISTS (SELECT 1
+                        FROM doc d
+                        WHERE d.spe = 'orthoped'
+                          AND NOT EXISTS (SELECT 1
+                                          FROM vis v
+                                          WHERE v.did = d.did AND v.pid = p.pid));
+    hint:
+      en: "\"There is no orthopedist whom patient p did not visit.\""
+      cs: "„Neexistuje ortoped, kterého by pacient p nenavštívil.“"
+
+  - id: sql-hospital-ex-21
+    doc_check: false
+    task:
+      en: "The same as the previous exercise, but with GROUP BY and HAVING (counting)."
+      cs: "Totéž jako v předchozím cvičení, ale pomocí GROUP BY a HAVING (počítáním)."
+    solution: |
+      SELECT p.pid, p.pna
+      FROM pat p
+           JOIN vis v ON (p.pid = v.pid)
+           JOIN doc d ON (v.did = d.did)
+      WHERE d.spe = 'orthoped'
+      GROUP BY p.pid, p.pna
+      HAVING COUNT(DISTINCT d.did) = (SELECT COUNT(*) FROM doc WHERE spe = 'orthoped');
+    hint:
+      en: "Count the different orthopedists of each patient and compare with the number of all orthopedists. `DISTINCT` is needed – ALLEN visited King twice."
+      cs: "Spočítej různé ortopedy každého pacienta a porovnej s počtem všech ortopedů. `DISTINCT` je nutné – ALLEN byl u Kinga dvakrát."

@@ -148,6 +148,7 @@ sections:
         topics:
           - {id: all-exercises, title: {en: All exercises, cs: Všechna cvičení}}
           - {id: mixed-test, title: {en: Mixed test, cs: Smíšený test}}
+          - {id: sql-hospital, title: {en: SQL on the hospital database (Lab 6), cs: SQL nad databází hospital (Lab 6)}}
           - {id: cheat-sheet, title: {en: Cheat sheet, cs: Tahák}}
           - {id: dialects, title: {en: PostgreSQL vs Oracle vs SQLite, cs: PostgreSQL vs Oracle vs SQLite}}
 

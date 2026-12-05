@@ -32,7 +32,9 @@ def test_menu_has_all_items_of_spec(content):
     ids = [it.id for g in content.groups for it in g.items]
     assert [i for i in ids if i in MENU_SPEC] == MENU_SPEC
     sql = [it.id for s in content.sections if s.id == "sql" for g in s.groups for it in g.items]
-    assert sql == [i for i in MENU_SPEC if i not in ("how-to-use", "playground", "settings")]
+    extra = {"sql-hospital"}   # pages added after the specification (Lab 6)
+    assert [i for i in sql if i not in extra] == [i for i in MENU_SPEC
+                                                  if i not in ("how-to-use", "playground", "settings")]
 
 
 def test_menu_sections(content):

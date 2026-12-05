@@ -8,7 +8,8 @@ Běží lokálně (Windows, `start.bat`) i jako web s přihlášením (Docker na
 | soubor | obsah |
 |---|---|
 | `docs/STATUS.md` | **aktuální stav**: hotové funkce, pokrytí obsahu, otevřené body, rozhodnutí s vyučujícím |
-| `docs/NEXT_CHAT_BRIEF.md` | zadání pro další práci (obsah: projít prezentace, doplnit chybějící stránky) |
+| `docs/NEXT_CHAT_BRIEF.md` | zadání pro další chat (aktuální fáze doplňování obsahu) |
+| `docs/CONTENT_PLAN.md` | soupis prezentací → stránky, rozhodnutí k teorii (kvíz, notace Data Modeleru), fáze obsahu, chyby v podkladech |
 | `docs/ARCHITECTURE.md` | technická dokumentace: kde co je, jak to funguje a proč |
 | `docs/CONTENT.md` | formát obsahu (YAML), postup přidání stránky, zdroje obsahu |
 | `docs/OPERATIONS.md` | spuštění, konfigurace, nasazení, úkoly administrátora, **chybové kódy** |
