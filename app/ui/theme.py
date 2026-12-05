@@ -202,14 +202,17 @@ body.body--dark .ra-var { color: #9cc3ea; }
 .ra-steps > div { max-width: 100%; }
 
 /* ERD */
-.erd svg { width: 100%; height: auto; max-height: 520px; }
-.erd .erd-table { cursor: pointer; }
-.erd .erd-table:hover rect.erd-box { stroke: #C00000; }
-.tw-body .erd-float svg { max-height: none; }
-.erd .erd-name, .erd .erd-col, .erd .erd-open { cursor: pointer; }
-.erd .erd-col:hover rect { fill: rgba(46,117,182,.16); }
-.erd .erd-name:hover text { text-decoration: underline; }
-.erd .erd-open:hover rect { fill: rgba(255,255,255,.45); }
+.erd-host { position: relative; width: 100%; }
+.erd-host svg { display: block; width: 100%; height: auto; max-height: 520px; user-select: none; touch-action: none; }
+.tw-body .erd-host svg, .erd-editor .erd-host svg { max-height: none; }
+.erd-host .erd-t { cursor: grab; }
+.erd-host .erd-t:active { cursor: grabbing; }
+.erd-host .erd-col:hover > rect:first-of-type { fill: rgba(46,117,182,.16); }
+.erd-host .erd-name:hover text { text-decoration: underline; }
+.erd-host .erd-open:hover rect:last-of-type { fill: rgba(255,255,255,.45); }
+.erd-host .erd-edge:hover path { stroke-width: 2.4; }
+.erd-reset { position: absolute; right: 4px; top: 2px; border: 1px solid #9fc3e7; background: #fff; color: #1F4E79;
+  border-radius: 4px; cursor: pointer; padding: 0 7px; font-size: 14px; line-height: 20px; z-index: 1; }
 
 /* playground: schema panel + editors */
 .sql2ra-note { font-size: .85em; background: rgba(46,117,182,.08); border-left: 3px solid #2E75B6; padding: 3px 8px;
@@ -418,3 +421,14 @@ JS = r"""
 def install() -> None:
     ui.add_css(CSS, shared=True)
     ui.add_head_html(JS, shared=True)
+    # the data model (app/static/erd.js; served by main.py); the version makes the browser load a new file
+    from .. import __version__
+    ui.add_head_html(f'<script src="/static/erd.js?v={__version__}-{_erd_js_stamp()}" defer></script>', shared=True)
+
+
+def _erd_js_stamp() -> str:
+    from pathlib import Path
+    try:
+        return str(int((Path(__file__).resolve().parent.parent / "static" / "erd.js").stat().st_mtime))
+    except OSError:
+        return "0"

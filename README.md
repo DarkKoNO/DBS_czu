@@ -34,6 +34,10 @@ Při každém spuštění se `start` podívá na GitHub, jestli je novější ve
 - Stránky o transakcích mají pro dvě relace vlastní dočasnou kopii.
 - **Ukázkové databáze** jsou složky `app/db/datasets/<název>/` (`dataset.yaml` s názvem a popisem, `sqlite.sql`,
   `postgres.sql`, `data.sql`, `erd_layout.yaml`). Nová ukázková databáze = nová složka, bez programování.
+- **Datový model** kreslí prohlížeč (`app/static/erd.js`). Výchozí rozmístění tabulek nastavuje administrátor
+  v *Nastavení → Rozmístění datového modelu* (přetažení myší, automatické rozmístění Graphvizem). Lokálně se uloží
+  do `erd_layout.yaml` dané ukázkové databáze (na server se dostane přes GitHub), na serveru do `data/erd_layouts/`.
+  Studenti si tabulky mohou posunout jen pro sebe, ↺ vrátí výchozí rozmístění. Kardinality se odvozují z omezení.
 - Pokrok v režimu local je v `data/progress.json`.
 
 ### Provoz na NAS (Portainer)

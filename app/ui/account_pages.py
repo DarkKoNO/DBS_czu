@@ -22,7 +22,7 @@ from .settings_page import confirm, section
 
 # keys in the browser storage that belong to the logged-in person (cleared at logout, the lab computers
 # are shared); language, font size and dark mode stay
-PERSONAL_KEYS = ("playground_sql", "playground_ra", "playground_db")
+PERSONAL_KEYS = ("playground_sql", "playground_ra", "playground_db", "erd_pos")
 
 
 def safe_next(target: str | None) -> str:

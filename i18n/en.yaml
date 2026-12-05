@@ -24,7 +24,9 @@ box.engine: "In {engine}"
 
 erd.title: Data model (ERD)
 erd.used: "tables on this page: {tables}"
-erd.hint: "Click a table or column name to insert it into the editor where your cursor was (Shift+click: table.column). ▦ in the table header shows its data."
+erd.hint: "Click a table or column name to insert it into the editor where your cursor was (Shift+click: table.column). ▦ in the header shows the data. Drag tables with the mouse, ↺ restores the default layout."
+erd.reset_layout: Restore the default layout
+erd.edit_link: Edit the default layout
 erd.show: Data model
 erd.show_tooltip: Show the data model (ERD)
 
@@ -398,3 +400,25 @@ users.import_created: created
 users.import_exists: already exists
 users.import_error: error
 users.import_reset: new password
+
+# ---- data model layout editor
+erd_editor.title: Data model layout
+erd_editor.settings_info: The default layout of the tables in the data model that every user sees.
+erd_editor.info_local: "Drag the tables and save them as the **default layout** for everyone. It is saved in the dataset folder (`erd_layout.yaml`) and reaches the server (NAS) with the next version via GitHub."
+erd_editor.info_web: "Drag the tables and save them as the **default layout** for all users. It is saved in `data/erd_layouts` on the server and applies at once."
+erd_editor.auto: Automatic layout
+erd_editor.auto_done: Laid out automatically – not saved yet.
+erd_editor.revert: Back to saved
+erd_editor.save: Save as default
+erd_editor.saved: "The layout is saved: {path}"
+erd_editor.saved_layout: "Saved layout: {path}"
+erd_editor.no_layout: This dataset has no saved layout yet – the automatic one is shown.
+erd_editor.nothing: Nothing to save.
+erd_editor.no_datasets: There are no sample datasets.
+erd_editor.help_title: How it works
+erd_editor.help: |
+  - The layout is saved per sample dataset (choose it above).
+  - **Automatic layout** is computed by Graphviz: tables with foreign keys on the left, the tables they reference on the right; at most 3 tables per column.
+  - Students can move tables for themselves only; the ↺ button in the diagram restores your default layout.
+  - Tables without a position (e.g. the students' own tables) are added automatically below the others.
+  - Cardinalities come from the constraints: referenced side ‖ = exactly 1 (FK NOT NULL or part of the PK), o| = 0..1; side with the foreign key o< = 0..N, o| = 0..1 (the FK is the whole PK).

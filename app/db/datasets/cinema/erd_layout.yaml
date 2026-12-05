@@ -1,12 +1,13 @@
-# Positions of the table boxes in the data model (top-left corner, SVG units, scaled down in the app).
-# Tables without a position (e.g. created by the student) are placed automatically below.
-cinema:      {x: 20,  y: 20}
-performance: {x: 260, y: 20}
-movie:       {x: 500, y: 20}
-copy:        {x: 740, y: 20}
-rental:      {x: 980, y: 20}
-actor:       {x: 20,  y: 230}
-movie_cast:  {x: 260, y: 230}
-reservation: {x: 500, y: 230}
-customer:    {x: 740, y: 230}
-employee:    {x: 980, y: 230}
+# Default positions of the tables in the data model: table: [x, y] (top-left corner).
+# Written by the layout editor (Settings > Data model); tables without a position are placed
+# automatically.
+cinema:      [0, 202]
+movie:       [503, 196]
+customer:    [1004, 122]
+employee:    [887, 0]
+actor:       [1004, 219]
+copy:        [147, 55]
+rental:      [594, 51]
+reservation: [767, 168]
+performance: [253, 202]
+movie_cast:  [764, 247]

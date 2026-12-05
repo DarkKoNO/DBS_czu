@@ -151,6 +151,8 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
         ui.timer(SESSION_CHECK_S, check_session)
 
     ctx.windows = TableWindows(ctx)
+    from .erd import save_user_positions
+    ui.on("erd_pos", lambda e: save_user_positions(ctx, e.args))        # tables moved in the data model
     ui.on("table_click", lambda e: ctx.windows.open(e.args if isinstance(e.args, str) else
                                                       (e.args[0] if e.args else "")))
     if state.engine_error:

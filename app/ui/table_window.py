@@ -150,15 +150,20 @@ class ErdWindow(FloatWindow):
         super().__init__(manager, ERD_KEY, manager.ctx.t("erd.title"), x, y)
 
     async def refresh(self) -> None:
-        from .erd import erd_svg, only_dataset          # erd imports this module's PageContext users
+        from .erd import ctx_model, erd_html, only_dataset      # erd imports this module's PageContext users
         ctx = self.manager.ctx
         hl = set(ctx.erd_highlight or [])
         self.meta.text = ctx.t("erd.used", tables=", ".join(sorted(hl))) if hl else ""
         tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.sandbox), ctx.erd_dataset)
         self.body.clear()
         with self.body:
-            ui.html(erd_svg(tables, hl), sanitize=False).classes("w-full erd erd-float")
-            ui.label(ctx.t("erd.hint")).classes("text-xs text-grey-7")
+            ui.html(erd_html(ctx_model(ctx, tables, hl, ctx.erd_dataset)), sanitize=False).classes("w-full erd")
+            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+                ui.label(ctx.t("erd.hint")).classes("text-xs text-grey-7")
+                if ctx.can_admin:
+                    ui.space()
+                    target = f"/erd-editor?ds={ctx.erd_dataset}" if ctx.erd_dataset else "/erd-editor"
+                    ui.link(ctx.t("erd.edit_link"), target).classes("text-xs whitespace-nowrap")
 
 
 def _column_header(info: TableInfo, col: str) -> str:

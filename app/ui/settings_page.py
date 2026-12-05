@@ -82,6 +82,10 @@ async def settings_page(state: AppState) -> None:
                 ui.label(ctx.t("settings.admin_only")).classes("text-grey-7")
             else:
                 _database_section(ctx, state)
+                ui.separator()
+                ui.label(ctx.t("erd_editor.settings_info")).classes("text-sm text-grey-8")
+                ui.button(ctx.t("erd_editor.title"), icon="schema",
+                          on_click=lambda: ui.navigate.to("/erd-editor")).props("outline no-caps")
 
         # 4. my database (the teaching database is read-only and needs no reset)
         with section(ctx.t("mydb.title")):

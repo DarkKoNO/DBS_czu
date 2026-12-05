@@ -4,7 +4,9 @@
     sqlite.sql       structure for SQLite
     postgres.sql     structure for PostgreSQL
     data.sql         INSERT statements (common for both engines)
-    erd_layout.yaml  positions of the tables in the data model (optional)
+    erd_layout.yaml  default positions of the tables in the data model: `table: [x, y]` (optional; written by
+                     the administrator's layout editor; in web mode the editor saves to
+                     data/erd_layouts/<name>.yaml, which then wins – the image's files are replaced on update)
 
 A new dataset = a new folder; no Python needed. The tables of a dataset are the CREATE TABLE statements
 of its sqlite.sql.
@@ -19,6 +21,7 @@ from pathlib import Path
 import yaml
 
 DATASETS_DIR = Path(__file__).resolve().parent / "datasets"
+OVERRIDE_DIR = Path(__file__).resolve().parents[2] / "data" / "erd_layouts"
 _CREATE = re.compile(r"^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?\"?(\w+)", re.I | re.M)
 
 
@@ -42,12 +45,44 @@ class Dataset:
         path = self.dir / "data.sql"
         return path.read_text(encoding="utf-8") if path.exists() else ""
 
-    def layout(self) -> dict:
-        path = self.dir / "erd_layout.yaml"
-        try:
-            return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        except (OSError, yaml.YAMLError):
-            return {}
+    def layout_path(self, web: bool = False) -> Path:
+        return OVERRIDE_DIR / f"{self.name}.yaml" if web else self.dir / "erd_layout.yaml"
+
+    def layout(self) -> dict[str, list[int]]:
+        """Default positions {table: [x, y]} (the web override first). The old form {x: .., y: ..} works too."""
+        for path in (self.layout_path(web=True), self.layout_path()):
+            if not path.exists():
+                continue
+            try:
+                raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            except (OSError, yaml.YAMLError):
+                continue
+            out = {}
+            for name, v in raw.items() if isinstance(raw, dict) else []:
+                try:
+                    x, y = (v["x"], v["y"]) if isinstance(v, dict) else v
+                    out[str(name).lower()] = [int(x), int(y)]
+                except (KeyError, TypeError, ValueError):
+                    pass
+            return out
+        return {}
+
+    def save_layout(self, positions: dict, web: bool = False) -> Path:
+        """Write the default layout (local mode: the dataset folder, web mode: data/erd_layouts)."""
+        pos = {str(k).lower(): [int(v[0]), int(v[1])] for k, v in positions.items() if str(k).lower() in self.tables}
+        x0 = min((p[0] for p in pos.values()), default=0)
+        y0 = min((p[1] for p in pos.values()), default=0)
+        lines = ["# Default positions of the tables in the data model: table: [x, y] (top-left corner).",
+                 "# Written by the layout editor (Settings > Data model); tables without a position are placed",
+                 "# automatically."]
+        width = max((len(n) for n in pos), default=0) + 1
+        for name in self.tables:
+            if name in pos:
+                lines.append(f"{name + ':':<{width}} [{pos[name][0] - x0}, {pos[name][1] - y0}]")
+        path = self.layout_path(web)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
 
 
 @lru_cache(maxsize=1)
@@ -90,9 +125,3 @@ def schema_script(engine: str, selected: list[str] | None = None) -> str:
 def data_script(selected: list[str] | None = None) -> str:
     return "\n\n".join(ds.data() for ds in _chosen(selected))
 
-
-def erd_layout() -> dict:
-    out: dict = {}
-    for ds in load().values():
-        out.update(ds.layout())
-    return out

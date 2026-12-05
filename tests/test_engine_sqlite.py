@@ -170,18 +170,62 @@ def test_highlight_rows_and_groups(engine):
     assert st.row_colors[0] == "b" and st.row_colors[5] == "o"
 
 
-def test_erd_svg(engine, sandbox):
-    from app.ui.erd import erd_svg
+def test_erd_model(engine, sandbox):
+    """The data model: tables of one dataset + own tables, cardinalities from the constraints, positions."""
+    import json
+    from app.ui.erd import erd_html, erd_model, only_dataset
     engine.run("CREATE TABLE my_table (id INT PRIMARY KEY, movie TEXT REFERENCES movie)", sandbox)
-    from app.ui.erd import only_dataset
-    svg = erd_svg(only_dataset(engine.tables(sandbox), "cinema"), {"movie"})
-    assert svg.count('class="erd-table"') == 11          # 10 sample tables + my_table, not the hospital ones
-    assert only_dataset(engine.tables(sandbox), "hospital")[0].name in ("doc", "my_table", "pat", "vis")
-    # the header icon opens the table window, a click on a name inserts it into the editor
-    assert 'emitEvent(&quot;table_click&quot;, &quot;my_table&quot;)' in svg
-    assert 'stErdInsert(&quot;my_table&quot;, &quot;&quot;)' in svg
-    assert 'stErdInsert(&quot;my_table&quot;, &quot;movie&quot;)' in svg
-    assert len(re.findall(r"<path d=", svg)) >= 11
+    tables = only_dataset(engine.tables(sandbox), "cinema")
+    assert {t.name for t in tables} == {"actor", "cinema", "copy", "customer", "employee", "movie", "movie_cast",
+                                        "performance", "rental", "reservation", "my_table"}
+    m = erd_model(tables, {"movie"}, key="cinema", user_pos={"movie": [5, 6], "nothing": [1, 1]})
+    fk = {(e["from"], e["col"]): e for e in m["fks"]}
+    # copy.name_m is NOT NULL -> exactly one movie; part of the PK -> NOT NULL too; nullable -> 0..1
+    assert fk[("copy", "name_m")]["parentMin1"] and not fk[("copy", "name_m")]["childMax1"]
+    assert fk[("rental", "copy_n")]["parentMin1"]
+    assert not fk[("my_table", "movie")]["parentMin1"]
+    assert len(m["fks"]) == 11
+    # defaults from erd_layout.yaml, the user's own move wins, unknown tables are ignored
+    assert set(m["defaults"]) == {t.name for t in tables} - {"my_table"}
+    assert m["pos"]["movie"] == [5, 6] and m["custom"] and "nothing" not in m["pos"]
+    assert m["hl"] == ["movie"]
+    assert json.loads(__import__("html").unescape(erd_html(m).split('data-model="')[1].split('"></div>')[0])) == m
+    # several datasets are stacked below each other
+    both = erd_model(engine.tables(engine.pristine()))
+    cinema_bottom = max(both["defaults"][t][1] for t in ("movie", "copy", "rental"))
+    assert min(both["defaults"][t][1] for t in ("pat", "doc", "vis")) > cinema_bottom
+
+
+def test_erd_one_to_one(tmp_path):
+    from app.db.engine import ColumnInfo, ForeignKey, TableInfo
+    from app.ui.erd import relations
+    person = TableInfo("person", [ColumnInfo("id", "INT", pk=True)])
+    passport = TableInfo("passport", [ColumnInfo("person_id", "INT", pk=True, fk=("person", "id"))],
+                         [ForeignKey(["person_id"], "person", ["id"])])
+    rel = relations([person, passport])[0]
+    assert rel["childMax1"] and rel["parentMin1"]
+
+
+def test_erd_layout_save(tmp_path, monkeypatch):
+    from app.db import datasets
+    ds = datasets.load()["hospital"]
+    monkeypatch.setattr(datasets, "OVERRIDE_DIR", tmp_path / "over")
+    monkeypatch.setattr(ds, "dir", tmp_path / "hospital")
+    (tmp_path / "hospital").mkdir()
+    path = ds.save_layout({"pat": [100, 50], "VIS": [400, 80], "unknown": [1, 1]})
+    assert path == tmp_path / "hospital" / "erd_layout.yaml"
+    assert ds.layout() == {"pat": [0, 0], "vis": [300, 30]}
+    ds.save_layout({"pat": [7, 7]}, web=True)              # web mode: data/erd_layouts wins
+    assert ds.layout() == {"pat": [0, 0]}
+    (tmp_path / "over" / "hospital.yaml").write_text("pat: {x: 3, y: 4}\n", encoding="utf-8")   # the old form
+    assert ds.layout() == {"pat": [3, 4]}
+
+
+def test_erd_static_files():
+    root = Path(__file__).resolve().parent.parent / "app" / "static"
+    js = (root / "erd.js").read_text(encoding="utf-8")
+    assert "stErdGetPos" in js and "stErdAuto" in js and "erd_pos" in js
+    assert (root / "vendor" / "viz-standalone.js").stat().st_size > 1_000_000
 
 
 def test_datasets_are_folders():

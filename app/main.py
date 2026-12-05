@@ -16,6 +16,7 @@ from nicegui import app, ui
 from .config import ROOT, load_config
 from .state import AppState, create_state
 from .ui import theme
+from .ui.erd_editor import erd_editor_page
 from .ui.account_pages import account_page, login_page, login_redirect, logout, safe_next, users_page
 from .ui.playground_page import playground_page
 from .ui.practice_page import all_exercises_page, mixed_test_page
@@ -94,6 +95,13 @@ async def settings(request: Request):
     await settings_page(get_state())
 
 
+@ui.page("/erd-editor")
+async def erd_editor(request: Request, ds: str = ""):
+    if redirect := guard(request, "admin"):
+        return redirect
+    await erd_editor_page(get_state(), ds)
+
+
 @ui.page("/search")
 async def search(request: Request, q: str = ""):
     if redirect := guard(request):
@@ -160,6 +168,7 @@ def main() -> None:
         for e in state.content.errors:
             print("  -", e, file=sys.stderr)
     theme.install()
+    app.add_static_files("/static", ROOT / "app" / "static")      # erd.js, vendor/viz-standalone.js
     host = cfg.server["host"]
     port = int(cfg.server["port"])
     print(f"SQL Trainer running on http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}  "

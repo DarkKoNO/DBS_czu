@@ -24,7 +24,9 @@ box.engine: "V {engine}"
 
 erd.title: Datový model (ERD)
 erd.used: "tabulky na této stránce: {tables}"
-erd.hint: "Klik na název tabulky nebo atributu ho vloží do editoru, kde jsi měl kurzor (Shift+klik: tabulka.atribut). ▦ v záhlaví tabulky zobrazí její data."
+erd.hint: "Klik na název tabulky nebo atributu ho vloží do editoru, kde jsi měl kurzor (Shift+klik: tabulka.atribut). ▦ v záhlaví zobrazí data. Tabulky můžeš přesouvat myší, ↺ vrátí výchozí rozmístění."
+erd.reset_layout: Vrátit výchozí rozmístění
+erd.edit_link: Upravit výchozí rozmístění
 erd.show: Datový model
 erd.show_tooltip: Zobrazit datový model (ERD)
 
@@ -398,3 +400,25 @@ users.import_created: založen
 users.import_exists: už existuje
 users.import_error: chyba
 users.import_reset: nové heslo
+
+# ---- data model layout editor
+erd_editor.title: Rozmístění datového modelu
+erd_editor.settings_info: Výchozí rozmístění tabulek v datovém modelu, které uvidí všichni uživatelé.
+erd_editor.info_local: "Přetáhněte tabulky myší a uložte jako **výchozí rozmístění** pro všechny. Uloží se do složky ukázkové databáze (`erd_layout.yaml`); na server (NAS) se dostane s další verzí přes GitHub."
+erd_editor.info_web: "Přetáhněte tabulky myší a uložte jako **výchozí rozmístění** pro všechny uživatele. Uloží se do `data/erd_layouts` na serveru a platí hned."
+erd_editor.auto: Automatické rozmístění
+erd_editor.auto_done: Automaticky rozmístěno – zatím neuloženo.
+erd_editor.revert: Vrátit uložené
+erd_editor.save: Uložit jako výchozí
+erd_editor.saved: "Rozmístění je uložené: {path}"
+erd_editor.saved_layout: "Uložené rozmístění: {path}"
+erd_editor.no_layout: Tato ukázková databáze zatím nemá uložené rozmístění – zobrazuje se automatické.
+erd_editor.nothing: Není co uložit.
+erd_editor.no_datasets: Nejsou žádné ukázkové databáze.
+erd_editor.help_title: Jak to funguje
+erd_editor.help: |
+  - Rozmístění se ukládá pro každou ukázkovou databázi zvlášť (výběr nahoře).
+  - **Automatické rozmístění** spočítá Graphviz: tabulky s cizími klíči vlevo, tabulky, na které odkazují, vpravo; nejvýš 3 tabulky ve sloupci.
+  - Studenti si mohou tabulky posunout jen pro sebe; tlačítko ↺ v diagramu je vrátí na vaše výchozí rozmístění.
+  - Tabulky, které rozmístění nemají (např. vlastní tabulky studentů), se doplní automaticky pod ostatní.
+  - Kardinality se odvozují z omezení: strana odkazované tabulky ‖ = právě 1 (cizí klíč NOT NULL nebo součást PK), o| = 0..1; strana tabulky s cizím klíčem o< = 0..N, o| = 0..1 (cizí klíč je celý PK).
