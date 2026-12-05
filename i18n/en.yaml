@@ -453,3 +453,5 @@ settings.support_email: Administrator e-mail
 settings.support_saved: The contact is saved.
 settings.support_failed: "The contact could not be saved: {error}"
 settings.support_example: "Example message: {example}"
+er.zoom: "Enlarge the diagram (Esc closes)"
+er.copy_positions: "Copy the entity positions (YAML) – for content authors"

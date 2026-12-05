@@ -43,7 +43,9 @@ def relations(tables: list[TableInfo]) -> list[dict]:
             out.append({"from": t.name, "col": fk.columns[0], "to": fk.ref_table,
                         "tcol": fk.ref_columns[0] if fk.ref_columns else "",
                         "parentMin1": all(cols[c].not_null or cols[c].pk for c in fk.columns if c in cols),
-                        "childMax1": bool(pk) and set(fk.columns) == pk})
+                        "childMax1": bool(pk) and set(fk.columns) == pk,
+                        # the FK is part of the primary key: identifying relationship (weak entity)
+                        "ident": bool(set(fk.columns) & pk)})
     return out
 
 
@@ -96,7 +98,8 @@ def erd_model(tables: list[TableInfo], highlighted: set[str] | list[str] | None 
     return {
         "key": key, "mode": mode, "hl": sorted(set(highlighted or [])), "resetTitle": reset_title, "hlTitle": hl_title,
         "tables": [{"name": t.name, "view": t.is_view,
-                    "cols": [{"n": c.name, "t": c.type.lower(), "pk": c.pk, "fk": list(c.fk) if c.fk else None}
+                    "cols": [{"n": c.name, "t": c.type.lower(), "pk": c.pk, "nn": bool(c.not_null or c.pk),
+                              "fk": list(c.fk) if c.fk else None}
                              for c in t.columns]} for t in tables],
         "fks": relations(tables),
         "defaults": defaults,

@@ -51,7 +51,8 @@ app/
   i18n.py                       překlady UI (i18n/cs.yaml, i18n/en.yaml)
   content/  loader.py           načtení a validace YAML (chyby → stránka s chybou, aplikace běží dál)
             model.py            dataclasses obsahu (Topic, Example, Exercise, MenuItem …)
-            markdown.py         Markdown + rozšíření ([[tabulka]], {{g|barva}}, ```sql, ```ra, ```rel)
+            markdown.py         Markdown + rozšíření ([[tabulka]], {{g|barva}}, ```sql, ```ra, ```rel, {{er:id}})
+            diagram.py          konceptuální (E-R) diagramy: validace `diagrams:` a model pro cm.js
   db/       engine.py           rozhraní Engine, Sandbox, výsledky, společné funkce
             sqlite_engine.py    SQLite (výchozí): šablona data/cinema.db, sandboxy = kopie souboru
             postgres_engine.py  PostgreSQL (volitelné): schéma <pg_schema>, sandboxy <pg_schema>_sb_<user>
@@ -79,7 +80,8 @@ app/
             transactions.py     TCL: časová osa scénáře, konzole dvou relací
             settings_page.py, account_pages.py, mydb.py, search_page.py …
             theme.py            globální CSS a JavaScript (drag oken, menu, vkládání názvů)
-  static/   erd.js              kreslení datového modelu v prohlížeči
+  static/   erd.js              kreslení datového modelu (relační schéma z DB) v prohlížeči
+            cm.js               kreslení konceptuálních (E-R) diagramů z obsahu (4 notace)
             vendor/viz-standalone.js   Graphviz (viz.js 3.4.0, MIT) pro automatické rozmístění
 content/  menu.yaml, topics/<skupina>/<id>.yaml
 i18n/     cs.yaml, en.yaml
@@ -167,6 +169,15 @@ Funkce `dataset_of(tabulka)` vrací dataset tabulky (pro filtr „Zobrazit“, s
 - pravidla zvýraznění;
 - žádné prázdné texty.
 
+**Konceptuální diagramy** (`content/diagram.py`, `static/cm.js`): stránka má `diagrams: {id: …}`, text ji
+vkládá řádkem `{{er:id}}`. Loader diagramy zvaliduje, uloží do `diagram.REGISTRY` pod `<stránka>/<id>` a ve
+všech dvojjazyčných textech přepíše `{{er:id}}` na `{{er:<stránka>/<id>|<jazyk>}}` (jazyk je známý jen tady).
+`markdown.render` z toho udělá `<div class="cm-host" data-model="…">` s modelem v daném jazyce a `cm.js` ho
+nakreslí (MutationObserver jako u ERD). Notace: `barker` (Data Modeler, výchozí), `ie` (vraní noha), `uml`,
+`chen`; ISA a XOR oblouk jen v `barker`. Entity jde přetáhnout (neukládá se), ⤢ otevře velký náhled, v režimu
+local ⧉ zkopíruje souřadnice (`window.stCmAuthor`, nastavuje `theme.install(author=…)`). Barvy jsou CSS
+proměnné, tmavý režim přes `body--dark`. Nezávisí na databázi.
+
 Chybný soubor aplikaci nezastaví: stránka místo obsahu ukáže chybu (kód E4001). `tests/test_content.py`
 vyžaduje nulový počet chyb. Formát popisuje `docs/CONTENT.md` (a `SPEC.md`, kap. 7).
 
@@ -227,6 +238,11 @@ nejdřív přeloží do SQL (`app/ra`).
   (`erd.erd_model`: tabulky, sloupce, cizí klíče s kardinalitami, pozice) v `data-model` a
   MutationObserver ho vykreslí.
   - Čáry jsou esíčka z řádku FK do řádku PK, u tabulek nad sebou tvar „C“.
+  - **Notace Data Modeleru** (stejná jako konceptuální diagramy, 12/2026): zaoblené obdélníky, u sloupců
+    `P` / `F` / `PF` a `*` (NOT NULL) / `o`; polovina čáry u tabulky s FK je plná, když je FK NOT NULL, polovina
+    u odkazované tabulky je vždy čárkovaná (SQL neumí vynutit, že rodič má potomky); vraní noha u strany s FK
+    (kromě 1:1), příčka, když je FK součástí PK (identifikační vztah). Rozměry tabulek jsou stejné jako dřív,
+    uložená rozmístění platí. Barvy jsou CSS proměnné v `theme.py` (světlý i tmavý režim).
   - Kardinality se odvozují z omezení:
     - odkazovaná strana: max 1; min 1, když je FK NOT NULL nebo součást PK;
     - strana s FK: min 0; max 1, když je FK celý PK.
@@ -294,6 +310,7 @@ Hlášky databáze (např. `no such table`) zůstávají v jazyce databáze, ted
 - **engine:** sandboxy, read-only výuková DB, datasety, kolace, limity;
 - **checker, transakce;**
 - **účty:** hesla, role, throttling, CSV;
+- **konceptuální diagramy** (`test_diagram.py`): validace, vkládání do Markdownu, stránka `er-model`;
 - **chybové kódy, updater, bootstrap:** soubory se dají zkompilovat, CRLF ve `start.bat`, LF v entrypointu.
 
 PostgreSQL testy se spustí jen s `SQLTRAINER_TEST_PG_*`. **Před každým commitem musí `pytest` projít.**

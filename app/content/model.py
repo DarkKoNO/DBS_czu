@@ -146,6 +146,7 @@ class Topic:
     erd_expanded: bool = False
     language: str = "sql"              # default language of the examples and exercises (sql | ra)
     dataset: str = "cinema"            # sample tables shown in the ERD (cinema | hospital)
+    diagrams: dict = field(default_factory=dict)   # conceptual diagrams {id: …} (content/diagram.py)
     errors: list[str] = field(default_factory=list)
 
 

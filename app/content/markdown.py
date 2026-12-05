@@ -5,7 +5,8 @@ Extensions of normal Markdown:
 - {{g|text}}         coloured text (g, r, y, b, o, p, t, gr, k), also inside SQL,
 - ```sql blocks      rendered with the same SQL highlighter as the examples,
 - ```ra blocks       relational algebra with coloured operators,
-- ```rel blocks      small abstract relations side by side (R, S, a1, b1 …), see rel_block().
+- ```rel blocks      small abstract relations side by side (R, S, a1, b1 …), see rel_block(),
+- {{er:id}}          a conceptual (E-R) diagram of the topic (the loader tags it {{er:topic/id|lang}}, see diagram.py).
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import re
 import markdown2
 
 from ..db.engine import MARK
+from . import diagram
 
 TABLE_LINK = re.compile(r"\[\[([A-Za-z_][A-Za-z0-9_]*)\]\]")
 SQL_FENCE = re.compile(r"```sql[ \t]*\n(.*?)```", re.S | re.I)
@@ -182,6 +184,12 @@ def render(text: str | None) -> str:
         return f"\n\nSQLBLOCK{len(blocks) - 1}END\n\n"
 
     text = REL_FENCE.sub(keep_rel, text)
+
+    def keep_er(m: re.Match) -> str:
+        blocks.append(diagram.diagram_html(m.group(1), m.group(2)))
+        return f"\n\nSQLBLOCK{len(blocks) - 1}END\n\n"
+
+    text = diagram.TAGGED.sub(keep_er, text)
     # protect inline code from [[...]] / {{...}} processing
     codes: list[str] = []
 
@@ -192,7 +200,7 @@ def render(text: str | None) -> str:
     text = re.sub(r"`[^`\n]+`", keep_code, text)
     text = _inline(text)
     text = re.sub(r"INLINECODE(\d+)END", lambda m: codes[int(m.group(1))], text)
-    out = markdown2.markdown(text, extras=["tables", "fenced-code-blocks", "cuddled-lists", "strike"])
+    out = markdown2.markdown(text, extras=["tables", "fenced-code-blocks", "cuddled-lists", "strike", "code-friendly"])
     out = re.sub(r"(?:<p>)?SQLBLOCK(\d+)END(?:</p>)?", lambda m: blocks[int(m.group(1))], out)
     return out
 
@@ -201,6 +209,7 @@ def plain_text(text: str | None) -> str:
     """Text without Markdown and marks (for the search index)."""
     if not text:
         return ""
+    text = diagram.TAGGED.sub("", text)
     text = MARK.sub(lambda m: m.group(2), text)
     text = TABLE_LINK.sub(lambda m: m.group(1), text)
     return re.sub(r"[`*_#>|]", " ", text)

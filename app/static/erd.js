@@ -3,7 +3,7 @@
  * The server puts <div class="erd-host" data-model="{json}"> into the page (app/ui/erd.py); a
  * MutationObserver mounts every such element. Tables can be dragged; the lines are S-curves that leave
  * the foreign key row and enter the primary key row horizontally (a "C" when the tables are above each
- * other), with crow's foot cardinalities derived from the constraints.
+ * other); the notation is that of SQL Developer Data Modeler (see edgeSvg), cardinalities come from the constraints.
  *
  * Highlighted (orange) are the tables of the editor the user works in: an exercise / example card carries
  * data-erd-tables="movie,copy"; an editor outside such a card (playground) highlights nothing.
@@ -17,7 +17,6 @@
  */
 (function () {
   const G = { bw: 175, hh: 21, rh: 16, icon: 18 };
-  const C = { head: '#1F4E79', hot: '#C55A11', view: '#5B6B7B', line: '#2E75B6', hotLine: '#C00000' };
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const boxH = t => G.hh + G.rh * t.cols.length + 3;
   const byName = (m, n) => m.tables.find(t => t.name === n);
@@ -128,6 +127,12 @@
   }
 
   // ------------------------------------------------------------------ drawing
+  // Notation of SQL Developer Data Modeler (as the conceptual diagrams, app/static/cm.js): the half of the line
+  // next to a table is solid when its rows must take part (FK NOT NULL on the child side), dashed when they
+  // may not (the parent side: SQL cannot require a parent to have children); a crow's foot at the "many"
+  // (FK) end, a bar across the line when the FK is part of the primary key (identifying relationship).
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const P = p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
   function edgeSvg(m, pos, e) {
     const ct = byName(m, e.from), pt = byName(m, e.to);
     if (!ct || !pt || !pos[e.from] || !pos[e.to]) return '';
@@ -135,50 +140,64 @@
     const [cx, cy] = pos[e.from], [px, py] = pos[e.to];
     const y1 = cy + G.hh + G.rh * ci + G.rh / 2, y2 = py + G.hh + G.rh * pi + G.rh / 2;
     const hot = m.hl.includes(e.from) && m.hl.includes(e.to);
-    const col = hot ? C.hotLine : C.line, w = hot ? 2 : 1.3;
-    let x1, x2, s1, s2, path;
+    let x1, x2, s1, A, C1, C2, B;
     if (e.from === e.to || Math.abs(px - cx) < G.bw * 0.6) {
       // above each other (or a reference to itself): a "C" on the right side
-      x1 = cx + G.bw; x2 = px + G.bw; s1 = 1; s2 = 1;
+      x1 = cx + G.bw; x2 = px + G.bw; s1 = 1;
       const d = Math.max(x1, x2) + 30 + Math.min(60, Math.abs(y2 - y1) / 4);
-      path = `M${x1},${y1} L${x1 + 18},${y1} C${d},${y1} ${d},${y2} ${x2 + 18},${y2} L${x2},${y2}`;
+      A = [x1 + 18, y1]; C1 = [d, y1]; C2 = [d, y2]; B = [x2 + 18, y2];
     } else {
       const right = px > cx;
-      x1 = right ? cx + G.bw : cx; x2 = right ? px : px + G.bw; s1 = right ? 1 : -1; s2 = -s1;
+      x1 = right ? cx + G.bw : cx; x2 = right ? px : px + G.bw; s1 = right ? 1 : -1;
       const d = Math.max(40, Math.abs(x2 - x1) / 2), a = 18;
-      path = `M${x1},${y1} L${x1 + s1 * a},${y1} C${x1 + s1 * (a + d)},${y1} ${x2 + s2 * (a + d)},${y2} ${x2 + s2 * a},${y2} L${x2},${y2}`;
+      A = [x1 + s1 * a, y1]; C1 = [x1 + s1 * (a + d), y1]; C2 = [x2 - s1 * (a + d), y2]; B = [x2 - s1 * a, y2];
     }
-    // markers: child side N = crow's foot, 1 = bar, min 0 = ring; parent side bar, min 1 = second bar, min 0 = ring
+    // split the curve in the middle (de Casteljau): the child half and the parent half
+    const m01 = mid(A, C1), m12 = mid(C1, C2), m23 = mid(C2, B), m012 = mid(m01, m12), m123 = mid(m12, m23), M = mid(m012, m123);
+    const half1 = `M${x1},${y1} L${P(A)} C${P(m01)} ${P(m012)} ${P(M)}`;
+    const half2 = `M${P(M)} C${P(m123)} ${P(m23)} ${P(B)} L${x2},${y2}`;
     const seg = (x, y, k, u1, v1, u2, v2) => `M${x + k * u1},${y + v1} L${x + k * u2},${y + v2}`;
-    let mk = e.childMax1 ? seg(x1, y1, s1, 6, -5, 6, 5) : seg(x1, y1, s1, 0, -5, 9, 0) + seg(x1, y1, s1, 0, 5, 9, 0);
-    mk += seg(x2, y2, s2, 6, -5, 6, 5) + (e.parentMin1 ? seg(x2, y2, s2, 11, -5, 11, 5) : '');
-    const ring = (x, y) => `<circle cx="${x}" cy="${y}" r="3.4" fill="#fff" stroke="${col}" stroke-width="1.2"/>`;
+    let mk = e.childMax1 ? '' : seg(x1, y1, s1, 0, -6, 12, 0) + seg(x1, y1, s1, 0, 6, 12, 0);
+    if (e.ident) mk += seg(x1, y1, s1, 14, -7, 14, 7);
+    const cls = 'erd-ln' + (hot ? ' erd-ln-hot' : '');
     return `<g class="erd-edge"><title>${esc(e.from + '.' + e.col + ' → ' + e.to + '.' + e.tcol)}</title>` +
-      `<path d="${path}" fill="none" stroke="${col}" stroke-width="${w}"/>` +
-      `<path d="${mk}" fill="none" stroke="${col}" stroke-width="${w}"/>` +
-      ring(x1 + s1 * 14, y1) + (e.parentMin1 ? '' : ring(x2 + s2 * 15, y2)) + '</g>';
+      `<path class="${cls}${e.parentMin1 ? '' : ' erd-dash'}" d="${half1}"/>` +
+      `<path class="${cls} erd-dash" d="${half2}"/>` +
+      (mk ? `<path class="${cls}" d="${mk}"/>` : '') + '</g>';
   }
+  let ctx2d = null;
+  const textW = (s, px) => {
+    if (!ctx2d) ctx2d = document.createElement('canvas').getContext('2d');
+    ctx2d.font = `${px}px "Segoe UI", Arial, sans-serif`;
+    return ctx2d.measureText(String(s)).width;
+  };
   function tableSvg(m, t, x, y) {
-    const hot = m.hl.includes(t.name), head = hot ? C.hot : (t.view ? C.view : C.head);
-    const edit = m.mode === 'edit';
-    let s = `<g class="erd-t" data-t="${esc(t.name)}" transform="translate(${x},${y})">`;
-    s += `<rect class="erd-box" width="${G.bw}" height="${boxH(t)}" rx="3" fill="${hot ? '#FFF2CC' : '#fff'}" stroke="${head}" stroke-width="${hot ? 2.2 : 1.1}"/>`;
-    s += `<g class="erd-name"><title>${esc(t.name)}</title><rect width="${G.bw - (edit ? 0 : G.icon)}" height="${G.hh}" rx="3" fill="${head}"/>` +
-         `<rect y="${G.hh - 4}" width="${G.bw}" height="4" fill="${head}"/>` +
-         `<text x="7" y="15" fill="#fff" font-weight="700" font-size="12">${esc(t.name)}${t.view ? ' (view)' : ''}</text></g>`;
+    const hot = m.hl.includes(t.name), edit = m.mode === 'edit';
+    const nameW = G.bw - (edit ? 0 : G.icon);
+    let s = `<g class="erd-t${hot ? ' erd-hot' : ''}${t.view ? ' erd-isview' : ''}" data-t="${esc(t.name)}" transform="translate(${x},${y})">`;
+    s += `<rect class="erd-box" width="${G.bw}" height="${boxH(t)}" rx="9"/>`;
+    s += `<g class="erd-name"><title>${esc(t.name)}</title><rect width="${nameW}" height="${G.hh}" fill="transparent"/>` +
+         `<text class="erd-tname" x="${edit ? G.bw / 2 : (G.bw - G.icon) / 2 + 4}" y="15" text-anchor="middle">${esc(t.name)}${t.view ? ' (view)' : ''}</text></g>`;
     if (!edit) {
-      s += `<g class="erd-open"><title>▦ ${esc(t.name)}</title><rect x="${G.bw - G.icon}" width="${G.icon}" height="${G.hh}" rx="3" fill="${head}"/>` +
-           `<rect x="${G.bw - G.icon + 1}" y="3" width="${G.icon - 4}" height="${G.hh - 6}" rx="2" fill="rgba(255,255,255,.2)"/>` +
-           `<text x="${G.bw - G.icon / 2 - 1}" y="15" fill="#fff" font-size="11" text-anchor="middle">▦</text></g>`;
+      s += `<g class="erd-open"><title>▦ ${esc(t.name)}</title><rect x="${G.bw - G.icon - 2}" y="2" width="${G.icon}" height="${G.hh - 4}" rx="3"/>` +
+           `<text x="${G.bw - G.icon / 2 - 2}" y="15" font-size="11" text-anchor="middle">▦</text></g>`;
     }
     t.cols.forEach((c, i) => {
       const yy = G.hh + G.rh * i;
-      const tip = `${t.name}.${c.n}: ${c.t}` + (c.fk ? ` → ${c.fk[0]}` : '');
+      const tip = `${t.name}.${c.n}: ${c.t}` + (c.fk ? ` → ${c.fk[0]}` : '') + (c.nn ? ' NOT NULL' : '');
+      const key = (c.pk ? 'P' : '') + (c.fk ? 'F' : '');
+      // the type shrinks (or is cut) when it does not fit next to the name
+      const room = G.bw - 30 - 7 - textW(c.n, 11) - 6;
+      let ty = c.t, tpx = 10;
+      if (textW(ty, tpx) > room) tpx = 9;
+      while (ty.length > 3 && textW(ty, tpx) > room) ty = ty.slice(0, -2) + '…';
+      if (textW(ty, tpx) > room) ty = '';
       s += `<g class="erd-col" data-c="${esc(c.n)}"><title>${esc(tip)}</title>` +
-           `<rect x="1" y="${yy}" width="${G.bw - 2}" height="${G.rh}" fill="${c.pk ? (hot ? '#FBE5B6' : '#EAF2FB') : 'transparent'}"/>` +
-           `<text x="7" y="${yy + 12}" font-size="11" fill="#222"${c.pk ? ' font-weight="700" text-decoration="underline"' : ''}>${esc(c.n)}</text>` +
-           `<text x="${G.bw - 7}" y="${yy + 12}" text-anchor="end" fill="#777" font-size="10">` +
-           `${c.fk ? `<tspan fill="${C.line}" font-weight="700">FK </tspan>` : ''}${esc(c.t)}</text></g>`;
+           `<rect class="erd-row${c.pk ? ' erd-pkrow' : ''}" x="2" y="${yy}" width="${G.bw - 4}" height="${G.rh}"/>` +
+           `<text class="erd-key" x="${key.length > 1 ? 4 : 7}" y="${yy + 12}" font-size="9">${key}</text>` +
+           `<text class="erd-star" x="19" y="${yy + 12}" font-size="11">${c.nn ? '*' : 'o'}</text>` +
+           `<text class="erd-cn" x="30" y="${yy + 12}" font-size="11"${c.pk ? ' font-weight="700"' : ''}>${esc(c.n)}</text>` +
+           `<text class="erd-ct" x="${G.bw - 7}" y="${yy + 12}" text-anchor="end" font-size="${tpx}">${esc(ty)}</text></g>`;
     });
     return s + '</g>';
   }

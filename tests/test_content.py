@@ -76,7 +76,9 @@ def test_every_text_has_both_languages():
 
 def test_table_links_exist(content):
     for topic in content.topics.values():
-        for text in _texts(yaml.safe_load(topic.file.read_text(encoding="utf-8"))):
+        from app.content import diagram           # {{er:id}} is tagged with the language by the loader
+        raw = diagram.tag_texts(yaml.safe_load(topic.file.read_text(encoding="utf-8")), topic.id, set(topic.diagrams), [])
+        for text in _texts(raw):
             for value in text.values():
                 for name in re.findall(r"\[\[(\w+)\]\]", value):
                     assert name in SAMPLE_TABLES, f"{topic.id}: [[{name}]]"
@@ -84,7 +86,9 @@ def test_table_links_exist(content):
 
 def test_markdown_renders(content):
     for topic in content.topics.values():
-        for text in _texts(yaml.safe_load(topic.file.read_text(encoding="utf-8"))):
+        from app.content import diagram           # {{er:id}} is tagged with the language by the loader
+        raw = diagram.tag_texts(yaml.safe_load(topic.file.read_text(encoding="utf-8")), topic.id, set(topic.diagrams), [])
+        for text in _texts(raw):
             for value in text.values():
                 html = render(value)
                 assert "{{" not in html and "[[" not in html, (topic.id, value[:60])

@@ -184,7 +184,7 @@ def main() -> None:
         print("Content problems (the affected pages show the details):", file=sys.stderr)
         for e in state.content.errors:
             print("  -", e, file=sys.stderr)
-    theme.install()
+    theme.install(author=not cfg.is_web)
     app.on_exception(_on_exception)
     app.add_static_files("/static", ROOT / "app" / "static")      # erd.js, vendor/viz-standalone.js
     host = cfg.server["host"]

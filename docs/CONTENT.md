@@ -32,6 +32,7 @@ v `tests/test_examples.py`. Původní popis formátu je v `SPEC.md`, kap. 7; ten
 | `exercises` | – | cvičení |
 | `language` | – | `sql` (výchozí) nebo `ra` pro všechny příklady a cvičení stránky |
 | `dataset` | – | `cinema` (výchozí) / `hospital`: ukázková databáze stránky (diagram, panel tabulek) |
+| `diagrams` | – | konceptuální (E-R) diagramy stránky `{id: …}`, do textu se vkládají řádkem `{{er:id}}` (kap. 4a) |
 | `show_erd`, `erd_expanded` | – | rozbalený datový model nahoře zobrazí jen stránka s `erd_expanded: true` (stránky o databázi). Jinak se diagram otevírá tlačítkem ERD u karet |
 
 Všechny texty jsou dvojjazyčné `{en: …, cs: …}`. Texty Markdownu mohou obsahovat:
@@ -119,6 +120,46 @@ Chování: **Zkontrolovat** obarví jen vybrané možnosti a ukáže u nich `why
 `explanation` a cvičení je vyřešené. Při chybě **Zkusit znovu** nebo **Řešení** (všechny možnosti, všechna
 `why` a `explanation`). Kvíz nemá `solution` a do `tests/test_examples.py` nepatří; validaci testuje
 `tests/test_quiz.py`. Kód je v `app/ui/quiz_card.py`.
+
+## 4a. Konceptuální diagram (`diagrams:`)
+
+Diagram E-R se kreslí v prohlížeči (`app/static/cm.js`), nezávisí na databázi. Definuje se na stránce a do
+**dvojjazyčného** textu (teorie, `after`, box, otázka kvízu…) se vloží samostatným řádkem `{{er:<id>}}`.
+Vzor: `content/topics/modeling/er-model.yaml`.
+
+```yaml
+diagrams:
+  cinema-program:
+    notation: barker            # barker (Data Modeler, výchozí) | ie (vraní noha) | uml | chen
+    caption: {cs: "Kino a program", en: "Cinema and program"}   # nepovinné
+    entities:
+      - name: Cinema            # text, nebo {cs: Kino, en: Cinema}
+        at: [0, 0]              # levý horní roh v px; bez at = automaticky vpravo od ostatních
+        attrs: ["# * c_name", "U * address", "o web"]
+      - name: Movie
+        at: [380, 0]
+        attrs: ["# * m_name", "o year"]
+      - name: Film              # ISA: podtypy uvnitř nadtypu (jen barker), bez at
+        attrs: ["# * id_title"]
+        subtypes:
+          - {name: Cartoon, attrs: ["* animation_studio"]}
+    relationships:
+      - id: r1                  # nepovinné (výchozí r1, r2 …), potřeba pro arcs
+        ends: [Cinema, Movie]
+        card: "1:N"             # "1:1" | "1:N" | "N:1" | "M:N" – v uvozovkách (YAML čte 1:1 jako číslo)
+        mandatory: [no, yes]    # povinné členství každé strany (plná / čárkovaná půlčára); výchozí [no, no]
+        labels: [has, is_in]    # popisky u stran, nebo name: has_at_program (uprostřed)
+        identifying: Movie      # slabá entita (příčka); musí být na straně N a mít mandatory: yes
+      - {ends: [Movie, Movie], card: "1:N", name: is_sequel_of}   # rekurzivní vztah (smyčka; ne v chen)
+    arcs:                       # XOR oblouk (jen barker): id vztahů se společnou entitou
+      - [r2, r3]
+```
+
+Atribut = příznaky a název: `#` identifikátor (vždy povinný), `*` povinný, `o` nepovinný, `U` unikátní.
+Každý atribut musí mít `#`, `*` nebo `o`. Stejný model lze ukázat v několika notacích přes YAML kotvy
+(`entities: &e …`, `entities: *e`). Souřadnice: v režimu local entity přetáhni a tlačítko ⧉ zkopíruje
+`at` všech entit. Loader hlásí neznámé entity, špatné příznaky, `card` bez uvozovek, chybnou slabou entitu,
+XOR bez společné entity a odkaz `{{er:…}}` na neexistující diagram.
 
 ## 5. Menu (`content/menu.yaml`)
 

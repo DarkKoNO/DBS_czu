@@ -251,14 +251,39 @@ body.body--dark .ra-var { color: #9cc3ea; }
 .tw-body .erd-host svg, .erd-editor .erd-host svg { max-height: none; }
 .erd-host .erd-t { cursor: grab; }
 .erd-host .erd-t:active { cursor: grabbing; }
-.erd-host .erd-col:hover > rect:first-of-type { fill: rgba(46,117,182,.16); }
+/* colours as the conceptual diagrams (app/static/cm.js): notation of SQL Developer Data Modeler */
+.erd-host { --erd-fill: #9fdcfb; --erd-edge: #1a3fd6; --erd-title: #0a32c8; --erd-text: #111; --erd-type: #44617a;
+  --erd-key: #2a3fd0; --erd-star: #d42a2a; --erd-line: #222; --erd-pk: rgba(255,255,255,.35);
+  --erd-hot-fill: #FFE2B8; --erd-hot-edge: #C55A11; --erd-hot-line: #C00000; --erd-view: #c9d6e2; }
+.body--dark .erd-host { --erd-fill: #1f3a52; --erd-edge: #7fb0ff; --erd-title: #a9caff; --erd-text: #e8e8e8; --erd-type: #9fb4c8;
+  --erd-key: #8fb4ff; --erd-star: #ff7a7a; --erd-line: #d0d0d0; --erd-pk: rgba(255,255,255,.07);
+  --erd-hot-fill: #5a3618; --erd-hot-edge: #ff9a4d; --erd-hot-line: #ff7a5a; --erd-view: #33414e; }
+.erd-host .erd-box { fill: var(--erd-fill); stroke: var(--erd-edge); stroke-width: 1.2; }
+.erd-host .erd-isview .erd-box { fill: var(--erd-view); stroke-dasharray: 5 3; }
+.erd-host .erd-hot .erd-box { fill: var(--erd-hot-fill); stroke: var(--erd-hot-edge); stroke-width: 2.2; }
+.erd-host .erd-tname { fill: var(--erd-title); font-size: 13px; }
+.erd-host .erd-hot .erd-tname { fill: var(--erd-hot-edge); font-weight: 700; }
+.erd-host .erd-open rect { fill: transparent; stroke: var(--erd-edge); stroke-width: .8; opacity: .6; }
+.erd-host .erd-open text { fill: var(--erd-title); }
+.erd-host .erd-open:hover rect { fill: rgba(127,176,255,.3); opacity: 1; }
+.erd-host .erd-row { fill: transparent; }
+.erd-host .erd-pkrow { fill: var(--erd-pk); }
+.erd-host .erd-key { fill: var(--erd-key); font-weight: 700; }
+.erd-host .erd-star { fill: var(--erd-star); }
+.erd-host .erd-cn { fill: var(--erd-text); }
+.erd-host .erd-ct { fill: var(--erd-type); }
+.erd-host .erd-ln { fill: none; stroke: var(--erd-line); stroke-width: 1.3; }
+.erd-host .erd-ln-hot { stroke: var(--erd-hot-line); stroke-width: 2; }
+.erd-host .erd-dash { stroke-dasharray: 6 4; }
+.erd-host .erd-col:hover > .erd-row { fill: rgba(46,117,182,.18); }
 .erd-host .erd-name:hover text { text-decoration: underline; }
-.erd-host .erd-open:hover rect:last-of-type { fill: rgba(255,255,255,.45); }
 .erd-host .erd-edge:hover path { stroke-width: 2.4; }
 .erd-hl { position: absolute; left: 4px; top: 2px; font-size: 11px; color: #C55A11; background: rgba(255,255,255,.85);
   padding: 0 6px; border-radius: 4px; z-index: 1; pointer-events: none; }
 .erd-reset { position: absolute; right: 4px; top: 2px; border: 1px solid #9fc3e7; background: #fff; color: #1F4E79;
   border-radius: 4px; cursor: pointer; padding: 0 7px; font-size: 14px; line-height: 20px; z-index: 1; }
+.body--dark .erd-hl { color: #ffb37a; background: rgba(30,30,30,.85); }
+.body--dark .erd-reset { background: #1d1d1d; color: #a9caff; border-color: #4a6a8a; }
 
 /* playground: schema panel + editors */
 .sql2ra-note { font-size: .85em; background: rgba(46,117,182,.08); border-left: 3px solid #2E75B6; padding: 3px 8px;
@@ -509,17 +534,22 @@ JS = r"""
 """
 
 
-def install() -> None:
+def install(author: bool = False) -> None:
+    """author: local mode – conceptual diagrams offer copying the entity positions (cm.js)."""
     ui.add_css(CSS, shared=True)
     ui.add_head_html(JS, shared=True)
     # the data model (app/static/erd.js; served by main.py); the version makes the browser load a new file
     from .. import __version__
-    ui.add_head_html(f'<script src="/static/erd.js?v={__version__}-{_erd_js_stamp()}" defer></script>', shared=True)
+    ui.add_head_html(f'<script src="/static/erd.js?v={__version__}-{_js_stamp("erd.js")}" defer></script>', shared=True)
+    # conceptual (E-R) diagrams in the content (app/static/cm.js)
+    if author:
+        ui.add_head_html('<script>window.stCmAuthor = true;</script>', shared=True)
+    ui.add_head_html(f'<script src="/static/cm.js?v={__version__}-{_js_stamp("cm.js")}" defer></script>', shared=True)
 
 
-def _erd_js_stamp() -> str:
+def _js_stamp(name: str) -> str:
     from pathlib import Path
     try:
-        return str(int((Path(__file__).resolve().parent.parent / "static" / "erd.js").stat().st_mtime))
+        return str(int((Path(__file__).resolve().parent.parent / "static" / name).stat().st_mtime))
     except OSError:
         return "0"

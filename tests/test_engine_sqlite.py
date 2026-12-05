@@ -268,5 +268,5 @@ def test_erd_tables_of_editor(content):
     assert tables_in("SELECT m.name_m FROM movie m JOIN copy c ON c.name_m = m.name_m") == ["movie", "copy"]
     assert tables_in("PAT(PNA='JAMES')[PNA,PID] * VIS") == ["pat", "vis"]       # relational algebra, any case
     assert tables_in("SELECT 1") == [] and erd_tables_attr("SELECT * FROM rental") == "rental"
-    exercises = [ex for _, ex in content.exercises()]
+    exercises = [ex for _, ex in content.exercises() if ex.type != "quiz"]       # a quiz has no SQL
     assert sum(1 for ex in exercises if tables_in(ex.solution)) > 0.9 * len(exercises)

@@ -12,6 +12,7 @@ from typing import Any
 import yaml
 
 from .. import highlight
+from . import diagram
 from .markdown import render as render_markdown
 from ..db.engine import DATASETS, SAMPLE_TABLES
 from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, QuizOption, Section, Step,
@@ -314,6 +315,9 @@ def load_topic(path: Path, known_tables: set[str]) -> Topic:
     elif topic_id != path.stem and path.stem != topic_id + "_":
         # "<id>_.yaml" is allowed for names reserved on Windows (null -> null_.yaml, con, aux, prn)
         errors.append(f"id '{topic_id}' does not match the file name '{path.stem}.yaml'")
+    # conceptual diagrams first: the texts refer to them ({{er:id}}, tagged with the language here)
+    diagrams = diagram.parse_all(d.get("diagrams"), topic_id, errors)
+    d = {k: (v if k == "diagrams" else diagram.tag_texts(v, topic_id, set(diagrams), errors, k)) for k, v in d.items()}
     group = str(d.get("group") or "")
     if not group:
         errors.append("missing field 'group'")
@@ -338,6 +342,7 @@ def load_topic(path: Path, known_tables: set[str]) -> Topic:
         erd_expanded=bool(d.get("erd_expanded", False)),
         language=str(d.get("language") or "sql"),
         dataset=str(d.get("dataset") or "cinema"),
+        diagrams=diagrams,
     )
     if topic.language not in LANGUAGES:
         errors.append(f"language must be one of {sorted(LANGUAGES)}")

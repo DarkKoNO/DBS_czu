@@ -24,8 +24,8 @@ text jako `RA/MidTermTest.pptx`.
 | prezentace | témata | stránky v aplikaci | stav |
 |---|---|---|---|
 | Lecture -1 Introduction | data × informace, DB/DBMS/DBS, vlastnosti DB technologie, přínosy, rozhraní SQL (DDL/DML/TCL/DCL), architektura DBMS, slovník dat | `what-is-dbs`, `dbs-architecture` | **hotovo (fáze 2)** |
-| Lecture 2 Conceptual modelling | 3 úrovně pohledu, proč konceptuální model, OO návrh/UML, entita, atribut, IO, kardinalita 1:1/1:N/M:N, parcialita, notace, slabá entita (2 situace), atributy vztahu, rozklad M:N, rekurzivní vztah, ISA, XOR | `dbs-architecture` (úrovně), `er-model`, `er-cardinality`, `er-weak-isa` | chybí (fáze 3, 4) |
-| Lab 1 | Data Modeler, Student/Badge/Teacher, Person–Car, identifikační vztah, DUNA, knihovna, autopůjčovna | cvičení k `er-model`, `er-cardinality` | chybí (fáze 3, 4) |
+| Lecture 2 Conceptual modelling | 3 úrovně pohledu, proč konceptuální model, OO návrh/UML, entita, atribut, IO, kardinalita 1:1/1:N/M:N, parcialita, notace, slabá entita (2 situace), atributy vztahu, rozklad M:N, rekurzivní vztah, ISA, XOR | `dbs-architecture` (úrovně), `er-model`, `er-cardinality`, `er-weak-isa` | `er-model` **hotovo (fáze 3)**, zbytek fáze 4 |
+| Lab 1 | Data Modeler, Student/Badge/Teacher, Person–Car, identifikační vztah, DUNA, knihovna, autopůjčovna | `er-model` (Student, notace), `er-cardinality` | slide 9–10, 12 hotovo (fáze 3), zbytek fáze 4 |
 | Lab 2 | Employee/Teacher (ISA), role Person–Teacher/Student, Zebra (smyčka), Shop (smyčka a IO), pacient–pokoj, videopůjčovna, T1 budova–místnost–nábytek, T2 rozvrh | `er-weak-isa`, `er-cardinality` | chybí (fáze 4) |
 | MidTermTest, slide 2–3 | E-R model ZOO, transformace Region–Place–Rabbit | `er-weak-isa`, `er-to-relational` | chybí (fáze 4, 5) |
 | MidTermTest, slide 4–5 | RA dotazy (e-shop) | `ra-practice` | hotovo |
@@ -51,6 +51,9 @@ transformace, normální formy, klíče a uzávěr, transakce (diagram, ACID, iz
 | typ cvičení u témat bez SQL: **kvíz s vysvětlením** (jedna nebo více správných odpovědí, po odpovědi vysvětlení) | ano |
 | FZ s automatickou kontrolou, E-R → CREATE TABLE s kontrolou struktury, řešené příklady po krocích | zatím ne |
 | konceptuální E-R diagramy: **vlastní kreslení v notaci Data Modeleru** (jako na slidech), ne Mermaid ani statické obrázky | ano |
+| formát diagramů v YAML (`diagrams:`, `{{er:id}}`), vzory schválené (fáze 3) | ano |
+| datový model (ERD) v RA a SQL překreslit do stejné notace Data Modeleru, klikání zachovat | ano (fáze 3) |
+| na stránce `er-model` srovnání notací: Data Modeler, vraní noha (IE), UML, Chen | ano (fáze 3) |
 | každá fáze v novém chatu | ano |
 | výklad k teorii dopsat (slidy jsou heslovité), vlastními slovy, s příklady na databázi Kino nebo hospital, kde to jde | ano |
 
@@ -160,5 +163,17 @@ Lecture -1 (Introduction):
 Lecture 11:
 - Slide 5 „Two and multilayer architecture“ ukazuje jen klienty a jeden server (dvouvrstvou architekturu);
   vícevrstvá (aplikační server) na obrázku není. Na stránce `dbs-architecture` je dopsaná.
+
+Lecture 2 (Conceptual modelling):
+- Slide 24: „the child ID must always be greater than the parent“ není vlastnost rekurzivního vztahu, jen možné
+  doplňkové IO některé aplikace.
+- Slide 25: u `id_title` chybí `#` (identifikátor), překlep „Dodumentary“, na snímku zůstala poznámka
+  „NOTICE: UPDATE DIAGRAM JOSEF“.
+- Slide 26: věta „ruled out by the session crossing symbol of the XOR function“ je nesrozumitelná (myšlen XOR oblouk
+  přes vztahy).
+
+Lab 1:
+- Slide 9: překlepy „UniverisityBadge“, „bageid“.
+- Slide 15: vzorový model autopůjčovny má data (`date_out`, `start_date` …) i `mileage` typu `varchar(256)`.
 
 Lecture 9 a další: doplní další fáze.

@@ -10,6 +10,9 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   cvičení s kontrolou, nápovědou a řešením;
 - **kvíz** (`type: quiz`) pro teorii bez SQL: jedna nebo více správných odpovědí, vysvětlení u možností
   i celkové, Zkusit znovu / Řešení; počítá se do pokroku, *Všech cvičení* i *Smíšeného testu*;
+- **konceptuální (E-R) diagramy** v obsahu (`diagrams:`, `{{er:id}}`): notace Data Modeleru (atributy `# * o U`,
+  plná / čárkovaná půlčára, vraní noha, identifikační vztah, ISA, XOR oblouk) a pro srovnání vraní noha (IE), UML
+  a Chen; světlý i tmavý režim, zvětšení ⤢, přesun entit, v režimu local kopírování souřadnic ⧉;
 - vyhledávání;
 - procvičování: všechna cvičení a smíšený test.
 
@@ -35,6 +38,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 **Datový model (ERD):**
 - **vykreslení:** v plovoucím okně, kreslí ho prohlížeč; tabulky jde přetahovat, čáry jsou esíčka
   z řádku FK do PK;
+- **notace Data Modeleru** (jako konceptuální diagramy): `P`/`F`, `*`/`o` u sloupců, plná / čárkovaná
+  půlčára, vraní noha, příčka u FK v PK; světlý i tmavý režim;
 - **kardinality:** odvozené z omezení;
 - **tlačítka u karet:** u každého příkladu a cvičení jsou tlačítka **Tabulky** (panel vlevo v kartě) a
   **ERD**; oranžově se zvýrazní tabulky aktivního editoru nebo karty;
@@ -85,12 +90,16 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   L11 slide 2, 5), každá s 2 příklady a 6 otázkami kvízu. Věcné nepřesnosti ve slidech jsou v
   `docs/CONTENT_PLAN.md`, kap. 5.
 - **Chybí (stav „připravuje se“)**, pořadí podle `docs/CONTENT_PLAN.md`:
-  - fáze 3–5: kreslení konceptuálního modelu (notace Data Modeleru), E-R model, kardinalita, slabé entity /
-    ISA, převod E-R → relace;
+  - fáze 4–5: kardinalita, slabé entity / ISA, převod E-R → relace;
   - fáze 6: funkční závislosti, uzávěr a klíče, normální formy, dekompozice;
   - fáze 7: ACID, rozvrhy, zamykání, zotavení (+ návrh úrovní izolace);
   - fáze 8: fyzická vrstva (Lecture 11, v menu zatím není), závěrečná kontrola.
-- **Další krok:** fáze 3 (kreslení konceptuálního modelu, stránka E-R model), viz `docs/NEXT_CHAT_BRIEF.md`.
+- **Konceptuální modelování** (fáze 3, 5. 12. 2026): kreslení E-R diagramů (4 notace) a stránka `er-model`
+  (proč model, entita × instance, atributy a IO, vztah, slovní a grafický zápis, srovnání notací, konceptuální ×
+  relační schéma; 7 otázek kvízu). Datový model (ERD) v RA a SQL je překreslený do notace Data Modeleru.
+  Markdown nově nebere `_` jako kurzívu (`code-friendly`): opravuje `name_c`, `manager_name` na stránce
+  Ukázková databáze.
+- **Další krok:** fáze 4 (kardinalita, slabé entity, ISA), viz `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -107,7 +116,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |
-| 12 | věcné chyby v Lab 6, Lecture -1 a Lecture 11 | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
+| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1 a Lecture 11 | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
+| 14 | stránka `er-model` na mobilu | diagramy se zmenší na šířku stránky (čitelné přes ⤢) |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)
@@ -125,6 +135,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | nasazení na NAS přes Portainer stack z GitHubu (image z GHCR) | ano |
 | teorie bez SQL: cvičení typu kvíz s vysvětlením; E-R diagramy vlastním kreslením v notaci Data Modeleru | ano |
 | doplňování obsahu po fázích, každá v novém chatu (`docs/CONTENT_PLAN.md`) | ano |
+| formát E-R diagramů v YAML a vzory; ERD v RA a SQL ve stejné notaci Data Modeleru; srovnání notací na `er-model` | ano (fáze 3) |
 
 ## 5. Pokrytí obsahu (výstup `tools/content_report.py`)
 
@@ -133,7 +144,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Základy DBS | Úvod | `how-to-use` | Jak používat tento web | hotovo | Study material, chapter 1 | 1 | 1 |
 | Základy DBS | Úvod | `what-is-dbs` | Co je databázový systém | hotovo | Lecture -1, slides 3–7, 9 | 2 | 6 |
 | Základy DBS | Úvod | `dbs-architecture` | Architektura DBS (ANSI/SPARC) | hotovo | Lecture -1, slide 8; Lecture 2, slides 3–4; Lecture 11, slides 2, 5 | 2 | 6 |
-| Základy DBS | Konceptuální modelování | `er-model` | E-R model | připravuje se |  | 0 | 0 |
+| Základy DBS | Konceptuální modelování | `er-model` | E-R model | hotovo | Lecture 2, slides 2–12, 28; Lab 1, slides 9–10, 12 | 0 | 7 |
 | Základy DBS | Konceptuální modelování | `er-cardinality` | Kardinalita a parcialita | připravuje se |  | 0 | 0 |
 | Základy DBS | Konceptuální modelování | `er-weak-isa` | Slabé entity, ISA hierarchie | připravuje se |  | 0 | 0 |
 | Základy DBS | Konceptuální modelování | `er-to-relational` | Převod E-R modelu na relace | připravuje se |  | 0 | 0 |
@@ -215,4 +226,4 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Nástroje | Playground | `playground` | Playground (SQL a RA) | stránka aplikace |  | 0 | 0 |
 | Nástroje | Nastavení | `settings` | Nastavení | stránka aplikace |  | 0 | 0 |
 
-Hotových stránek: 68, připravuje se: 12, stránky aplikace: 4, s chybou: 0; příkladů 291, cvičení 206.
+Hotových stránek: 69, připravuje se: 11, stránky aplikace: 4, s chybou: 0; příkladů 291, cvičení 213.

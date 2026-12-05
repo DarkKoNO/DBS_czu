@@ -1,0 +1,512 @@
+id: er-model
+group: modeling
+title: {en: E-R model, cs: E-R model}
+lecture: "Lecture 2, slides 2–12, 28; Lab 1, slides 9–10, 12"
+show_erd: false
+
+overview:
+  what:
+    en: "A **conceptual model** describes the part of the reality the database is about: **entities** (things we keep data about), their **attributes** and the **relationships** between them. It is drawn as an **E-R diagram** (entity–relationship) before any table exists."
+    cs: "**Konceptuální model** popisuje tu část reality, o které bude databáze: **entity** (věci, o kterých vedeme data), jejich **atributy** a **vztahy** mezi nimi. Kreslí se jako **E-R diagram** (entita–vztah, *entity–relationship*) dřív, než existuje jakákoli tabulka."
+  why:
+    en: "Users and developers agree on one picture of the reality, the views of different users are put together, and the model is the input for creating the tables (and their documentation). Without it, a bigger database cannot be designed sensibly."
+    cs: "Uživatelé i vývojáři se shodnou na jednom obrázku reality, pohledy různých uživatelů se spojí dohromady a model je vstupem pro vytvoření tabulek (i jejich dokumentací). Bez něj se větší databáze rozumně navrhnout nedá."
+  when:
+    en: "At the beginning of every database design – after [DBS architecture](/topic/dbs-architecture) (the conceptual level), before [cardinality and participation](/topic/er-cardinality) and [conversion to relations](/topic/er-to-relational)."
+    cs: "Na začátku každého návrhu databáze – po stránce [Architektura DBS](/topic/dbs-architecture) (konceptuální úroveň), před [kardinalitou a parcialitou](/topic/er-cardinality) a [převodem na relace](/topic/er-to-relational)."
+
+diagrams:
+  cinema-movie:
+    caption: {en: "Two entities and a relationship (Data Modeler, Lecture 2, slide 11)", cs: "Dvě entity a vztah (Data Modeler, Lecture 2, slide 11)"}
+    entities:
+      - {name: Cinema, at: [0, 0], attrs: ["# * c_name", "* address"]}
+      - {name: Movie, at: [380, 0], attrs: ["# * m_name", "o year"]}
+    relationships:
+      - ends: [Cinema, Movie]
+        card: "M:N"
+        mandatory: [no, no]
+        name: has_at_program
+
+  student:
+    caption: {en: "Attributes and their integrity constraints (Lab 1, slide 9)", cs: "Atributy a jejich integritní omezení (Lab 1, slide 9)"}
+    entities:
+      - {name: Student, at: [0, 0], attrs: ["# * id", "* name", "U * nickname", "o gender"]}
+      - {name: UniversityBadge, at: [360, 0], attrs: ["# * badge_id", "* valid_until"]}
+    relationships:
+      - ends: [Student, UniversityBadge]
+        card: "1:1"
+        mandatory: [yes, yes]
+        labels: [has, belongs_to]
+
+  cinema-model:
+    caption: {en: "Conceptual model of the sample cinema database (without employees and rentals)", cs: "Konceptuální model ukázkové databáze kina (bez zaměstnanců a výpůjček)"}
+    entities:
+      - {name: Cinema, at: [0, 10], attrs: ["# * name_c", "* address", "o manager_name"]}
+      - {name: Movie, at: [340, 10], attrs: ["# * name_m", "* director", "o year"]}
+      - {name: Actor, at: [690, 0], attrs: ["# * actor_n", "* name", "o address", "o specialization"]}
+      - {name: Copy, at: [340, 230], attrs: ["# * copy_n"]}
+      - {name: Customer, at: [0, 230], attrs: ["# * customer_n", "* name", "o address"]}
+    relationships:
+      - {ends: [Cinema, Movie], card: "M:N", mandatory: [no, no], name: shows}
+      - {ends: [Movie, Actor], card: "M:N", mandatory: [no, no], name: plays_in}
+      - {ends: [Movie, Copy], card: "1:N", mandatory: [no, yes], labels: [has, is_copy_of]}
+      - {ends: [Customer, Movie], card: "M:N", mandatory: [no, no], name: reserves}
+
+  n-barker:
+    caption: {en: "Data Modeler (Barker) – the notation of the course", cs: "Data Modeler (Barkerova notace) – notace předmětu"}
+    entities: &n-entities
+      - {name: Cinema, at: [0, 60], attrs: ["# * c_name", "* address", "o web"]}
+      - {name: Movie, at: [330, 60], attrs: ["# * m_name", "* year"]}
+      - {name: Actor, at: [660, 60], attrs: ["# * actor_n", "* name"]}
+    relationships: &n-rels
+      - {ends: [Cinema, Movie], card: "1:N", mandatory: [no, yes], name: has_at_program}
+      - {ends: [Movie, Actor], card: "M:N", mandatory: [no, no], name: plays_in}
+  n-ie:
+    notation: ie
+    caption: {en: "Crow's foot (Information Engineering) – MySQL Workbench, draw.io, Lucidchart, dbdiagram.io, Mermaid", cs: "Vraní noha (Information Engineering) – MySQL Workbench, draw.io, Lucidchart, dbdiagram.io, Mermaid"}
+    entities: *n-entities
+    relationships: *n-rels
+  n-uml:
+    notation: uml
+    caption: {en: "UML class diagram – multiplicities min..max", cs: "Diagram tříd UML – násobnosti min..max"}
+    entities: *n-entities
+    relationships: *n-rels
+  n-chen:
+    notation: chen
+    caption: {en: "Chen's notation – the original E-R diagram (1976)", cs: "Chenova notace – původní E-R diagram (1976)"}
+    entities: *n-entities
+    relationships: *n-rels
+
+theory:
+  en: |
+    ## Why a conceptual model
+
+    A database is designed in three steps (see [DBS architecture](/topic/dbs-architecture)):
+    **conceptual model** (the reality) → **relational schema** (tables) → **physical storage**.
+    The conceptual model is the first and the most important one:
+
+    - users (the customer) and developers get **one common understanding** of what is stored;
+    - the **views of different users are integrated** – the cashier, the manager and the accountant each know
+      only a part of the reality;
+    - the result is the **input for creating the database** (it is converted to tables almost mechanically);
+    - it serves as **documentation**.
+
+    Without it we look at the data at a very low level (columns, keys): we cannot discuss them with the customer,
+    and a bigger database cannot be built or found one's way in.
+    The model describes the reality and **must not be influenced by the future implementation** – which DBMS,
+    which data types, which indexes.
+
+    ## Entity and instance
+
+    An **entity** (entity type, in UML a *class*) is a kind of thing we keep data about: *Movie*, *Customer*,
+    *Employee*, *Copy*. An **instance** (an occurrence, in UML an *object*) is one concrete thing of that kind.
+
+    | entity | instances |
+    |---|---|
+    | Movie | *Vertigo* (1958), *Psycho* (1960), *Up* (2009) |
+    | Customer | customer 1 Jan Novák, customer 2 Eva Malá |
+
+    Later, an entity usually becomes a **table** and its instances its **rows**.
+
+    ## Attributes and their integrity constraints
+
+    An **attribute** is a property of an entity (*surname* of an employee) or of a relationship (*date* until
+    which a customer rents a copy). Every attribute has its **integrity constraints** (IC):
+
+    - **domain** – the set of allowed values (the weight of a customer is an integer);
+    - **mandatory** (NOT NULL) × **optional** (may be empty);
+    - **identifier** – the values identify the instance (the birth number of a customer); later the primary key;
+    - **unique** – no two instances have the same value (but it is not the identifier);
+    - **one value** – an attribute has one value per instance. An attribute with more values (*actors* of a movie)
+      is not allowed in the relational model: it becomes an entity of its own with a relationship.
+
+    In Data Modeler the integrity constraints are marks in front of the attribute name:
+
+    | mark | meaning |
+    |---|---|
+    | `#` | part of the identifier (primary key) |
+    | `*` | mandatory (NOT NULL) |
+    | `o` | optional (may be NULL) |
+    | `U` | unique (but not the identifier) |
+
+    {{er:student}}
+
+    ## Relationship
+
+    A **relationship** (in UML an *association*) connects instances of entities: a customer *reserves* a movie,
+    a cinema *has a movie at its program*. It has
+
+    - a **name** (one for the whole relationship, or one for each direction: *has* / *belongs_to*),
+    - a **cardinality** – how many instances on each side: **1:1**, **1:N**, **M:N**,
+    - a **participation** (mandatory / optional membership) – whether every instance must take part.
+
+    Cardinality and participation are explained in detail on the page
+    [Cardinality and participation](/topic/er-cardinality).
+
+    ## Written and graphic form
+
+    The same model can be written in words or drawn:
+
+    - **written form:** entities *Cinema*, *Movie*; relationship *has_at_program(Cinema, Movie)*;
+    - **graphic form:** the E-R diagram.
+
+    {{er:cinema-movie}}
+
+    In the course we use the **binary notation** of the Oracle tool **SQL Developer Data Modeler**
+    (the same as the DBS portal):
+
+    - an entity = a rounded box with the name and the attributes;
+    - a relationship = a line between two entities with its name;
+    - the **half of the line next to an entity** says whether *that* entity must take part (solid = mandatory,
+      dashed = optional);
+    - a **crow's foot** at an end = "many" instances on that side; nothing = at most one.
+
+    A relationship is read in a sentence from one end: *Each **Cinema** may (dashed half at Cinema) have at
+    program one or more (crow's foot at Movie) **Movies**.*
+
+    ## Notations
+
+    The E-R model was introduced by **Peter Chen** (1976). Since then, many notations have appeared; they all say
+    the same, only the symbols differ. The same model in four notations – a cinema has zero or more movies at
+    its program, each movie is at the program of exactly one cinema; actors play in movies (M:N, optional):
+
+    {{er:n-barker}}
+
+    {{er:n-ie}}
+
+    {{er:n-uml}}
+
+    {{er:n-chen}}
+
+    | | Data Modeler (Barker) | crow's foot (IE) | UML | Chen |
+    |---|---|---|---|---|
+    | entity | rounded box | box with a coloured header | class (box with compartments) | rectangle |
+    | attributes | in the box, marks `# * o U` | in the box, `PK` | in the box, `{id}`, `[0..1]` | ellipses, the key underlined |
+    | relationship | line with a name | line with a name | line (association) | **diamond** |
+    | "many" | crow's foot | crow's foot | `*` | `N`, `M` |
+    | optional / mandatory | dashed / solid **half** of the line at the entity itself | ring / bar at the **other** end | `0..` / `1..` at the **other** end | single / **double** line (total participation) |
+
+    Watch the **direction**: in Data Modeler, the dashed half *next to Cinema* says that a cinema does not have to
+    have a movie. In crow's foot and UML, the same fact is written *at Movie* (`o<`, `*` = 0..*): "one cinema has
+    zero or more movies". Mixing the notations is the most common mistake in tests.
+
+    The Chen notation can give attributes to a relationship and relationships of more entities directly. The
+    binary notations (Data Modeler, crow's foot, UML) need to **decompose** such a relationship into an entity –
+    more on the page [Cardinality and participation](/topic/er-cardinality).
+
+    ## Conceptual model × relational schema
+
+    The conceptual model contains **entities, relationships, cardinality and participation – no foreign keys**.
+    The relationship *is_copy_of* says that every copy belongs to one movie; *how* this will be stored is decided
+    only when the model is converted to tables.
+
+    {{er:cinema-model}}
+
+    The same reality as tables is the [sample database](/topic/sample-db). Compare it with the diagram above
+    (button **ERD** on any SQL card):
+
+    - each entity became a table (`cinema`, `movie`, `actor`, `copy`, `customer`), its identifier the primary key;
+    - the 1:N relationship *is_copy_of* became the **foreign key** `copy.name_m` → `movie`;
+    - each M:N relationship became a **table of its own** with two foreign keys: *shows* → `performance`,
+      *plays_in* → `movie_cast`, *reserves* → `reservation`.
+
+    **Once foreign keys appear in the picture, it is no longer a conceptual model but a relational schema drawn
+    as a diagram.** In SQL Developer the conceptual model is the *logical model* (blue) and the relational schema the
+    *relational model* (yellow). The data model (ERD) in this application is the relational schema: its boxes are
+    tables, `P` marks the primary key and `F` a foreign key, and the relationships are derived from the foreign keys.
+  cs: |
+    ## Proč konceptuální model
+
+    Databáze se navrhuje ve třech krocích (viz [Architektura DBS](/topic/dbs-architecture)):
+    **konceptuální model** (realita) → **relační schéma** (tabulky) → **fyzické uložení**.
+    Konceptuální model je první a nejdůležitější krok:
+
+    - uživatelé (zákazník) a vývojáři získají **společné porozumění** tomu, co se bude ukládat;
+    - **pohledy různých uživatelů se spojí** – pokladní, vedoucí i účetní znají každý jen část reality;
+    - výsledek je **vstupem pro vytvoření databáze** (na tabulky se převádí téměř mechanicky);
+    - slouží jako **dokumentace**.
+
+    Bez něj se na data díváme na velmi nízké úrovni (sloupce, klíče): nedá se o nich mluvit se zákazníkem a větší
+    databázi nejde postavit ani se v ní vyznat.
+    Model popisuje realitu a **nesmí ho ovlivnit budoucí implementace** – jaký SŘBD, jaké datové typy, jaké indexy.
+
+    ## Entita a instance
+
+    **Entita** (typ entity, v UML *třída*) je druh věcí, o kterých vedeme data: *Film*, *Zákazník*,
+    *Zaměstnanec*, *Kopie*. **Instance** (výskyt, v UML *objekt*) je jedna konkrétní věc tohoto druhu.
+
+    | entita | instance |
+    |---|---|
+    | Movie (film) | *Vertigo* (1958), *Psycho* (1960), *Up* (2009) |
+    | Customer (zákazník) | zákazník 1 Jan Novák, zákazník 2 Eva Malá |
+
+    Z entity se později obvykle stane **tabulka** a z jejích instancí **řádky**.
+
+    ## Atributy a jejich integritní omezení
+
+    **Atribut** je vlastnost entity (*příjmení* zaměstnance) nebo vztahu (*datum*, do kdy má zákazník půjčenou
+    kopii). Každý atribut má svá **integritní omezení** (IO):
+
+    - **doména** – množina povolených hodnot (váha zákazníka je celé číslo);
+    - **povinný** (NOT NULL) × **nepovinný** (může být prázdný);
+    - **identifikátor** – hodnoty určují instanci (rodné číslo zákazníka); později primární klíč;
+    - **unikátní** – žádné dvě instance nemají stejnou hodnotu (ale není to identifikátor);
+    - **jedna hodnota** – atribut má u jedné instance jednu hodnotu. Atribut s více hodnotami (*herci* filmu)
+      relační model nepřipouští: stane se z něj samostatná entita se vztahem.
+
+    V Data Modeleru jsou integritní omezení značky před názvem atributu:
+
+    | značka | význam |
+    |---|---|
+    | `#` | součást identifikátoru (primárního klíče) |
+    | `*` | povinný (NOT NULL) |
+    | `o` | nepovinný (může být NULL) |
+    | `U` | unikátní (ale ne identifikátor) |
+
+    {{er:student}}
+
+    ## Vztah
+
+    **Vztah** (v UML *asociace*) spojuje instance entit: zákazník *si rezervuje* film, kino *má na programu* film.
+    Má
+
+    - **název** (jeden pro celý vztah, nebo pro každý směr: *has* / *belongs_to*),
+    - **kardinalitu** – kolik instancí na každé straně: **1:1**, **1:N**, **M:N**,
+    - **parcialitu** (povinnost členství) – zda se vztahu musí účastnit každá instance.
+
+    Kardinalitu a parcialitu podrobně vysvětluje stránka [Kardinalita a parcialita](/topic/er-cardinality).
+
+    ## Slovní a grafický zápis
+
+    Stejný model lze zapsat slovy nebo nakreslit:
+
+    - **slovní zápis:** entity *Cinema*, *Movie*; vztah *has_at_program(Cinema, Movie)*;
+    - **grafický zápis:** E-R diagram.
+
+    {{er:cinema-movie}}
+
+    V předmětu používáme **binární notaci** nástroje Oracle **SQL Developer Data Modeler** (stejný je na DBS
+    portálu):
+
+    - entita = zaoblený obdélník s názvem a atributy;
+    - vztah = čára mezi dvěma entitami s názvem;
+    - **polovina čáry u entity** říká, zda se vztahu musí účastnit *tato* entita (plná = povinné členství,
+      čárkovaná = nepovinné);
+    - **vraní noha** na konci = „mnoho“ instancí na této straně; nic = nejvýš jedna.
+
+    Vztah se čte větou od jednoho konce: *Každé **Cinema** může (čárkovaná půlka u Cinema) mít na programu jeden
+    nebo více (vraní noha u Movie) **Movies**.*
+
+    ## Notace
+
+    E-R model zavedl **Peter Chen** (1976). Od té doby vzniklo mnoho notací; všechny říkají totéž, liší se jen
+    značky. Stejný model ve čtyřech notacích – kino má na programu žádný nebo více filmů, každý film je na programu
+    právě jednoho kina; herci hrají ve filmech (M:N, nepovinně):
+
+    {{er:n-barker}}
+
+    {{er:n-ie}}
+
+    {{er:n-uml}}
+
+    {{er:n-chen}}
+
+    | | Data Modeler (Barker) | vraní noha (IE) | UML | Chen |
+    |---|---|---|---|---|
+    | entita | zaoblený obdélník | obdélník s barevnou hlavičkou | třída (obdélník s oddíly) | obdélník |
+    | atributy | v obdélníku, značky `# * o U` | v obdélníku, `PK` | v obdélníku, `{id}`, `[0..1]` | elipsy, klíč podtržený |
+    | vztah | čára s názvem | čára s názvem | čára (asociace) | **kosočtverec** |
+    | „mnoho“ | vraní noha | vraní noha | `*` | `N`, `M` |
+    | nepovinné / povinné | čárkovaná / plná **polovina** čáry u entity samotné | kroužek / svislá čárka na **druhém** konci | `0..` / `1..` na **druhém** konci | jednoduchá / **dvojitá** čára (úplné členství) |
+
+    Pozor na **směr**: v Data Modeleru čárkovaná půlka *u Cinema* říká, že kino nemusí mít žádný film. Ve vraní
+    noze a v UML se tentýž fakt píše *u Movie* (`o<`, `*` = 0..*): „jedno kino má žádný nebo více filmů“. Záměna
+    notací je nejčastější chyba v testech.
+
+    Chenova notace umí přímo atributy vztahu i vztahy více entit. Binární notace (Data Modeler, vraní noha, UML)
+    musí takový vztah **rozložit** na entitu – více na stránce [Kardinalita a parcialita](/topic/er-cardinality).
+
+    ## Konceptuální model × relační schéma
+
+    Konceptuální model obsahuje **entity, vztahy, kardinalitu a parcialitu – žádné cizí klíče**. Vztah *is_copy_of*
+    říká, že každá kopie patří k jednomu filmu; *jak* se to uloží, se rozhodne až při převodu modelu na tabulky.
+
+    {{er:cinema-model}}
+
+    Stejná realita v tabulkách je [ukázková databáze](/topic/sample-db). Porovnej ji s diagramem výše (tlačítko
+    **ERD** u kterékoli SQL karty):
+
+    - z každé entity je tabulka (`cinema`, `movie`, `actor`, `copy`, `customer`), z identifikátoru primární klíč;
+    - vztah 1:N *is_copy_of* se stal **cizím klíčem** `copy.name_m` → `movie`;
+    - každý vztah M:N se stal **samostatnou tabulkou** se dvěma cizími klíči: *shows* → `performance`,
+      *plays_in* → `movie_cast`, *reserves* → `reservation`.
+
+    **Jakmile se v obrázku objeví cizí klíče, nejde už o konceptuální model, ale o graficky znázorněné relační
+    schéma.** V SQL Developeru je konceptuální model *logical model* (modrý) a relační schéma *relational model*
+    (žlutý). Datový model (ERD) v této aplikaci je relační schéma: obdélníky jsou tabulky, `P` označuje primární
+    klíč, `F` cizí klíč a vztahy jsou odvozené z cizích klíčů.
+
+boxes:
+  - type: remember
+    text:
+      en: "**Entity** = a kind of thing (Movie), **instance** = one thing (*Vertigo*). **Attribute** = a property with integrity constraints (`#` identifier, `*` mandatory, `o` optional, `U` unique). **Relationship** = a connection with a name, cardinality and participation. **No foreign keys** in a conceptual model."
+      cs: "**Entita** = druh věcí (Movie), **instance** = jedna věc (*Vertigo*). **Atribut** = vlastnost s integritními omezeními (`#` identifikátor, `*` povinný, `o` nepovinný, `U` unikátní). **Vztah** = spojení s názvem, kardinalitou a parcialitou. V konceptuálním modelu **nejsou cizí klíče**."
+  - type: warning
+    text:
+      en: "Data Modeler shows participation at the entity itself (the dashed half **next to Cinema** = a cinema need not have a movie); crow's foot and UML show it at the **other** end. Always check which notation you read."
+      cs: "Data Modeler ukazuje parcialitu u entity samotné (čárkovaná půlka **u Cinema** = kino nemusí mít film); vraní noha a UML ji ukazují na **druhém** konci. Vždy si ověř, jakou notaci čteš."
+  - type: tip
+    text:
+      en: "Diagrams can be enlarged with ⤢ and the entities can be moved with the mouse. Try to read every relationship as a sentence: *Each A must / may … one / one or more B.*"
+      cs: "Diagramy zvětšíš tlačítkem ⤢ a entity můžeš posouvat myší. Zkus každý vztah přečíst větou: *Každé A musí / může … jedno / jedno nebo více B.*"
+
+exercises:
+  - id: er-model-quiz-instance
+    type: quiz
+    question:
+      en: "Which of these are **instances** (not entities)?"
+      cs: "Co z toho jsou **instance** (ne entity)?"
+    options:
+      - text: {en: "the movie *Vertigo* (1958)", cs: "film *Vertigo* (1958)"}
+        correct: true
+        why: {en: "One concrete movie = an instance of the entity Movie.", cs: "Jeden konkrétní film = instance entity Movie."}
+      - text: {en: "customer number 2, Eva Malá", cs: "zákazník číslo 2, Eva Malá"}
+        correct: true
+        why: {en: "One concrete customer.", cs: "Jeden konkrétní zákazník."}
+      - text: {en: "Customer", cs: "Customer (zákazník)"}
+        why: {en: "A kind of things = an entity (later a table).", cs: "Druh věcí = entita (později tabulka)."}
+      - text: {en: "Copy", cs: "Copy (kopie)"}
+        why: {en: "Also an entity; its instances are the individual DVDs.", cs: "Také entita; jejími instancemi jsou jednotlivá DVD."}
+    explanation:
+      en: "Entity = a type (class), instance = one occurrence (object). In a table: entity ≈ table, instance ≈ row."
+      cs: "Entita = typ (třída), instance = jeden výskyt (objekt). V tabulce: entita ≈ tabulka, instance ≈ řádek."
+
+  - id: er-model-quiz-attr-marks
+    type: quiz
+    question:
+      en: "Student has the attributes `# * id`, `* name`, `U * nickname`, `o gender`. Which statements are true?"
+      cs: "Student má atributy `# * id`, `* name`, `U * nickname`, `o gender`. Která tvrzení platí?"
+    options:
+      - text: {en: "`id` identifies a student (it will be the primary key).", cs: "`id` určuje studenta (bude primárním klíčem)."}
+        correct: true
+        why: {en: "`#` = identifier.", cs: "`#` = identifikátor."}
+      - text: {en: "Two students cannot have the same nickname.", cs: "Dva studenti nemohou mít stejnou přezdívku."}
+        correct: true
+        why: {en: "`U` = unique.", cs: "`U` = unikátní."}
+      - text: {en: "A student need not have a gender filled in.", cs: "Student nemusí mít vyplněné pohlaví."}
+        correct: true
+        why: {en: "`o` = optional (may be NULL).", cs: "`o` = nepovinný (může být NULL)."}
+      - text: {en: "Two students cannot have the same name.", cs: "Dva studenti nemohou mít stejné jméno."}
+        why: {en: "`*` means only mandatory; the same name may repeat.", cs: "`*` znamená jen povinný; stejné jméno se opakovat může."}
+      - text: {en: "`nickname` is a second identifier, so it is part of the primary key.", cs: "`nickname` je druhý identifikátor, takže je součástí primárního klíče."}
+        why: {en: "A unique attribute is not part of the identifier – it would be marked `#`.", cs: "Unikátní atribut není součástí identifikátoru – ten by měl značku `#`."}
+    explanation:
+      en: "`#` identifier, `*` mandatory, `o` optional, `U` unique. An identifier is always mandatory."
+      cs: "`#` identifikátor, `*` povinný, `o` nepovinný, `U` unikátní. Identifikátor je vždy povinný."
+
+  - id: er-model-quiz-dashed
+    type: quiz
+    question:
+      en: |
+        What does the diagram say (Data Modeler)?
+
+        {{er:n-barker}}
+      cs: |
+        Co říká diagram (Data Modeler)?
+
+        {{er:n-barker}}
+    options:
+      - text: {en: "A cinema does not have to have any movie at its program.", cs: "Kino nemusí mít na programu žádný film."}
+        correct: true
+        why: {en: "The half of the line next to Cinema is dashed: the participation of Cinema is optional.", cs: "Polovina čáry u Cinema je čárkovaná: členství kina je nepovinné."}
+      - text: {en: "Every movie is at the program of exactly one cinema.", cs: "Každý film je na programu právě jednoho kina."}
+        correct: true
+        why: {en: "The half next to Movie is solid (it must take part) and there is no crow's foot at Cinema (at most one).", cs: "Polovina u Movie je plná (musí se účastnit) a u Cinema není vraní noha (nejvýš jedno)."}
+      - text: {en: "A cinema has at most one movie.", cs: "Kino má nejvýš jeden film."}
+        why: {en: "The crow's foot at Movie says one cinema may have many movies.", cs: "Vraní noha u Movie říká, že jedno kino může mít mnoho filmů."}
+      - text: {en: "Every actor must play in some movie.", cs: "Každý herec musí hrát v nějakém filmu."}
+        why: {en: "The half next to Actor is dashed – optional.", cs: "Polovina u Actor je čárkovaná – nepovinné."}
+    explanation:
+      en: "Read from one end: *Each Cinema may have one or more Movies; each Movie must be at the program of exactly one Cinema.*"
+      cs: "Čti od jednoho konce: *Každé kino může mít jeden nebo více filmů; každý film musí být na programu právě jednoho kina.*"
+
+  - id: er-model-quiz-ie
+    type: quiz
+    question:
+      en: |
+        The same model in the crow's foot notation. What does the symbol `o<` **at Movie** on the line *has_at_program* mean?
+
+        {{er:n-ie}}
+      cs: |
+        Stejný model ve vraní noze. Co znamená značka `o<` **u Movie** na čáře *has_at_program*?
+
+        {{er:n-ie}}
+    shuffle: false
+    multiple: false
+    options:
+      - text: {en: "One cinema has zero or more movies.", cs: "Jedno kino má žádný nebo více filmů."}
+        correct: true
+        why: {en: "In crow's foot the symbol at Movie says how many movies belong to one cinema: minimum 0 (ring), maximum many (crow's foot).", cs: "Ve vraní noze značka u Movie říká, kolik filmů patří k jednomu kinu: minimum 0 (kroužek), maximum mnoho (vraní noha)."}
+      - text: {en: "A movie does not have to be at any program.", cs: "Film nemusí být na žádném programu."}
+        why: {en: "That would be the Data Modeler reading (dashed half at Movie). Here `||` at Cinema says every movie has exactly one cinema.", cs: "To by bylo čtení Data Modeleru (čárkovaná půlka u Movie). Tady `||` u Cinema říká, že každý film má právě jedno kino."}
+      - text: {en: "One movie is at the program of many cinemas.", cs: "Jeden film je na programu mnoha kin."}
+        why: {en: "The maximum for cinemas is written at Cinema: `||` = exactly one.", cs: "Maximum pro kina je napsané u Cinema: `||` = právě jedno."}
+    explanation:
+      en: "Crow's foot (and UML) write the minimum and maximum of X **at X**, counted for one instance on the other side. Data Modeler draws the participation of X next to X itself."
+      cs: "Vraní noha (i UML) píše minimum a maximum X **u X**, počítané pro jednu instanci na druhé straně. Data Modeler kreslí členství X u X samotné."
+
+  - id: er-model-quiz-fk
+    type: quiz
+    question:
+      en: "A diagram shows the entity Copy with the attributes `copy_n` and `name_m (FK)`. What is it?"
+      cs: "Diagram ukazuje entitu Copy s atributy `copy_n` a `name_m (FK)`. Co to je?"
+    multiple: false
+    options:
+      - text: {en: "a relational schema drawn as a diagram", cs: "graficky znázorněné relační schéma"}
+        correct: true
+        why: {en: "Foreign keys belong to the relational schema; the conceptual model expresses the same by the relationship Copy – Movie.", cs: "Cizí klíče patří do relačního schématu; konceptuální model totéž vyjadřuje vztahem Copy – Movie."}
+      - text: {en: "a correct conceptual model", cs: "správný konceptuální model"}
+        why: {en: "A conceptual model has no foreign keys – only relationships, cardinality and participation.", cs: "Konceptuální model nemá cizí klíče – jen vztahy, kardinalitu a parcialitu."}
+      - text: {en: "the physical (internal) level", cs: "fyzická (interní) úroveň"}
+        why: {en: "The physical level is about files, blocks and indexes, not about keys.", cs: "Fyzická úroveň se týká souborů, bloků a indexů, ne klíčů."}
+    explanation:
+      en: "Once foreign keys appear in the picture, it is no longer a conceptual model but a relational schema."
+      cs: "Jakmile se v obrázku objeví cizí klíče, nejde už o konceptuální model, ale o relační schéma."
+
+  - id: er-model-quiz-why
+    type: quiz
+    question:
+      en: "What are the advantages of a conceptual model?"
+      cs: "Jaké jsou přínosy konceptuálního modelu?"
+    options:
+      - text: {en: "a common understanding of the data by users and developers", cs: "společné porozumění datům u uživatelů i vývojářů"}
+        correct: true
+      - text: {en: "the views of different users are integrated into one model", cs: "pohledy různých uživatelů se spojí do jednoho modelu"}
+        correct: true
+      - text: {en: "it is the input for creating the tables and serves as documentation", cs: "je vstupem pro vytvoření tabulek a slouží jako dokumentace"}
+        correct: true
+      - text: {en: "queries run faster", cs: "dotazy běží rychleji"}
+        why: {en: "Speed is a matter of the physical level (indexes, storage); the conceptual model is independent of the implementation.", cs: "Rychlost je věc fyzické úrovně (indexy, uložení); konceptuální model je na implementaci nezávislý."}
+      - text: {en: "it decides which DBMS and data types will be used", cs: "rozhoduje, jaký SŘBD a jaké datové typy se použijí"}
+        why: {en: "Just the opposite: the conceptual model must not be influenced by the future implementation.", cs: "Právě naopak: konceptuální model nesmí ovlivnit budoucí implementace."}
+    explanation:
+      en: "Lecture 2, slide 5: common understanding, integration of views, input for the database construction, documentation."
+      cs: "Lecture 2, slide 5: společné porozumění, integrace pohledů, vstup pro konstrukci databáze, dokumentace."
+
+  - id: er-model-quiz-chen
+    type: quiz
+    question:
+      en: "In Chen's notation a relationship is drawn as …"
+      cs: "V Chenově notaci se vztah kreslí jako …"
+    multiple: false
+    options:
+      - text: {en: "a diamond between the entities", cs: "kosočtverec mezi entitami"}
+        correct: true
+        why: {en: "Entities are rectangles, attributes ellipses, relationships diamonds.", cs: "Entity jsou obdélníky, atributy elipsy, vztahy kosočtverce."}
+      - text: {en: "a line with a crow's foot", cs: "čára s vraní nohou"}
+        why: {en: "That is the crow's foot notation or Data Modeler.", cs: "To je vraní noha nebo Data Modeler."}
+      - text: {en: "an ellipse", cs: "elipsa"}
+        why: {en: "Ellipses are attributes.", cs: "Elipsy jsou atributy."}
+    explanation:
+      en: "Thanks to the diamond, Chen's notation can attach attributes to a relationship and connect more than two entities."
+      cs: "Díky kosočtverci umí Chenova notace přidat atributy ke vztahu a spojit víc než dvě entity."

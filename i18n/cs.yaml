@@ -453,3 +453,5 @@ settings.support_email: E-mail administrátora
 settings.support_saved: Kontakt je uložený.
 settings.support_failed: "Kontakt se nepodařilo uložit: {error}"
 settings.support_example: "Ukázka hlášky: {example}"
+er.zoom: "Zvětšit diagram (Esc zavře)"
+er.copy_positions: "Zkopírovat souřadnice entit (YAML) – jen pro autora obsahu"
