@@ -1,0 +1,3 @@
+# Default positions of the tables in the data model: table: [x, y] (top-left corner).
+ph_title: [0, 0]
+ph_copy:  [280, 0]

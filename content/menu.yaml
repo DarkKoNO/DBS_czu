@@ -169,9 +169,17 @@ sections:
         title: {en: Transaction theory, cs: Teorie transakcí}
         topics:
           - {id: acid, title: {en: ACID properties, cs: Vlastnosti ACID}}
-          - {id: schedules, title: {en: Schedules and serializability, cs: Rozvrhy a serializovatelnost}}
+          - {id: schedules, title: {en: Schedules and serializability, cs: Rozvrhy a uspořádatelnost}}
+          - {id: isolation-levels, title: {en: Anomalies and isolation levels, cs: Anomálie a úrovně izolace}}
           - {id: locking, title: {en: Locking and 2PL, cs: Zamykání a 2PL}}
           - {id: recovery, title: {en: Recovery, cs: Zotavení z chyb}}
+      - id: physical
+        title: {en: Physical layer, cs: Fyzická vrstva}
+        topics:
+          - {id: physical-storage, title: {en: "Physical storage, ROWID, table organization", cs: "Fyzické uložení, ROWID, organizace tabulek"}}
+          - {id: index-btree, title: {en: B-tree index, cs: B-strom}}
+          - {id: index-bitmap, title: {en: Bitmap index, cs: Bitmapový index}}
+          - {id: query-processing, title: {en: Query processing and optimization, cs: Zpracování a optimalizace dotazu}}
 
   - id: tools
     title: {en: Tools, cs: Nástroje}

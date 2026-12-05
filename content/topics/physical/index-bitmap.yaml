@@ -1,0 +1,293 @@
+id: index-bitmap
+group: physical
+title: {en: "Bitmap index", cs: "Bitmapový index"}
+lecture: "Lecture 11, slides 11–15, 21"
+dataset: physical
+tables: [ph_title]
+
+overview:
+  what:
+    en: "A **bitmap index** stores, for every distinct value of a column, a **bitmap** – a string of bits with one bit per row: 1 = the row has this value, 0 = it does not. A condition is evaluated by bit operations (AND, OR, NOT) on the bitmaps, and the 1-bits are converted to row addresses."
+    cs: "**Bitmapový index** ukládá pro každou různou hodnotu sloupce **bitmapu** – řetězec bitů, jeden bit na řádek: 1 = řádek má tuto hodnotu, 0 = nemá. Podmínka se vyhodnotí bitovými operacemi (AND, OR, NOT) nad bitmapami a jedničky se převedou na adresy řádků."
+  why:
+    en: "For columns with few distinct values (gender, status, year, yes/no) a B-tree is inefficient: each value points to a huge part of the table. Bitmaps of such columns are small (they compress well) and combining several conditions is a fast bit operation."
+    cs: "Pro sloupce s málo různými hodnotami (pohlaví, stav, rok, ano/ne) je B-strom neefektivní: každá hodnota ukazuje na obrovskou část tabulky. Bitmapy takových sloupců jsou malé (dobře se komprimují) a kombinace více podmínek je rychlá bitová operace."
+  when:
+    en: "In data warehouses and decision-support systems (DSS): mostly reading, ad-hoc queries with many conditions on low-selectivity columns, few changes. Not in OLTP systems with frequent changes – there the [B-tree](/topic/index-btree) is used."
+    cs: "V datových skladech a systémech pro podporu rozhodování (DSS): převážně čtení, ad-hoc dotazy s mnoha podmínkami na sloupce s nízkou selektivitou, málo změn. Ne v systémech OLTP s častými změnami – tam se používá [B-strom](/topic/index-btree)."
+
+theory:
+  en: |
+    ### What the index looks like
+
+    `CREATE BITMAP INDEX rok_id_bix ON titul (rok_vyroby);` (Oracle, Lecture 11, slide 12) – one bitmap per year:
+
+    | row | 2001 | 2002 | 2003 | 2004 |
+    |---|---|---|---|---|
+    | titul1 | 1 | 0 | 0 | 0 |
+    | titul2 | 0 | 1 | 0 | 0 |
+    | titul3 | 0 | 0 | **1** | 0 |
+    | titul4 | 0 | 0 | 0 | 1 |
+    | titul5 | 0 | 1 | 0 | 0 |
+    | titul6 | 0 | 0 | **1** | 0 |
+
+    Each row has a 1 in exactly one bitmap of the column (the column has one value). The number of bitmaps = the number of distinct values; that is why the bitmap index suits columns with **few** values.
+
+    ### Evaluating a query
+
+    `WHERE rok_vyroby = 2003`: take the bitmap of 2003 = `0 0 1 0 0 1 …` and convert the positions of the ones to row addresses (rows 3 and 6).
+
+    Combined conditions are bit operations on whole bitmaps (slide 14):
+
+    | A | B | A AND B | A OR B | NOT A |
+    |---|---|---|---|---|
+    | 1 | 1 | 1 | 1 | 0 |
+    | 0 | 1 | 0 | 1 | 1 |
+    | 1 | 0 | 0 | 1 | 0 |
+    | 0 | 0 | 0 | 0 | 1 |
+    | 0 | 1 | 0 | 1 | 1 |
+
+    - `IN (2002, 2003)` = bitmap 2002 OR bitmap 2003;
+    - `year = 2003 AND genre = 'drama'` = bitmap 2003 AND bitmap drama – two indexes on two columns are combined, which B-trees do poorly;
+    - `COUNT(*)` with such a condition = the number of ones; the table is not read at all.
+
+    ### B-tree × bitmap (slide 15)
+
+    | | B-tree | bitmap |
+    |---|---|---|
+    | suitable columns | high cardinality (many distinct values: keys, names) | low cardinality (few values: gender, status, year) |
+    | DML (INSERT, UPDATE, DELETE) | relatively expensive | **very expensive** – a change locks and rebuilds a large part of the bitmap (in Oracle many rows at once) |
+    | typical system | **OLTP** (online transaction processing: many short transactions, changes) | **DSS** / data warehouse (ad-hoc analytical queries, data loaded in batches) |
+    | combining conditions | one index per query, combining is weak | AND / OR / NOT of bitmaps – very fast |
+    | size for few values | large | small (bitmaps compress well) |
+
+    **OLTP × DSS:** an e-shop or a bank system (OLTP) runs thousands of small transactions a second – a bitmap index would lock too much. A data warehouse (DSS) is loaded at night and then only queried ("how many dramas from 2003 were borrowed in Prague by women over 60") – ideal for bitmaps.
+  cs: |
+    ### Jak index vypadá
+
+    `CREATE BITMAP INDEX rok_id_bix ON titul (rok_vyroby);` (Oracle, Lecture 11, slide 12) – jedna bitmapa pro každý rok:
+
+    | řádek | 2001 | 2002 | 2003 | 2004 |
+    |---|---|---|---|---|
+    | titul1 | 1 | 0 | 0 | 0 |
+    | titul2 | 0 | 1 | 0 | 0 |
+    | titul3 | 0 | 0 | **1** | 0 |
+    | titul4 | 0 | 0 | 0 | 1 |
+    | titul5 | 0 | 1 | 0 | 0 |
+    | titul6 | 0 | 0 | **1** | 0 |
+
+    Každý řádek má jedničku v právě jedné bitmapě sloupce (sloupec má jednu hodnotu). Počet bitmap = počet různých hodnot; proto se bitmapový index hodí pro sloupce s **málo** hodnotami.
+
+    ### Vyhodnocení dotazu
+
+    `WHERE rok_vyroby = 2003`: vezme se bitmapa roku 2003 = `0 0 1 0 0 1 …` a pozice jedniček se převedou na adresy řádků (řádky 3 a 6).
+
+    Složené podmínky jsou bitové operace nad celými bitmapami (slide 14):
+
+    | A | B | A AND B | A OR B | NOT A |
+    |---|---|---|---|---|
+    | 1 | 1 | 1 | 1 | 0 |
+    | 0 | 1 | 0 | 1 | 1 |
+    | 1 | 0 | 0 | 1 | 0 |
+    | 0 | 0 | 0 | 0 | 1 |
+    | 0 | 1 | 0 | 1 | 1 |
+
+    - `IN (2002, 2003)` = bitmapa 2002 OR bitmapa 2003;
+    - `rok = 2003 AND žánr = 'drama'` = bitmapa 2003 AND bitmapa drama – spojí se dva indexy na dvou sloupcích, což B-stromy umí špatně;
+    - `COUNT(*)` s takovou podmínkou = počet jedniček; tabulka se vůbec nečte.
+
+    ### B-strom × bitmapa (slide 15)
+
+    | | B-strom | bitmapa |
+    |---|---|---|
+    | vhodné sloupce | vysoká kardinalita (mnoho různých hodnot: klíče, názvy) | nízká kardinalita (málo hodnot: pohlaví, stav, rok) |
+    | DML (INSERT, UPDATE, DELETE) | relativně drahé | **velmi drahé** – změna zamkne a přepočítá velkou část bitmapy (v Oracle mnoho řádků najednou) |
+    | typický systém | **OLTP** (online zpracování transakcí: mnoho krátkých transakcí, změny) | **DSS** / datový sklad (ad-hoc analytické dotazy, data nahrávaná dávkově) |
+    | kombinace podmínek | jeden index na dotaz, kombinace je slabá | AND / OR / NOT bitmap – velmi rychlé |
+    | velikost při málo hodnotách | velká | malá (bitmapy se dobře komprimují) |
+
+    **OLTP × DSS:** e-shop nebo bankovní systém (OLTP) provádí tisíce malých transakcí za sekundu – bitmapový index by zamykal příliš mnoho. Datový sklad (DSS) se v noci nahraje a pak se z něj jen čte („kolik dramat z roku 2003 si v Praze půjčily ženy nad 60 let“) – ideální pro bitmapy.
+
+boxes:
+  - type: remember
+    title: {en: "Which index?", cs: "Jaký index?"}
+    text:
+      en: "Many distinct values, frequent changes (OLTP) → **B-tree**. Few distinct values, mostly reading, many combined conditions (DSS) → **bitmap**."
+      cs: "Mnoho různých hodnot, časté změny (OLTP) → **B-strom**. Málo různých hodnot, převážně čtení, mnoho kombinovaných podmínek (DSS) → **bitmapa**."
+  - type: engine
+    engine: sqlite
+    text:
+      en: "SQLite and PostgreSQL have no bitmap index you could create. PostgreSQL builds bitmaps **during the query** (*Bitmap Heap Scan*, *BitmapAnd*) from ordinary B-tree indexes – the same idea of combining conditions. The examples below compute the bitmaps with `CASE` to show how they look."
+      cs: "SQLite ani PostgreSQL bitmapový index, který bys mohl vytvořit, nemají. PostgreSQL si bitmapy staví **během dotazu** (*Bitmap Heap Scan*, *BitmapAnd*) z běžných B-stromových indexů – stejný nápad kombinování podmínek. Příklady níže bitmapy počítají pomocí `CASE`, aby bylo vidět, jak vypadají."
+  - type: oracle
+    text:
+      en: "`CREATE BITMAP INDEX title_year_bix ON ph_title (year_made);` – available in Oracle Enterprise Edition. An UPDATE of an indexed column locks a whole range of rows covered by one bitmap segment, which is why bitmaps and concurrent DML do not go together."
+      cs: "`CREATE BITMAP INDEX title_year_bix ON ph_title (year_made);` – k dispozici v Oracle Enterprise Edition. UPDATE indexovaného sloupce zamkne celý rozsah řádků pokrytý jedním úsekem bitmapy, proto se bitmapy a souběžné DML nesnesou."
+
+examples:
+  - id: bitmap-look
+    doc_check: false
+    title: {en: "The bitmaps of the column year_made", cs: "Bitmapy sloupce year_made"}
+    task:
+      en: "For the first 8 titles show one bit column per year 2001–2005 (1 = the title is from this year)."
+      cs: "Pro prvních 8 titulů zobraz jeden bitový sloupec pro každý rok 2001–2005 (1 = titul je z tohoto roku)."
+    sql: |
+      SELECT title_id, year_made,
+             CASE WHEN year_made = 2001 THEN 1 ELSE 0 END AS b2001,
+             CASE WHEN year_made = 2002 THEN 1 ELSE 0 END AS b2002,
+             CASE WHEN year_made = 2003 THEN 1 ELSE 0 END AS b2003,
+             CASE WHEN year_made = 2004 THEN 1 ELSE 0 END AS b2004,
+             CASE WHEN year_made = 2005 THEN 1 ELSE 0 END AS b2005
+      FROM ph_title
+      WHERE title_id <= 8
+      ORDER BY title_id;
+    result:
+      highlight:
+        - {cells: {column: b2003, where: "b2003 = 1", color: green}}
+      legend:
+        en: "Green: the ones of the bitmap of 2003 – `WHERE year_made = 2003` returns rows 2 and 7. Every row has exactly one 1."
+        cs: "Zeleně: jedničky bitmapy roku 2003 – `WHERE year_made = 2003` vrátí řádky 2 a 7. Každý řádek má právě jednu jedničku."
+
+  - id: bitmap-and
+    doc_check: false
+    title: {en: "AND and OR of two bitmaps", cs: "AND a OR dvou bitmap"}
+    task:
+      en: "Combine the bitmap of the year 2003 with the bitmap of the genre drama for the first 12 titles."
+      cs: "Zkombinuj bitmapu roku 2003 s bitmapou žánru drama pro prvních 12 titulů."
+    sql: |
+      SELECT title_id,
+             CASE WHEN year_made = 2003 THEN 1 ELSE 0 END AS b2003,
+             CASE WHEN genre = 'drama' THEN 1 ELSE 0 END AS b_drama,
+             CASE WHEN year_made = 2003 AND genre = 'drama' THEN 1 ELSE 0 END AS b_and,
+             CASE WHEN year_made = 2003 OR genre = 'drama' THEN 1 ELSE 0 END AS b_or
+      FROM ph_title
+      WHERE title_id <= 12
+      ORDER BY title_id;
+    result:
+      highlight:
+        - {cells: {column: b_and, where: "b_and = 1", color: green}}
+      legend:
+        en: "Green: the only 1 of `b2003 AND b_drama` – title 12. The column b_or is the bitmap of `year_made = 2003 OR genre = 'drama'`."
+        cs: "Zeleně: jediná jednička `b2003 AND b_drama` – titul 12. Sloupec b_or je bitmapa podmínky `year_made = 2003 OR genre = 'drama'`."
+
+  - id: bitmap-count
+    doc_check: false
+    title: {en: "Counting without reading the table", cs: "Počítání bez čtení tabulky"}
+    task:
+      en: "How many dramas from 2003 are there? With a bitmap index the answer is the number of ones in the AND of two bitmaps."
+      cs: "Kolik je dramat z roku 2003? S bitmapovým indexem je odpovědí počet jedniček v AND dvou bitmap."
+    sql: |
+      SELECT SUM(CASE WHEN year_made = 2003 AND genre = 'drama' THEN 1 ELSE 0 END) AS ones
+      FROM ph_title;
+    after:
+      en: "250 of 5000. A bitmap index answers this from the bitmaps alone (5000 bits each = 625 bytes), without touching the table. A typical query of a data warehouse."
+      cs: "250 z 5000. Bitmapový index na to odpoví ze samotných bitmap (každá 5000 bitů = 625 bajtů), aniž by se dotkl tabulky. Typický dotaz datového skladu."
+
+exercises:
+  - id: bitmap-ex-in
+    doc_check: false
+    task:
+      en: "For titles 1–10 compute the bitmap of the condition `year_made IN (2002, 2003)` (= bitmap 2002 OR bitmap 2003). Show title_id and the bit as column b_in, ordered by title_id."
+      cs: "Pro tituly 1–10 spočítej bitmapu podmínky `year_made IN (2002, 2003)` (= bitmapa 2002 OR bitmapa 2003). Zobraz title_id a bit jako sloupec b_in, seřazené podle title_id."
+    solution: |
+      SELECT title_id,
+             CASE WHEN year_made = 2002 OR year_made = 2003 THEN 1 ELSE 0 END AS b_in
+      FROM ph_title
+      WHERE title_id <= 10
+      ORDER BY title_id;
+    check: ordered
+    hint: {en: "`CASE WHEN … OR … THEN 1 ELSE 0 END`", cs: "`CASE WHEN … OR … THEN 1 ELSE 0 END`"}
+
+  - id: bitmap-quiz-column
+    type: quiz
+    question:
+      en: "For which columns is a bitmap index suitable?"
+      cs: "Pro které sloupce se hodí bitmapový index?"
+    options:
+      - text: {en: "gender (2 values) in a data warehouse", cs: "pohlaví (2 hodnoty) v datovém skladu"}
+        correct: true
+        why: {en: "Low cardinality, mostly reading.", cs: "Nízká kardinalita, převážně čtení."}
+      - text: {en: "status of an order (5 values) in a reporting database loaded nightly", cs: "stav objednávky (5 hodnot) v reportingové databázi nahrávané v noci"}
+        correct: true
+        why: {en: "Few values, changes only in batches.", cs: "Málo hodnot, změny jen dávkově."}
+      - text: {en: "e-mail of a customer", cs: "e-mail zákazníka"}
+        why: {en: "Unique – one bitmap per row would be absurd; B-tree.", cs: "Jedinečný – bitmapa pro každý řádek by byla absurdní; B-strom."}
+      - text: {en: "balance of an account in a bank system with thousands of transactions a second", cs: "zůstatek účtu v bankovním systému s tisíci transakcí za sekundu"}
+        why: {en: "Many values and constant changes (OLTP).", cs: "Mnoho hodnot a neustálé změny (OLTP)."}
+    explanation:
+      en: "Bitmap = low cardinality + few changes (DSS)."
+      cs: "Bitmapa = nízká kardinalita + málo změn (DSS)."
+
+  - id: bitmap-quiz-ops
+    type: quiz
+    question:
+      en: "Bitmap A = 1 0 1 0 0, bitmap B = 1 1 0 0 1. What is A AND B?"
+      cs: "Bitmapa A = 1 0 1 0 0, bitmapa B = 1 1 0 0 1. Kolik je A AND B?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "1 0 0 0 0", cs: "1 0 0 0 0"}
+        correct: true
+        why: {en: "Only the first position has 1 in both.", cs: "Jen první pozice má jedničku v obou."}
+      - text: {en: "1 1 1 0 1", cs: "1 1 1 0 1"}
+        why: {en: "That is A OR B.", cs: "To je A OR B."}
+      - text: {en: "0 1 0 1 1", cs: "0 1 0 1 1"}
+        why: {en: "That is NOT A.", cs: "To je NOT A."}
+    explanation:
+      en: "Lecture 11, slide 14."
+      cs: "Lecture 11, slide 14."
+
+  - id: bitmap-quiz-dml
+    type: quiz
+    question:
+      en: "Why is a bitmap index unsuitable for OLTP?"
+      cs: "Proč se bitmapový index nehodí pro OLTP?"
+    multiple: false
+    options:
+      - text: {en: "Every change must update the bitmaps and locks a large part of them – concurrent transactions wait", cs: "Každá změna musí upravit bitmapy a zamkne jejich velkou část – souběžné transakce čekají"}
+        correct: true
+        why: {en: "DML on a bitmap index is very expensive (slide 15).", cs: "DML nad bitmapovým indexem je velmi drahé (slide 15)."}
+      - text: {en: "It cannot find a single row", cs: "Neumí najít jeden řádek"}
+        why: {en: "It can, but that is not the problem.", cs: "Umí, ale o to nejde."}
+      - text: {en: "It does not support the AND operator", cs: "Nepodporuje operátor AND"}
+        why: {en: "Combining with AND / OR is its strength.", cs: "Kombinace přes AND / OR je jeho silná stránka."}
+    explanation:
+      en: "OLTP = many small changes → B-tree."
+      cs: "OLTP = mnoho malých změn → B-strom."
+
+  - id: bitmap-quiz-count
+    type: quiz
+    question:
+      en: "A column has 4 distinct values and the table has 1 000 000 rows. How many bitmaps and how many bits does the bitmap index have (without compression)?"
+      cs: "Sloupec má 4 různé hodnoty a tabulka 1 000 000 řádků. Kolik bitmap a kolik bitů má bitmapový index (bez komprese)?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "4 bitmaps, 4 000 000 bits (500 kB)", cs: "4 bitmapy, 4 000 000 bitů (500 kB)"}
+        correct: true
+        why: {en: "One bitmap per value, one bit per row.", cs: "Jedna bitmapa na hodnotu, jeden bit na řádek."}
+      - text: {en: "1 000 000 bitmaps, 4 bits each", cs: "1 000 000 bitmap, každá 4 bity"}
+        why: {en: "Bitmaps are per value, not per row.", cs: "Bitmapy jsou pro hodnoty, ne pro řádky."}
+      - text: {en: "1 bitmap, 1 000 000 bits", cs: "1 bitmapa, 1 000 000 bitů"}
+        why: {en: "One bit cannot distinguish 4 values.", cs: "Jeden bit nerozliší 4 hodnoty."}
+    explanation:
+      en: "Values × rows bits – small for few values, absurd for unique columns."
+      cs: "Hodnoty × řádky bitů – málo pro pár hodnot, absurdní pro jedinečné sloupce."
+
+  - id: bitmap-quiz-oltp
+    type: quiz
+    question:
+      en: "Which system is DSS (decision support) rather than OLTP?"
+      cs: "Který systém je spíš DSS (podpora rozhodování) než OLTP?"
+    multiple: false
+    options:
+      - text: {en: "A data warehouse with sales history for managers' reports", cs: "Datový sklad s historií prodejů pro reporty manažerů"}
+        correct: true
+        why: {en: "Analytical ad-hoc queries over a lot of data, loaded in batches.", cs: "Analytické ad-hoc dotazy nad velkým množstvím dat, nahrávání dávkově."}
+      - text: {en: "A ticket booking system", cs: "Rezervační systém vstupenek"}
+        why: {en: "Many short transactions with changes – OLTP.", cs: "Mnoho krátkých transakcí se změnami – OLTP."}
+      - text: {en: "An ATM network", cs: "Síť bankomatů"}
+        why: {en: "Classic OLTP.", cs: "Klasické OLTP."}
+    explanation:
+      en: "OLTP = operations; DSS = analysis."
+      cs: "OLTP = provoz; DSS = analýza."

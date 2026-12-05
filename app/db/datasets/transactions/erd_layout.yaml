@@ -1,0 +1,4 @@
+# Default positions of the tables in the data model: table: [x, y] (top-left corner).
+tx_account: [0, 0]
+tx_flight:  [260, 0]
+tx_booking: [520, 0]

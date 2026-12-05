@@ -1,0 +1,261 @@
+id: recovery
+group: tx-theory
+title: {en: "Recovery: journal, checkpoint, UNDO and REDO", cs: "Zotavení: žurnál, checkpoint, UNDO a REDO"}
+lecture: "Lecture 10, slides 10–11, 22; Lecture 11, slides 4–5"
+
+overview:
+  what:
+    en: "**Recovery** brings the database back to a consistent state after a failure: the effects of all committed transactions are there (durability) and nothing of the uncommitted ones (atomicity). The tool is the **transaction journal** (log) with the old and new values of every change and the operations **UNDO** (return the old value) and **REDO** (write the new value again)."
+    cs: "**Zotavení** (*recovery*) vrátí databázi po poruše do konzistentního stavu: jsou v ní účinky všech potvrzených transakcí (trvanlivost) a nic z nepotvrzených (atomicita). Nástrojem je **transakční žurnál** (log) se starou a novou hodnotou každé změny a operace **UNDO** (vrátit starou hodnotu) a **REDO** (znovu zapsat novou hodnotu)."
+  why:
+    en: "The database does not write every change to disk immediately – it works with blocks in memory (buffer cache) and writes them later. After a crash the disk may contain changes of transactions that were never committed and miss changes of transactions that were. Without the journal there would be no way to tell which is which."
+    cs: "Databáze nezapisuje každou změnu hned na disk – pracuje s bloky v paměti (vyrovnávací paměť, *buffer cache*) a zapisuje je později. Po pádu proto může disk obsahovat změny transakcí, které nikdy nebyly potvrzené, a chybět mu změny transakcí, které potvrzené byly. Bez žurnálu by nebylo jak poznat, co je co."
+  when:
+    en: "In the exam (which transactions are redone and which undone after a failure?) and when you understand why `COMMIT` takes time, what the *redo log* and *undo* in Oracle are, or what the files `-journal` / `-wal` next to an SQLite database are."
+    cs: "V písemce (které transakce se po poruše opakují a které ruší?) a když chceš rozumět, proč `COMMIT` trvá, co jsou v Oracle *redo log* a *undo*, nebo co jsou soubory `-journal` / `-wal` vedle databáze SQLite."
+
+theory:
+  en: |
+    ### Kinds of failures
+
+    | failure | what is lost | solution |
+    |---|---|---|
+    | **transaction failure** (error, violated constraint, deadlock victim, ROLLBACK) | nothing – only this transaction must be undone | UNDO of the transaction |
+    | **system failure** (crash of the server, power failure) | the content of memory (buffer cache); the disk is intact | after the restart: REDO of committed, UNDO of uncommitted transactions |
+    | **media failure** (the disk is destroyed) | the data files | restore from a **backup** + REDO from the archived journal |
+
+    ### The journal (log)
+
+    The journal is a sequential file of **change vectors** `<transaction, block, old value, new value>` plus special records for `begin`, `commit`, `rollback` and `checkpoint`. Every record has a growing number (Oracle: **SCN**, *System Change Number*).
+
+    Two rules make recovery possible:
+
+    1. **Write-ahead log (WAL):** the journal record of a change is written to disk **before** the changed data block. Undo is then always possible.
+    2. **Commit = the commit record is on disk.** `COMMIT` waits until the journal (not the data blocks!) is written. Redo is then always possible. Writing the journal sequentially is much faster than writing random data blocks.
+
+    | operation | uses | when |
+    |---|---|---|
+    | **UNDO** | the **old** values, backwards | transaction was not committed (ROLLBACK, failure) |
+    | **REDO** | the **new** values, forwards | transaction was committed, but its blocks may not be on disk |
+
+    ### Checkpoint
+
+    Without help, recovery would have to read the whole journal since the database was created. A **checkpoint** periodically writes all changed blocks from memory to disk and writes a checkpoint record with the list of the transactions active at that moment. Recovery then starts at the last checkpoint: everything committed before it is already on disk.
+
+    ### Which transactions are redone and which undone
+
+    Checkpoint at *t*c, failure at *t*f:
+
+    ```text
+                       tc (checkpoint)              tf (failure)
+                            │                            │
+      T1  ├─────────┤c      │                            │     nothing
+      T2       ├────────────┼──────────┤c                │     REDO
+      T3          ├─────────┼────────────────────────────┤     UNDO
+      T4                    │    ├───────────┤c          │     REDO
+      T5                    │          ├─────────────────┤     UNDO
+    ```
+
+    | transaction | committed? | what happens | why |
+    |---|---|---|---|
+    | T₁ | before the checkpoint | **nothing** | the checkpoint wrote its blocks to disk |
+    | T₂ | after the checkpoint, before the failure | **REDO** | committed; its changes after *t*c may be only in memory |
+    | T₃ | not committed | **UNDO** | its changes before *t*c are on disk and must be removed |
+    | T₄ | started and committed after the checkpoint | **REDO** | committed, maybe not on disk |
+    | T₅ | not committed | **UNDO** | uncommitted; whatever got to disk is removed |
+
+    Rule: **committed before the failure ⇒ REDO, not committed ⇒ UNDO** (except those committed before the checkpoint). The algorithm: UNDO list = transactions active at the checkpoint; go forwards through the journal – `begin` adds to UNDO, `commit` moves from UNDO to REDO; then undo the UNDO list backwards and redo the REDO list forwards.
+
+    ### In real databases
+
+    | | Oracle (Lecture 11, slides 4–5) | PostgreSQL | SQLite |
+    |---|---|---|---|
+    | redo information | **online redo log** files (mirrored) + **archived** copies | WAL files in `pg_wal` | file `…-wal` (WAL mode) |
+    | undo information | **undo** tablespace – also for ROLLBACK and for read consistency (old versions for readers) | old row versions in the table (MVCC) | file `…-journal` (rollback journal mode) |
+    | other | **control file** (structure of the DB, last SCN), checkpoint process | checkpointer | checkpoint of the WAL file |
+
+    Lecture 10, slide 10 points out that in Oracle the journal (redo) is used **only** for recovery after a failure; ROLLBACK and read consistency use other structures (undo).
+  cs: |
+    ### Druhy poruch
+
+    | porucha | co se ztratí | řešení |
+    |---|---|---|
+    | **chyba transakce** (chyba, porušené omezení, oběť uváznutí, ROLLBACK) | nic – vrátit se musí jen tato transakce | UNDO transakce |
+    | **chyba systému** (pád serveru, výpadek proudu) | obsah paměti (vyrovnávací paměť); disk je v pořádku | po restartu: REDO potvrzených, UNDO nepotvrzených transakcí |
+    | **chyba média** (zničený disk) | datové soubory | obnova ze **zálohy** + REDO z archivovaného žurnálu |
+
+    ### Žurnál (log)
+
+    Žurnál je sekvenční soubor **vektorů změn** `<transakce, blok, stará hodnota, nová hodnota>` a zvláštních záznamů pro `begin`, `commit`, `rollback` a `checkpoint`. Každý záznam má rostoucí číslo (Oracle: **SCN**, *System Change Number*).
+
+    Zotavení umožní dvě pravidla:
+
+    1. **Zápis napřed** (*write-ahead log*, WAL): záznam žurnálu o změně se zapíše na disk **dřív** než změněný datový blok. UNDO je pak vždy možné.
+    2. **Potvrzení = záznam commit je na disku.** `COMMIT` čeká, až se zapíše žurnál (ne datové bloky!). REDO je pak vždy možné. Sekvenční zápis žurnálu je mnohem rychlejší než zápis rozházených datových bloků.
+
+    | operace | používá | kdy |
+    |---|---|---|
+    | **UNDO** | **staré** hodnoty, odzadu | transakce nebyla potvrzená (ROLLBACK, porucha) |
+    | **REDO** | **nové** hodnoty, odpředu | transakce byla potvrzená, ale její bloky nemusí být na disku |
+
+    ### Kontrolní bod (checkpoint)
+
+    Bez pomoci by zotavení muselo číst celý žurnál od vzniku databáze. **Kontrolní bod** (*checkpoint*) pravidelně zapíše všechny změněné bloky z paměti na disk a do žurnálu zapíše záznam se seznamem právě aktivních transakcí. Zotavení pak začne u posledního kontrolního bodu: vše potvrzené před ním už je na disku.
+
+    ### Které transakce se opakují a které ruší
+
+    Kontrolní bod v čase *t*c, porucha v čase *t*f:
+
+    ```text
+                       tc (checkpoint)              tf (porucha)
+                            │                            │
+      T1  ├─────────┤c      │                            │     nic
+      T2       ├────────────┼──────────┤c                │     REDO
+      T3          ├─────────┼────────────────────────────┤     UNDO
+      T4                    │    ├───────────┤c          │     REDO
+      T5                    │          ├─────────────────┤     UNDO
+    ```
+
+    | transakce | potvrzená? | co se stane | proč |
+    |---|---|---|---|
+    | T₁ | před kontrolním bodem | **nic** | kontrolní bod zapsal její bloky na disk |
+    | T₂ | po kontrolním bodu, před poruchou | **REDO** | potvrzená; její změny po *t*c mohou být jen v paměti |
+    | T₃ | nepotvrzená | **UNDO** | její změny z doby před *t*c jsou na disku a musí pryč |
+    | T₄ | začala i skončila po kontrolním bodu | **REDO** | potvrzená, možná není na disku |
+    | T₅ | nepotvrzená | **UNDO** | nepotvrzená; co se dostalo na disk, se odstraní |
+
+    Pravidlo: **potvrzená před poruchou ⇒ REDO, nepotvrzená ⇒ UNDO** (kromě potvrzených před kontrolním bodem). Algoritmus: seznam UNDO = transakce aktivní v kontrolním bodu; projdi žurnál dopředu – `begin` přidá do UNDO, `commit` přesune z UNDO do REDO; pak proveď UNDO seznamu UNDO odzadu a REDO seznamu REDO odpředu.
+
+    ### Ve skutečných databázích
+
+    | | Oracle (Lecture 11, slide 4–5) | PostgreSQL | SQLite |
+    |---|---|---|---|
+    | informace pro REDO | soubory **online redo log** (zrcadlené) + **archivní** kopie | soubory WAL v `pg_wal` | soubor `…-wal` (režim WAL) |
+    | informace pro UNDO | tabulkový prostor **undo** – slouží i pro ROLLBACK a pro konzistenci čtení (staré verze pro čtenáře) | staré verze řádků v tabulce (MVCC) | soubor `…-journal` (režim rollback journal) |
+    | další | **řídicí soubor** (*control file*: struktura DB, poslední SCN), proces checkpointu | checkpointer | checkpoint souboru WAL |
+
+    Lecture 10, slide 10 upozorňuje, že v Oracle se žurnál (redo) používá **jen** pro zotavení po poruše; ROLLBACK a konzistence čtení používají jiné struktury (undo).
+
+boxes:
+  - type: remember
+    title: {en: "UNDO for A, REDO for D", cs: "UNDO pro A, REDO pro D"}
+    text:
+      en: "UNDO removes the uncommitted – atomicity. REDO restores the committed – durability. The journal must be on disk before the data (WAL) and at COMMIT."
+      cs: "UNDO odstraní nepotvrzené – atomicita. REDO obnoví potvrzené – trvanlivost. Žurnál musí být na disku dřív než data (WAL) a při COMMIT."
+  - type: warning
+    title: {en: "Committed does not mean written to the data file", cs: "Potvrzeno neznamená zapsáno do datového souboru"}
+    text:
+      en: "After COMMIT the changed blocks may still be only in memory. That is fine – the journal on disk is enough to redo them. Exactly this is why committed transactions after the last checkpoint need REDO."
+      cs: "Po COMMIT mohou být změněné bloky stále jen v paměti. To nevadí – žurnál na disku stačí k jejich zopakování. Právě proto potvrzené transakce po posledním kontrolním bodu potřebují REDO."
+  - type: tip
+    text:
+      en: "A backup alone is not enough after a media failure: it contains the state at the time of the backup. Changes made since then are restored by REDO from the **archived** journal – that is why Oracle production databases run in ARCHIVELOG mode."
+      cs: "Po chybě média samotná záloha nestačí: obsahuje stav z doby zálohování. Změny od té doby obnoví REDO z **archivovaného** žurnálu – proto produkční databáze Oracle běží v režimu ARCHIVELOG."
+
+exercises:
+  - id: rec-quiz-timeline
+    type: quiz
+    question:
+      en: "Checkpoint at tc, failure at tf. T₁ started before tc and committed after tc (before tf). T₂ started after tc and did not commit. T₃ committed before tc. What happens during recovery?"
+      cs: "Kontrolní bod v tc, porucha v tf. T₁ začala před tc a potvrdila po tc (před tf). T₂ začala po tc a nepotvrdila. T₃ potvrdila před tc. Co se stane při zotavení?"
+    multiple: false
+    options:
+      - text: {en: "T₁ REDO, T₂ UNDO, T₃ nothing", cs: "T₁ REDO, T₂ UNDO, T₃ nic"}
+        correct: true
+        why: {en: "Committed after the checkpoint → REDO; uncommitted → UNDO; committed before the checkpoint → already on disk.", cs: "Potvrzená po kontrolním bodu → REDO; nepotvrzená → UNDO; potvrzená před kontrolním bodem → už na disku."}
+      - text: {en: "T₁ UNDO, T₂ UNDO, T₃ REDO", cs: "T₁ UNDO, T₂ UNDO, T₃ REDO"}
+        why: {en: "T₁ committed, so it must not be undone; T₃ is safely on disk.", cs: "T₁ potvrdila, nesmí se tedy vrátit; T₃ je bezpečně na disku."}
+      - text: {en: "T₁ REDO, T₂ nothing, T₃ REDO", cs: "T₁ REDO, T₂ nic, T₃ REDO"}
+        why: {en: "Changes of T₂ may already be on disk and must be removed.", cs: "Změny T₂ už mohou být na disku a musí se odstranit."}
+    explanation:
+      en: "Committed before the failure → REDO (unless before the checkpoint), not committed → UNDO."
+      cs: "Potvrzená před poruchou → REDO (pokud ne před kontrolním bodem), nepotvrzená → UNDO."
+
+  - id: rec-quiz-wal
+    type: quiz
+    question:
+      en: "What must be on disk when COMMIT returns successfully?"
+      cs: "Co musí být na disku, když COMMIT úspěšně skončí?"
+    multiple: false
+    options:
+      - text: {en: "The journal records of the transaction including the commit record", cs: "Záznamy žurnálu transakce včetně záznamu commit"}
+        correct: true
+        why: {en: "That is enough to redo the transaction after a crash.", cs: "To stačí k zopakování transakce po pádu."}
+      - text: {en: "All changed data blocks", cs: "Všechny změněné datové bloky"}
+        why: {en: "They are written later (checkpoint) – writing them at commit would be slow.", cs: "Zapisují se později (kontrolní bod) – zapisovat je při commitu by bylo pomalé."}
+      - text: {en: "Nothing – it is enough in memory", cs: "Nic – stačí to v paměti"}
+        why: {en: "Then a crash would lose committed data – no durability.", cs: "Pak by pád ztratil potvrzená data – žádná trvanlivost."}
+    explanation:
+      en: "Commit = the commit record of the journal is on disk."
+      cs: "Potvrzení = záznam commit v žurnálu je na disku."
+
+  - id: rec-quiz-undo-values
+    type: quiz
+    question:
+      en: "Which value from the change vector `<T₅, block 17, old 80, new 75>` does UNDO use?"
+      cs: "Kterou hodnotu z vektoru změny `<T₅, blok 17, stará 80, nová 75>` použije UNDO?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "80 (old)", cs: "80 (stará)"}
+        correct: true
+        why: {en: "UNDO puts back the value before the change.", cs: "UNDO vrátí hodnotu před změnou."}
+      - text: {en: "75 (new)", cs: "75 (nová)"}
+        why: {en: "That is what REDO writes.", cs: "Tu zapisuje REDO."}
+    explanation:
+      en: "UNDO – old value, backwards; REDO – new value, forwards."
+      cs: "UNDO – stará hodnota, odzadu; REDO – nová hodnota, odpředu."
+
+  - id: rec-quiz-checkpoint
+    type: quiz
+    question:
+      en: "What is the purpose of a checkpoint?"
+      cs: "K čemu slouží kontrolní bod (checkpoint)?"
+    options:
+      - text: {en: "Recovery does not have to go through the whole journal – it starts at the last checkpoint", cs: "Zotavení nemusí procházet celý žurnál – začne u posledního kontrolního bodu"}
+        correct: true
+        why: {en: "Everything committed before it is already on disk.", cs: "Vše potvrzené před ním už je na disku."}
+      - text: {en: "The changed blocks from memory are written to disk", cs: "Změněné bloky z paměti se zapíšou na disk"}
+        correct: true
+        why: {en: "That is what makes the previous point true.", cs: "Právě díky tomu platí předchozí bod."}
+      - text: {en: "It commits all running transactions", cs: "Potvrdí všechny běžící transakce"}
+        why: {en: "A checkpoint does not end any transaction.", cs: "Kontrolní bod žádnou transakci neukončí."}
+    explanation:
+      en: "Checkpoint = flush the buffers + a record in the journal; it shortens recovery."
+      cs: "Kontrolní bod = zápis vyrovnávací paměti + záznam v žurnálu; zkracuje zotavení."
+
+  - id: rec-quiz-media
+    type: quiz
+    question:
+      en: "The disk with the data files is destroyed. What do you need to restore the database to the state of the moment of the failure?"
+      cs: "Disk s datovými soubory je zničený. Co potřebuješ k obnově databáze do stavu v okamžiku poruchy?"
+    options:
+      - text: {en: "A backup of the data files", cs: "Zálohu datových souborů"}
+        correct: true
+        why: {en: "The starting point.", cs: "Výchozí bod."}
+      - text: {en: "The archived journal since the backup (and the online journal)", cs: "Archivovaný žurnál od zálohy (a online žurnál)"}
+        correct: true
+        why: {en: "REDO of all changes made after the backup.", cs: "REDO všech změn provedených po záloze."}
+      - text: {en: "Only the undo tablespace", cs: "Jen tabulkový prostor undo"}
+        why: {en: "Undo removes uncommitted changes; it cannot recreate lost data.", cs: "Undo odstraňuje nepotvrzené změny; ztracená data znovu nevytvoří."}
+    explanation:
+      en: "Media failure = backup + REDO from the archived log."
+      cs: "Chyba média = záloha + REDO z archivovaného žurnálu."
+
+  - id: rec-quiz-acid
+    type: quiz
+    question:
+      en: "Which ACID properties does the journal provide?"
+      cs: "Které vlastnosti ACID zajišťuje žurnál?"
+    options:
+      - text: {en: "Atomicity", cs: "Atomicitu"}
+        correct: true
+        why: {en: "Through UNDO.", cs: "Pomocí UNDO."}
+      - text: {en: "Durability", cs: "Trvanlivost"}
+        correct: true
+        why: {en: "Through REDO.", cs: "Pomocí REDO."}
+      - text: {en: "Isolation", cs: "Izolaci"}
+        why: {en: "Isolation is the job of locking / concurrency control.", cs: "Izolace je úkol zamykání / řízení souběhu."}
+    explanation:
+      en: "Lecture 10, slide 22: atomicity and durability are provided by the journal and its infrastructure."
+      cs: "Lecture 10, slide 22: atomicitu a trvanlivost zajišťuje žurnál a související infrastruktura."

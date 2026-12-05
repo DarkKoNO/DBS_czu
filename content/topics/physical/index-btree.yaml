@@ -1,0 +1,337 @@
+id: index-btree
+group: physical
+title: {en: "B-tree index", cs: "B-strom (B-tree index)"}
+lecture: "Lecture 11, slides 9–10, 16, 18, 21"
+dataset: physical
+tables: [ph_title]
+
+overview:
+  what:
+    en: "A **B-tree** is a balanced tree whose nodes are disk blocks. Its leaves contain the key values with the addresses (ROWID) of the rows, sorted. The database descends from the root to a leaf – a few block reads even for millions of rows. It is the default index of all relational databases."
+    cs: "**B-strom** je vyvážený strom, jehož uzly jsou bloky na disku. Jeho listy obsahují seřazené hodnoty klíče s adresami (ROWID) řádků. Databáze sestoupí od kořene k listu – pár čtení bloků i pro miliony řádků. Je to výchozí index všech relačních databází."
+  why:
+    en: "Without an index, finding one row by value means reading the whole table. A B-tree of height 3 with ~200 keys per node indexes 8 million rows: 3 blocks instead of tens of thousands."
+    cs: "Bez indexu znamená najít jeden řádek podle hodnoty přečíst celou tabulku. B-strom výšky 3 s ~200 klíči v uzlu zaindexuje 8 milionů řádků: 3 bloky místo desítek tisíc."
+  when:
+    en: "On columns with many distinct values (high selectivity) used in `WHERE`, joins and `ORDER BY`; for equality and ranges. Not on columns with a few values (gender, yes/no) – there the [bitmap index](/topic/index-bitmap) is used in Oracle. The SQL commands are on [CREATE INDEX](/topic/indexes)."
+    cs: "Na sloupce s mnoha různými hodnotami (vysoká selektivita) používané ve `WHERE`, ve spojeních a v `ORDER BY`; pro rovnost i rozsahy. Ne na sloupce s několika hodnotami (pohlaví, ano/ne) – tam se v Oracle používá [bitmapový index](/topic/index-bitmap). Příkazy SQL jsou na stránce [CREATE INDEX](/topic/indexes)."
+
+theory:
+  en: |
+    ### Structure
+
+    ```text
+                                 [ 40 | 80 ]                       root
+                   ┌──────────────────┼───────────────────┐
+             [ 15 | 30 ]          [ 55 | 70 ]          [ 95 ]       inner nodes
+           ┌─────┼─────┐       ┌─────┼─────┐        ┌────┴────┐
+        [5 10] [20 25] [35 40] [45 55] [60 70] [75 80] [85 95] [99 120]   leaves: key + ROWID
+          ↔      ↔       ↔       ↔       ↔       ↔       ↔               leaves linked (B*/B+-tree)
+    ```
+
+    - Every node is one block. A node with k children holds k − 1 keys in ascending order; the subtree to the left of a key contains smaller (or equal) keys, the one to the right larger.
+    - **All leaves are at the same depth** – the tree is balanced; every search costs the same number of block reads = the height of the tree.
+    - In the variant used by databases (B*-tree / B+-tree, Lecture 11, slide 10) the inner nodes only guide the search; **all keys with the ROWIDs are in the leaves**, and the leaves are **linked** to each other. A range (`BETWEEN`, `>`, `ORDER BY`) is found by one descent and then by walking along the leaves.
+    - An index entry in a leaf: header, length of the key value, key value, **address of the row** (ROWID).
+
+    ### B-tree of order m (Lecture 11, slide 18, corrected)
+
+    1. Every node has **at most m** children (and so at most m − 1 keys).
+    2. Every inner node **except the root** has **at least ⌈m/2⌉** children (it is at least half full).
+    3. The root has at least 2 children, unless it is a leaf.
+    4. A node with k children has k − 1 keys: p₀, (k₁, p₁), (k₂, p₂), …, (kₖ₋₁, pₖ₋₁), sorted by the keys; the subtree under pᵢ₋₁ holds keys ≤ kᵢ, the subtree under pᵢ keys > kᵢ.
+    5. All paths from the root to a leaf have the same length.
+
+    Inserting into a full node **splits** it into two half-full nodes and pushes the middle key up; when the root splits, the tree grows by one level – at the top, so it stays balanced.
+
+    **Height:** with fan-out f (keys per node, e.g. 200 for 8 kB blocks) a tree of height h indexes up to f^h rows: 200² = 40 000, 200³ = 8 000 000, 200⁴ = 1.6 · 10⁹. In practice the height is 2–4, and the root and upper levels are in memory.
+
+    ### When the B-tree helps
+
+    | query | helps? | why |
+    |---|---|---|
+    | `WHERE name = 'Titul 2'` | yes | one descent |
+    | `WHERE name BETWEEN 'A' AND 'C'`, `> <` | yes | descent + walk along the leaves |
+    | `ORDER BY name` | yes | the leaves are already sorted |
+    | `WHERE name LIKE 'Tit%'` | usually | a range of prefixes (depends on the collation) |
+    | `WHERE name LIKE '%2'` | no | the start of the value is unknown |
+    | `WHERE upper(name) = 'TITUL 2'` | no | the index stores `name`, not `upper(name)` (a function index would help) |
+    | index (a, b), `WHERE b = …` | no | sorted by a first (phone book: surname, first name) |
+    | `WHERE year_made = 2003` (1/5 of the rows) | not much | low selectivity – reading 1000 rows through the index can be slower than a full scan |
+
+    **Selectivity** = number of distinct values / number of rows. A B-tree pays off for highly selective columns (a key, a name); for low-selectivity columns (gender, a year with 5 values) the optimizer often prefers a full scan.
+
+    ### Costs
+
+    - Every INSERT, UPDATE of an indexed column and DELETE must also update the index – "save on queries, pay on DML" (slide 21).
+    - The database creates B-tree indexes automatically for PRIMARY KEY and UNIQUE (to check the constraints quickly). Foreign keys are not indexed automatically.
+  cs: |
+    ### Struktura
+
+    ```text
+                                 [ 40 | 80 ]                       kořen
+                   ┌──────────────────┼───────────────────┐
+             [ 15 | 30 ]          [ 55 | 70 ]          [ 95 ]       vnitřní uzly
+           ┌─────┼─────┐       ┌─────┼─────┐        ┌────┴────┐
+        [5 10] [20 25] [35 40] [45 55] [60 70] [75 80] [85 95] [99 120]   listy: klíč + ROWID
+          ↔      ↔       ↔       ↔       ↔       ↔       ↔               propojené listy (B*/B+-strom)
+    ```
+
+    - Každý uzel je jeden blok. Uzel s k potomky obsahuje k − 1 klíčů ve vzestupném pořadí; podstrom vlevo od klíče obsahuje menší (nebo stejné) klíče, podstrom vpravo větší.
+    - **Všechny listy jsou ve stejné hloubce** – strom je vyvážený; každé hledání stojí stejný počet čtení bloků = výšku stromu.
+    - Ve variantě, kterou používají databáze (B*-strom / B+-strom, Lecture 11, slide 10), vnitřní uzly jen navigují; **všechny klíče s ROWID jsou v listech** a listy jsou mezi sebou **propojené**. Rozsah (`BETWEEN`, `>`, `ORDER BY`) se najde jedním sestupem a pak procházením po listech.
+    - Položka indexu v listu: hlavička, délka hodnoty klíče, hodnota klíče, **adresa řádku** (ROWID).
+
+    ### B-strom řádu m (Lecture 11, slide 18, opraveno)
+
+    1. Každý uzel má **nejvýš m** potomků (a tedy nejvýš m − 1 klíčů).
+    2. Každý vnitřní uzel **kromě kořene** má **aspoň ⌈m/2⌉** potomků (je aspoň napůl plný).
+    3. Kořen má aspoň 2 potomky, pokud není listem.
+    4. Uzel s k potomky má k − 1 klíčů: p₀, (k₁, p₁), (k₂, p₂), …, (kₖ₋₁, pₖ₋₁), seřazené podle klíčů; podstrom pod pᵢ₋₁ obsahuje klíče ≤ kᵢ, podstrom pod pᵢ klíče > kᵢ.
+    5. Všechny cesty od kořene k listu jsou stejně dlouhé.
+
+    Vložení do plného uzlu ho **rozštěpí** na dva napůl plné uzly a prostřední klíč posune nahoru; když se rozštěpí kořen, strom naroste o jednu úroveň – nahoře, takže zůstane vyvážený.
+
+    **Výška:** při větvení f (klíčů v uzlu, např. 200 pro bloky 8 kB) zaindexuje strom výšky h až f^h řádků: 200² = 40 000, 200³ = 8 000 000, 200⁴ = 1,6 · 10⁹. V praxi je výška 2–4 a kořen i horní úrovně jsou v paměti.
+
+    ### Kdy B-strom pomůže
+
+    | dotaz | pomůže? | proč |
+    |---|---|---|
+    | `WHERE name = 'Titul 2'` | ano | jeden sestup |
+    | `WHERE name BETWEEN 'A' AND 'C'`, `> <` | ano | sestup + procházení po listech |
+    | `ORDER BY name` | ano | listy už jsou seřazené |
+    | `WHERE name LIKE 'Tit%'` | obvykle | rozsah předpon (záleží na řazení – collation) |
+    | `WHERE name LIKE '%2'` | ne | začátek hodnoty není známý |
+    | `WHERE upper(name) = 'TITUL 2'` | ne | index ukládá `name`, ne `upper(name)` (pomohl by funkční index) |
+    | index (a, b), `WHERE b = …` | ne | řazeno nejdřív podle a (telefonní seznam: příjmení, jméno) |
+    | `WHERE year_made = 2003` (1/5 řádků) | málo | nízká selektivita – číst 1000 řádků přes index může být pomalejší než celá tabulka |
+
+    **Selektivita** = počet různých hodnot / počet řádků. B-strom se vyplatí u vysoce selektivních sloupců (klíč, název); u sloupců s nízkou selektivitou (pohlaví, rok s 5 hodnotami) optimalizátor často zvolí čtení celé tabulky.
+
+    ### Cena
+
+    - Každý INSERT, UPDATE indexovaného sloupce a DELETE musí upravit i index – „ušetříme na dotazech, zaplatíme na DML“ (slide 21).
+    - Databáze vytváří B-stromové indexy automaticky pro PRIMARY KEY a UNIQUE (aby omezení rychle zkontrolovala). Cizí klíče se automaticky neindexují.
+
+boxes:
+  - type: remember
+    title: {en: "B-tree in four words", cs: "B-strom ve čtyřech slovech"}
+    text:
+      en: "**Balanced** (all leaves at the same depth), **wide** (hundreds of keys per block, height 2–4), **sorted** (ranges and ORDER BY), **linked leaves** (walking a range)."
+      cs: "**Vyvážený** (všechny listy ve stejné hloubce), **široký** (stovky klíčů v bloku, výška 2–4), **seřazený** (rozsahy a ORDER BY), **propojené listy** (procházení rozsahu)."
+  - type: warning
+    title: {en: "\"B\" does not mean binary", cs: "„B“ neznamená binární"}
+    text:
+      en: "A binary tree has 2 children per node and would be ~23 levels deep for 8 million rows. A B-tree has hundreds of children per node – that is the point: few levels = few block reads."
+      cs: "Binární strom má 2 potomky v uzlu a pro 8 milionů řádků by měl ~23 úrovní. B-strom má v uzlu stovky potomků – o to jde: málo úrovní = málo čtení bloků."
+  - type: oracle
+    text:
+      en: "`CREATE INDEX nazev_idx ON titul (nazev);` creates a B-tree index (Lecture 11, slide 10). A function index: `CREATE INDEX … ON titul (UPPER(nazev));`. Oracle does not store rows whose indexed columns are all NULL in a B-tree index – `WHERE x IS NULL` cannot use it."
+      cs: "`CREATE INDEX nazev_idx ON titul (nazev);` vytvoří B-stromový index (Lecture 11, slide 10). Funkční index: `CREATE INDEX … ON titul (UPPER(nazev));`. Oracle do B-stromového indexu neukládá řádky, jejichž indexované sloupce jsou všechny NULL – `WHERE x IS NULL` ho nevyužije."
+
+examples:
+  - id: btree-equal
+    doc_check: false
+    title: {en: "Equality: one descent", cs: "Rovnost: jeden sestup"}
+    task:
+      en: "Create a B-tree index on name and show the plan of a search for one title."
+      cs: "Vytvoř B-stromový index na name a zobraz plán hledání jednoho titulu."
+    sql: |
+      CREATE INDEX ph_title_name_ix ON ph_title (name);
+
+      EXPLAIN QUERY PLAN
+      SELECT * FROM ph_title WHERE name = 'Titul 2';
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: green}}
+      legend:
+        en: "Green: `SEARCH … USING INDEX` – the index finds the rowid, then the row is read by its address. Without the index the plan was `SCAN` (page *Physical storage*)."
+        cs: "Zeleně: `SEARCH … USING INDEX` – index najde rowid, pak se řádek přečte podle adresy. Bez indexu byl plán `SCAN` (stránka *Fyzické uložení*)."
+
+  - id: btree-range
+    doc_check: false
+    title: {en: "Range and sorting: walking the leaves", cs: "Rozsah a řazení: procházení listů"}
+    task:
+      en: "With the index on name, find the names between 'Titul 10' and 'Titul 11', sorted."
+      cs: "S indexem na name najdi názvy mezi 'Titul 10' a 'Titul 11', seřazené."
+    sql: |
+      CREATE INDEX ph_title_name_ix ON ph_title (name);
+
+      EXPLAIN QUERY PLAN
+      SELECT name FROM ph_title
+      WHERE name BETWEEN 'Titul 10' AND 'Titul 11'
+      ORDER BY name;
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: green}}
+      legend:
+        en: "Green: a range search in the index; no extra sorting step (the leaves are sorted). `COVERING INDEX` = the query needs only name, which is in the index – the table is not read at all."
+        cs: "Zeleně: hledání rozsahu v indexu; žádný krok řazení navíc (listy jsou seřazené). `COVERING INDEX` = dotaz potřebuje jen name, které je v indexu – tabulka se vůbec nečte."
+
+  - id: btree-function
+    doc_check: false
+    title: {en: "A function on the column switches the index off", cs: "Funkce na sloupci index vypne"}
+    task:
+      en: "The same index, but the condition is `upper(name) = 'TITUL 2'`."
+      cs: "Stejný index, ale podmínka je `upper(name) = 'TITUL 2'`."
+    sql: |
+      CREATE INDEX ph_title_name_ix ON ph_title (name);
+
+      EXPLAIN QUERY PLAN
+      SELECT * FROM ph_title WHERE upper(name) = 'TITUL 2';
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: red}}
+      legend:
+        en: "Red: `SCAN` – the index is sorted by name, not by upper(name), so it cannot be used."
+        cs: "Červeně: `SCAN` – index je seřazený podle name, ne podle upper(name), takže ho nejde použít."
+    after:
+      en: "Fix: compare the column itself (`name = 'Titul 2'`), or create a function index `CREATE INDEX … ON ph_title (upper(name))` (SQLite, PostgreSQL and Oracle support it)."
+      cs: "Řešení: porovnávej samotný sloupec (`name = 'Titul 2'`), nebo vytvoř funkční index `CREATE INDEX … ON ph_title (upper(name))` (umí ho SQLite, PostgreSQL i Oracle)."
+
+  - id: btree-composite
+    doc_check: false
+    title: {en: "A composite index and its first column", cs: "Složený index a jeho první sloupec"}
+    task:
+      en: "Create an index on (year_made, genre) and show the plan of a search by genre only."
+      cs: "Vytvoř index na (year_made, genre) a zobraz plán hledání jen podle žánru."
+    sql: |
+      CREATE INDEX ph_title_year_genre_ix ON ph_title (year_made, genre);
+
+      EXPLAIN QUERY PLAN
+      SELECT * FROM ph_title WHERE genre = 'drama';
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: red}}
+      legend:
+        en: "Red: `SCAN` – the index is sorted by year_made first; genre alone is scattered all over it."
+        cs: "Červeně: `SCAN` – index je seřazený nejdřív podle year_made; samotný žánr je rozházený po celém indexu."
+    after:
+      en: "With `WHERE year_made = 2003 AND genre = 'drama'` the same index gives `SEARCH … (year_made=? AND genre=?)`. Put the column that is always in the condition first."
+      cs: "S podmínkou `WHERE year_made = 2003 AND genre = 'drama'` dá stejný index `SEARCH … (year_made=? AND genre=?)`. Na první místo dej sloupec, který je v podmínce vždy."
+
+exercises:
+  - id: btree-ex-selectivity
+    doc_check: false
+    task:
+      en: "Compute the selectivity (number of distinct values / number of rows) of the columns name, year_made and genre of the table ph_title. Show three columns sel_name, sel_year, sel_genre."
+      cs: "Spočítej selektivitu (počet různých hodnot / počet řádků) sloupců name, year_made a genre tabulky ph_title. Zobraz tři sloupce sel_name, sel_year, sel_genre."
+    solution: |
+      SELECT COUNT(DISTINCT name) * 1.0 / COUNT(*)      AS sel_name,
+             COUNT(DISTINCT year_made) * 1.0 / COUNT(*) AS sel_year,
+             COUNT(DISTINCT genre) * 1.0 / COUNT(*)     AS sel_genre
+      FROM ph_title;
+    hint: {en: "`COUNT(DISTINCT col) * 1.0 / COUNT(*)` – the `* 1.0` avoids integer division.", cs: "`COUNT(DISTINCT sloupec) * 1.0 / COUNT(*)` – `* 1.0` zabrání celočíselnému dělení."}
+    note:
+      en: "name has selectivity 1 (unique) – ideal for a B-tree. year_made and genre are about 0.001 – candidates for a bitmap index (next page)."
+      cs: "name má selektivitu 1 (jedinečný) – ideální pro B-strom. year_made a genre mají asi 0,001 – kandidáti na bitmapový index (další stránka)."
+
+  - id: btree-ex-create
+    doc_check: false
+    engines: [sqlite]
+    task:
+      en: "Copies are often searched by the date they were acquired. Create an index ph_copy_acquired_ix on the column acquired of the table ph_copy."
+      cs: "Kopie se často hledají podle data pořízení. Vytvoř index ph_copy_acquired_ix na sloupci acquired tabulky ph_copy."
+    solution: |
+      CREATE INDEX ph_copy_acquired_ix ON ph_copy (acquired);
+    check_query: |
+      SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name = 'ph_copy_acquired_ix';
+    hint: {en: "`CREATE INDEX name ON table (column);`", cs: "`CREATE INDEX název ON tabulka (sloupec);`"}
+
+  - id: btree-quiz-height
+    type: quiz
+    question:
+      en: "A B-tree has about 100 keys per node and height 3. Roughly how many rows can it index?"
+      cs: "B-strom má v uzlu asi 100 klíčů a výšku 3. Kolik řádků zhruba zaindexuje?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "300", cs: "300"}
+        why: {en: "The levels multiply, they do not add.", cs: "Úrovně se násobí, nesčítají."}
+      - text: {en: "10 000", cs: "10 000"}
+        why: {en: "That is height 2.", cs: "To je výška 2."}
+      - text: {en: "1 000 000", cs: "1 000 000"}
+        correct: true
+        why: {en: "100³ = 10⁶.", cs: "100³ = 10⁶."}
+    explanation:
+      en: "f^h: wide nodes make the tree very shallow."
+      cs: "f^h: široké uzly udělají strom velmi mělký."
+
+  - id: btree-quiz-balanced
+    type: quiz
+    question:
+      en: "Which statements about a B-tree are true?"
+      cs: "Která tvrzení o B-stromu platí?"
+    options:
+      - text: {en: "All leaves are at the same depth", cs: "Všechny listy jsou ve stejné hloubce"}
+        correct: true
+        why: {en: "The tree is balanced; it grows at the root.", cs: "Strom je vyvážený; roste u kořene."}
+      - text: {en: "Every inner node except the root is at least half full", cs: "Každý vnitřní uzel kromě kořene je aspoň napůl plný"}
+        correct: true
+        why: {en: "At least ⌈m/2⌉ children.", cs: "Aspoň ⌈m/2⌉ potomků."}
+      - text: {en: "Every node has at most 2 children", cs: "Každý uzel má nejvýš 2 potomky"}
+        why: {en: "That is a binary tree; a B-tree has up to m (hundreds).", cs: "To je binární strom; B-strom má až m (stovky)."}
+      - text: {en: "Leaves have at least ⌈m/2⌉ children", cs: "Listy mají aspoň ⌈m/2⌉ potomků"}
+        why: {en: "Leaves have no children (slide 18 says it imprecisely).", cs: "Listy nemají potomky (slide 18 to uvádí nepřesně)."}
+    explanation:
+      en: "Balanced and at least half full – so the height stays logarithmic."
+      cs: "Vyvážený a aspoň napůl plný – výška proto zůstane logaritmická."
+
+  - id: btree-quiz-use
+    type: quiz
+    question:
+      en: "There is a B-tree index on name. Which conditions can use it?"
+      cs: "Na sloupci name je B-stromový index. Které podmínky ho mohou využít?"
+    options:
+      - text: {en: "`name = 'Titul 7'`", cs: "`name = 'Titul 7'`"}
+        correct: true
+        why: {en: "Equality – one descent.", cs: "Rovnost – jeden sestup."}
+      - text: {en: "`name BETWEEN 'A' AND 'M'`", cs: "`name BETWEEN 'A' AND 'M'`"}
+        correct: true
+        why: {en: "A range – walk along the linked leaves.", cs: "Rozsah – procházení propojených listů."}
+      - text: {en: "`name LIKE '%7'`", cs: "`name LIKE '%7'`"}
+        why: {en: "The beginning is unknown – the sorted order does not help.", cs: "Začátek není známý – seřazení nepomůže."}
+      - text: {en: "`length(name) = 7`", cs: "`length(name) = 7`"}
+        why: {en: "A function of the column – the index stores the values, not their lengths.", cs: "Funkce sloupce – index ukládá hodnoty, ne jejich délky."}
+    explanation:
+      en: "A B-tree helps when the condition fixes the beginning of the sorted value."
+      cs: "B-strom pomůže, když podmínka určuje začátek seřazené hodnoty."
+
+  - id: btree-quiz-dml
+    type: quiz
+    question:
+      en: "A table has 6 indexes. What is the price?"
+      cs: "Tabulka má 6 indexů. Jaká je cena?"
+    multiple: false
+    options:
+      - text: {en: "Every INSERT and DELETE must update 6 B-trees; the indexes take space", cs: "Každý INSERT a DELETE musí upravit 6 B-stromů; indexy zabírají místo"}
+        correct: true
+        why: {en: "Save on queries, pay on DML.", cs: "Ušetříme na dotazech, zaplatíme na DML."}
+      - text: {en: "None – indexes only speed things up", cs: "Žádná – indexy jen zrychlují"}
+        why: {en: "They speed up reading, they slow down changes.", cs: "Zrychlí čtení, zpomalí změny."}
+    explanation:
+      en: "Index what is searched often, not everything."
+      cs: "Indexuj to, co se často hledá, ne všechno."
+
+  - id: btree-quiz-leaf
+    type: quiz
+    question:
+      en: "What does an entry in a leaf of a B-tree index (on a heap table) contain?"
+      cs: "Co obsahuje položka v listu B-stromového indexu (nad haldou)?"
+    multiple: false
+    options:
+      - text: {en: "The key value and the address of the row (ROWID)", cs: "Hodnotu klíče a adresu řádku (ROWID)"}
+        correct: true
+        why: {en: "Plus a header and the length of the key (slide 10).", cs: "Plus hlavičku a délku klíče (slide 10)."}
+      - text: {en: "The whole row", cs: "Celý řádek"}
+        why: {en: "That is an index-organized table (IOT).", cs: "To je tabulka organizovaná indexem (IOT)."}
+      - text: {en: "Only the key value", cs: "Jen hodnotu klíče"}
+        why: {en: "Then the database would not know where the row is.", cs: "Pak by databáze nevěděla, kde řádek je."}
+    explanation:
+      en: "Index → ROWID → block of the table."
+      cs: "Index → ROWID → blok tabulky."

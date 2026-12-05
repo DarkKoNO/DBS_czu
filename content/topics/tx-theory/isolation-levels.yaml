@@ -1,0 +1,330 @@
+id: isolation-levels
+group: tx-theory
+title: {en: "Anomalies and isolation levels", cs: "Anomálie a úrovně izolace"}
+lecture: "Lecture 10, slides 13–16"
+dataset: transactions
+tables: [tx_account, tx_flight, tx_booking]
+
+overview:
+  what:
+    en: "When transactions run concurrently, they can see each other's work in unwanted ways – the **anomalies**: dirty read, non-repeatable (inconsistent) read, phantom and lost update. The **isolation level** says which anomalies the database allows: from READ UNCOMMITTED (almost all) to SERIALIZABLE (none)."
+    cs: "Když transakce běží souběžně, mohou vidět práci ostatních nežádoucím způsobem – to jsou **anomálie**: špinavé čtení, neopakovatelné (nekonzistentní) čtení, fantom a ztráta aktualizace. **Úroveň izolace** říká, které anomálie databáze připustí: od READ UNCOMMITTED (skoro všechny) po SERIALIZABLE (žádnou)."
+  why:
+    en: "Full isolation costs performance: more locks, more waiting, more transactions that must be repeated. So databases let you choose: a report that only counts rows can live with less isolation than a booking system."
+    cs: "Plná izolace stojí výkon: víc zámků, víc čekání, víc transakcí, které se musí opakovat. Databáze proto nechávají volbu: přehled, který jen počítá řádky, vystačí s menší izolací než rezervační systém."
+  when:
+    en: "When you write an application with several users (and in the exam: which anomaly can happen at which level?). The theory of correct schedules is on [Schedules](/topic/schedules), the mechanism behind the levels on [Locking](/topic/locking)."
+    cs: "Když píšeš aplikaci pro víc uživatelů (a v písemce: která anomálie může nastat na které úrovni?). Teorie správných rozvrhů je na stránce [Rozvrhy](/topic/schedules), mechanismus za úrovněmi na stránce [Zamykání](/topic/locking)."
+
+theory:
+  en: |
+    ### The anomalies
+
+    | anomaly | what happens | schedule |
+    |---|---|---|
+    | **lost update** | two transactions read the same value and both write; one change is lost | r₁(x) r₂(x) w₁(x) w₂(x) |
+    | **dirty read** | T₂ reads data that T₁ has changed but not committed; T₁ is then rolled back | w₁(x) r₂(x) a₁ |
+    | **non-repeatable read** (inconsistent read) | T₁ reads a row, T₂ **changes** it and commits, T₁ reads it again and gets a different value | r₁(x) w₂(x) c₂ r₁(x) |
+    | **phantom** | T₁ reads rows meeting a condition, T₂ **inserts or deletes** a row meeting it and commits, T₁ repeats the query and gets a different **set** of rows | r₁(P) w₂(y ∈ P) c₂ r₁(P) |
+
+    The difference between the last two: in a non-repeatable read an existing row has a different value; in a phantom a row appeared (or disappeared). Locking the rows you have read stops the first, but not the second – the new row did not exist when you locked.
+
+    ### Isolation levels (SQL standard)
+
+    | level | | dirty read | non-repeatable read | phantom |
+    |---|---|---|---|---|
+    | 0 | **READ UNCOMMITTED** | possible | possible | possible |
+    | 1 | **READ COMMITTED** | – | possible | possible |
+    | 2 | **REPEATABLE READ** | – | – | possible |
+    | 3 | **SERIALIZABLE** | – | – | – |
+
+    SERIALIZABLE guarantees that the result is the same as some serial schedule – no anomaly at all, including the lost update.
+
+    ```sql
+    -- PostgreSQL: at the beginning of the transaction
+    BEGIN;
+    SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+    …
+    COMMIT;
+
+    -- Oracle
+    SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+    ```
+
+    ### Real databases
+
+    | database | default | what is available |
+    |---|---|---|
+    | **PostgreSQL** | READ COMMITTED | READ UNCOMMITTED behaves as READ COMMITTED (no dirty reads ever); REPEATABLE READ works with a snapshot and prevents phantoms too; SERIALIZABLE detects dangerous patterns and aborts one transaction (*could not serialize access*) |
+    | **Oracle** | READ COMMITTED | READ COMMITTED, SERIALIZABLE and READ ONLY; no READ UNCOMMITTED – readers see the last committed version (read consistency via undo) |
+    | **SQLite** | SERIALIZABLE | writing locks the whole database; a reader holds a shared lock until the end of its transaction, so a writer must wait – no anomaly can occur (the examples below) |
+
+    PostgreSQL and Oracle use **multiversion concurrency control (MVCC)**: a writer does not block readers – the readers see the old committed version of the row. That is why a reader at READ COMMITTED sees a new value after another transaction commits (non-repeatable read), but never an uncommitted one.
+  cs: |
+    ### Anomálie
+
+    | anomálie | co se stane | rozvrh |
+    |---|---|---|
+    | **ztráta aktualizace** (*lost update*) | dvě transakce přečtou stejnou hodnotu a obě zapíšou; jedna změna se ztratí | r₁(x) r₂(x) w₁(x) w₂(x) |
+    | **špinavé čtení** (*dirty read*) | T₂ čte data, která T₁ změnila, ale nepotvrdila; T₁ se pak vrátí | w₁(x) r₂(x) a₁ |
+    | **neopakovatelné čtení** (*non-repeatable read*, ve slidech *inconsistent read*) | T₁ přečte řádek, T₂ ho **změní** a potvrdí, T₁ ho přečte znovu a dostane jinou hodnotu | r₁(x) w₂(x) c₂ r₁(x) |
+    | **fantom** (*phantom*) | T₁ čte řádky splňující podmínku, T₂ **vloží nebo smaže** řádek, který ji splňuje, a potvrdí, T₁ dotaz zopakuje a dostane jinou **množinu** řádků | r₁(P) w₂(y ∈ P) c₂ r₁(P) |
+
+    Rozdíl mezi posledními dvěma: u neopakovatelného čtení má existující řádek jinou hodnotu; u fantomu se řádek objevil (nebo zmizel). Zamknutí přečtených řádků zastaví první, ale ne druhé – nový řádek v době zamykání neexistoval.
+
+    ### Úrovně izolace (standard SQL)
+
+    | úroveň | | špinavé čtení | neopakovatelné čtení | fantom |
+    |---|---|---|---|---|
+    | 0 | **READ UNCOMMITTED** | může nastat | může nastat | může nastat |
+    | 1 | **READ COMMITTED** | – | může nastat | může nastat |
+    | 2 | **REPEATABLE READ** | – | – | může nastat |
+    | 3 | **SERIALIZABLE** | – | – | – |
+
+    SERIALIZABLE zaručí, že výsledek je stejný jako u některého sériového rozvrhu – žádná anomálie, včetně ztráty aktualizace.
+
+    ```sql
+    -- PostgreSQL: na začátku transakce
+    BEGIN;
+    SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+    …
+    COMMIT;
+
+    -- Oracle
+    SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+    ```
+
+    ### Skutečné databáze
+
+    | databáze | výchozí | co je k dispozici |
+    |---|---|---|
+    | **PostgreSQL** | READ COMMITTED | READ UNCOMMITTED se chová jako READ COMMITTED (špinavé čtení nikdy); REPEATABLE READ pracuje se snímkem dat a zabrání i fantomům; SERIALIZABLE rozpozná nebezpečné vzory a jednu transakci zruší (*could not serialize access*) |
+    | **Oracle** | READ COMMITTED | READ COMMITTED, SERIALIZABLE a READ ONLY; READ UNCOMMITTED nemá – čtenáři vidí poslední potvrzenou verzi (konzistence čtení přes undo) |
+    | **SQLite** | SERIALIZABLE | zápis zamyká celou databázi; čtenář drží sdílený zámek do konce své transakce, takže zapisující musí čekat – žádná anomálie nenastane (příklady níže) |
+
+    PostgreSQL a Oracle používají **víceverzové řízení souběhu** (MVCC, *multiversion concurrency control*): zapisující neblokuje čtenáře – čtenáři vidí starou potvrzenou verzi řádku. Proto čtenář na úrovni READ COMMITTED uvidí po potvrzení jiné transakce novou hodnotu (neopakovatelné čtení), ale nikdy nepotvrzenou.
+
+boxes:
+  - type: remember
+    title: {en: "The staircase", cs: "Schody"}
+    text:
+      en: "Each level removes one more anomaly: READ COMMITTED – no dirty read; REPEATABLE READ – also no non-repeatable read; SERIALIZABLE – also no phantom."
+      cs: "Každá úroveň odstraní o jednu anomálii víc: READ COMMITTED – bez špinavého čtení; REPEATABLE READ – navíc bez neopakovatelného čtení; SERIALIZABLE – navíc bez fantomu."
+  - type: warning
+    title: {en: "The standard sets a minimum", cs: "Standard určuje minimum"}
+    text:
+      en: "The table says which anomalies a level **must prevent**. A database may prevent more (PostgreSQL's REPEATABLE READ prevents phantoms, SQLite is always serializable). Never rely on an anomaly happening."
+      cs: "Tabulka říká, kterým anomáliím úroveň **musí zabránit**. Databáze smí zabránit víc (REPEATABLE READ v PostgreSQL zabrání fantomům, SQLite je vždy serializovatelné). Nikdy nespoléhej na to, že anomálie nastane."
+  - type: engine
+    engine: sqlite
+    text:
+      en: "The two-session examples on this page run in SQLite. SQLite is serializable, so instead of an anomaly you see a session that has to wait (*database is locked*). The boxes at the examples say what PostgreSQL at its default READ COMMITTED would show."
+      cs: "Příklady se dvěma relacemi na této stránce běží v SQLite. SQLite je serializovatelné, takže místo anomálie uvidíš relaci, která musí čekat (*database is locked*). Boxy u příkladů říkají, co by ukázal PostgreSQL na výchozí úrovni READ COMMITTED."
+
+examples:
+  - id: iso-no-dirty-read
+    doc_check: false
+    title: {en: "Dirty read does not happen", cs: "Špinavé čtení nenastane"}
+    task:
+      en: "Session A takes 300 from Novák but does not commit. Session B reads Novák's balance."
+      cs: "Relace A vezme Novákovi 300 Kč, ale nepotvrdí. Relace B přečte Novákův zůstatek."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "T₁ starts", cs: "T₁ začíná"}
+      - session: A
+        sql: UPDATE tx_account SET balance = balance - 300 WHERE account_no = 1;
+        note: {en: "w₁(x): 700, not committed", cs: "w₁(x): 700, nepotvrzeno"}
+      - session: B
+        sql: SELECT owner, balance FROM tx_account WHERE account_no = 1;
+        note: {en: "B reads the last **committed** value 1000, not 700", cs: "B čte poslední **potvrzenou** hodnotu 1000, ne 700"}
+      - session: A
+        sql: ROLLBACK;
+        note: {en: "T₁ is cancelled – 700 never existed officially", cs: "T₁ se zruší – 700 oficiálně nikdy neexistovalo"}
+    after:
+      en: "Had B read 700 and used it (for example to refuse a loan), it would have acted on data that never existed. That is the dirty read; no level from READ COMMITTED up allows it."
+      cs: "Kdyby B přečetla 700 a použila to (třeba k zamítnutí úvěru), jednala by podle dat, která nikdy neexistovala. To je špinavé čtení; žádná úroveň od READ COMMITTED výš ho nedovolí."
+    boxes:
+      - type: engine
+        engine: postgres
+        text:
+          en: "PostgreSQL and Oracle behave the same here: B sees 1000 (the old committed version of the row)."
+          cs: "PostgreSQL i Oracle se tu chovají stejně: B vidí 1000 (starou potvrzenou verzi řádku)."
+
+  - id: iso-repeatable
+    doc_check: false
+    title: {en: "Non-repeatable read: SQLite prevents it", cs: "Neopakovatelné čtení: SQLite mu zabrání"}
+    task:
+      en: "Session A reads the free seats of OK100 twice in one transaction. Between the reads, session B wants to change them."
+      cs: "Relace A přečte volná místa letu OK100 dvakrát v jedné transakci. Mezi čteními je chce relace B změnit."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "T₁ starts", cs: "T₁ začíná"}
+      - session: A
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "r₁(x) = 80", cs: "r₁(x) = 80"}
+      - session: B
+        sql: UPDATE tx_flight SET free_seats = 70 WHERE flight_no = 'OK100';
+        expect_error: true
+        note: {en: "B must wait: A still holds its shared (read) lock", cs: "B musí čekat: A stále drží sdílený (čtecí) zámek"}
+      - session: A
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "r₁(x) = 80 again – the read is repeatable", cs: "r₁(x) = 80 znovu – čtení je opakovatelné"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "T₁ ends and releases its lock", cs: "T₁ skončí a uvolní zámek"}
+      - session: B
+        sql: UPDATE tx_flight SET free_seats = 70 WHERE flight_no = 'OK100';
+        note: {en: "now B's change goes through", cs: "teď změna B projde"}
+    boxes:
+      - type: engine
+        engine: postgres
+        text:
+          en: "PostgreSQL at READ COMMITTED: step 3 goes through at once (readers do not block writers) and if B commits, A's second SELECT returns **70** – a non-repeatable read. At REPEATABLE READ A would see 80 both times (its snapshot from the first query)."
+          cs: "PostgreSQL na úrovni READ COMMITTED: krok 3 projde hned (čtenáři neblokují zapisující), a když B potvrdí, druhý SELECT relace A vrátí **70** – neopakovatelné čtení. Na úrovni REPEATABLE READ by A viděla obakrát 80 (svůj snímek z prvního dotazu)."
+
+  - id: iso-phantom
+    doc_check: false
+    title: {en: "Phantom: a new row", cs: "Fantom: nový řádek"}
+    task:
+      en: "Session A counts the bookings of OK200 twice. In between, session B wants to add a booking."
+      cs: "Relace A dvakrát spočítá rezervace letu OK200. Mezi tím chce relace B přidat rezervaci."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "T₁ starts", cs: "T₁ začíná"}
+      - session: A
+        sql: SELECT COUNT(*) AS bookings FROM tx_booking WHERE flight_no = 'OK200';
+        note: {en: "2 bookings", cs: "2 rezervace"}
+      - session: B
+        sql: INSERT INTO tx_booking VALUES (4, 'OK200', 'Dvořák');
+        expect_error: true
+        note: {en: "the new row would be a phantom for A – B has to wait", cs: "nový řádek by byl pro A fantom – B musí čekat"}
+      - session: A
+        sql: SELECT COUNT(*) AS bookings FROM tx_booking WHERE flight_no = 'OK200';
+        note: {en: "still 2 – no phantom", cs: "stále 2 – žádný fantom"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "T₁ ends", cs: "T₁ končí"}
+    boxes:
+      - type: engine
+        engine: postgres
+        text:
+          en: "PostgreSQL at READ COMMITTED: B inserts at once and after B's COMMIT A counts **3** – a phantom. REPEATABLE READ and SERIALIZABLE in PostgreSQL would show 2 (the snapshot)."
+          cs: "PostgreSQL na úrovni READ COMMITTED: B vloží hned a po jejím COMMIT napočítá A **3** – fantom. REPEATABLE READ i SERIALIZABLE v PostgreSQL by ukázaly 2 (snímek)."
+
+exercises:
+  - id: iso-quiz-levels
+    type: quiz
+    question:
+      en: "Which anomalies are possible at the level READ COMMITTED (according to the SQL standard)?"
+      cs: "Které anomálie mohou nastat na úrovni READ COMMITTED (podle standardu SQL)?"
+    options:
+      - text: {en: "non-repeatable read", cs: "neopakovatelné čtení"}
+        correct: true
+        why: {en: "Another transaction may change and commit a row between two reads.", cs: "Jiná transakce smí mezi dvěma čteními řádek změnit a potvrdit."}
+      - text: {en: "phantom", cs: "fantom"}
+        correct: true
+        why: {en: "New rows may appear.", cs: "Mohou se objevit nové řádky."}
+      - text: {en: "dirty read", cs: "špinavé čtení"}
+        why: {en: "Exactly this READ COMMITTED prevents – it reads only committed data.", cs: "Přesně tomu READ COMMITTED brání – čte jen potvrzená data."}
+    explanation:
+      en: "Level 1 removes only the dirty read."
+      cs: "Úroveň 1 odstraní jen špinavé čtení."
+
+  - id: iso-quiz-which
+    type: quiz
+    question:
+      en: "T₁ lists the passengers of OK200 twice; in between T₂ inserts a new passenger and commits. T₁'s second list is longer. Which anomaly is it?"
+      cs: "T₁ dvakrát vypíše cestující letu OK200; mezi tím T₂ vloží nového cestujícího a potvrdí. Druhý výpis T₁ je delší. O kterou anomálii jde?"
+    multiple: false
+    options:
+      - text: {en: "phantom", cs: "fantom"}
+        correct: true
+        why: {en: "A new row meeting the condition appeared.", cs: "Objevil se nový řádek splňující podmínku."}
+      - text: {en: "non-repeatable read", cs: "neopakovatelné čtení"}
+        why: {en: "That would be a changed value of a row T₁ already read.", cs: "To by byla změněná hodnota řádku, který T₁ už četla."}
+      - text: {en: "dirty read", cs: "špinavé čtení"}
+        why: {en: "T₂ committed, so the data is not dirty.", cs: "T₂ potvrdila, data tedy nejsou špinavá."}
+      - text: {en: "lost update", cs: "ztráta aktualizace"}
+        why: {en: "Nothing was overwritten.", cs: "Nic se nepřepsalo."}
+    explanation:
+      en: "Insert or delete of rows = phantom; change of a row = non-repeatable read."
+      cs: "Vložení nebo smazání řádků = fantom; změna řádku = neopakovatelné čtení."
+
+  - id: iso-quiz-lowest
+    type: quiz
+    question:
+      en: "What is the lowest isolation level at which T₁ is guaranteed to read the same value of a row twice (but new rows may still appear)?"
+      cs: "Jaká je nejnižší úroveň izolace, při které má T₁ zaručeno, že dvakrát přečte stejnou hodnotu řádku (ale nové řádky se ještě objevit mohou)?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "READ UNCOMMITTED", cs: "READ UNCOMMITTED"}
+        why: {en: "Allows all three anomalies.", cs: "Připouští všechny tři anomálie."}
+      - text: {en: "READ COMMITTED", cs: "READ COMMITTED"}
+        why: {en: "Still allows the non-repeatable read.", cs: "Stále připouští neopakovatelné čtení."}
+      - text: {en: "REPEATABLE READ", cs: "REPEATABLE READ"}
+        correct: true
+        why: {en: "Exactly what the name says; phantoms are still allowed.", cs: "Přesně to, co říká název; fantomy jsou stále možné."}
+      - text: {en: "SERIALIZABLE", cs: "SERIALIZABLE"}
+        why: {en: "Guarantees it too, but it is not the lowest such level.", cs: "Zaručí to také, ale není to nejnižší taková úroveň."}
+    explanation:
+      en: "Level 2 = REPEATABLE READ."
+      cs: "Úroveň 2 = REPEATABLE READ."
+
+  - id: iso-quiz-default
+    type: quiz
+    question:
+      en: "What is the default isolation level of PostgreSQL and Oracle?"
+      cs: "Jaká je výchozí úroveň izolace v PostgreSQL a Oracle?"
+    multiple: false
+    options:
+      - text: {en: "READ COMMITTED", cs: "READ COMMITTED"}
+        correct: true
+        why: {en: "Both: readers see the last committed version of each row.", cs: "V obou: čtenáři vidí poslední potvrzenou verzi každého řádku."}
+      - text: {en: "SERIALIZABLE", cs: "SERIALIZABLE"}
+        why: {en: "Available, but must be set explicitly (SQLite is serializable by default).", cs: "K dispozici, ale musí se nastavit (SQLite je serializovatelné ve výchozím stavu)."}
+      - text: {en: "READ UNCOMMITTED", cs: "READ UNCOMMITTED"}
+        why: {en: "Oracle does not have it at all and PostgreSQL treats it as READ COMMITTED.", cs: "Oracle ji vůbec nemá a PostgreSQL ji bere jako READ COMMITTED."}
+    explanation:
+      en: "So in practice non-repeatable reads and phantoms can happen unless you raise the level."
+      cs: "V praxi tedy neopakovatelné čtení a fantomy nastat mohou, pokud úroveň nezvýšíš."
+
+  - id: iso-quiz-cost
+    type: quiz
+    question:
+      en: "Why do databases not run everything at SERIALIZABLE?"
+      cs: "Proč databáze nespouštějí všechno na úrovni SERIALIZABLE?"
+    multiple: false
+    options:
+      - text: {en: "It reduces concurrency: more waiting for locks or more transactions aborted and repeated", cs: "Snižuje souběh: víc čekání na zámky nebo víc zrušených a opakovaných transakcí"}
+        correct: true
+        why: {en: "Isolation is paid for by performance.", cs: "Izolace se platí výkonem."}
+      - text: {en: "SERIALIZABLE gives wrong results in some cases", cs: "SERIALIZABLE v některých případech dává špatné výsledky"}
+        why: {en: "It gives the most correct results; it only costs more.", cs: "Dává nejsprávnější výsledky; jen víc stojí."}
+      - text: {en: "It is not part of the SQL standard", cs: "Není součástí standardu SQL"}
+        why: {en: "It is – level 3 of the standard.", cs: "Je – úroveň 3 standardu."}
+    explanation:
+      en: "The application chooses the lowest level whose anomalies it can tolerate."
+      cs: "Aplikace volí nejnižší úroveň, jejíž anomálie snese."
+
+  - id: iso-quiz-dirty
+    type: quiz
+    question:
+      en: "At which level can a transaction read data that another transaction has not committed yet?"
+      cs: "Na které úrovni smí transakce číst data, která jiná transakce ještě nepotvrdila?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "READ UNCOMMITTED", cs: "READ UNCOMMITTED"}
+        correct: true
+        why: {en: "Level 0 – the name says it.", cs: "Úroveň 0 – říká to název."}
+      - text: {en: "READ COMMITTED", cs: "READ COMMITTED"}
+        why: {en: "Reads only committed data.", cs: "Čte jen potvrzená data."}
+      - text: {en: "REPEATABLE READ", cs: "REPEATABLE READ"}
+        why: {en: "Higher than READ COMMITTED, so no.", cs: "Vyšší než READ COMMITTED, tedy ne."}
+    explanation:
+      en: "That is the dirty read; only level 0 allows it (and PostgreSQL / Oracle do not offer it at all)."
+      cs: "To je špinavé čtení; připouští ho jen úroveň 0 (a PostgreSQL / Oracle ho nenabízejí vůbec)."

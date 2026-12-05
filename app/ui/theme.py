@@ -23,6 +23,9 @@ body.body--dark .content-col h1 { color: #cfe3f7; }
 .st-md code, .tw-window code { background: rgba(127,127,127,.13); color: #7B2C00; padding: 0 .25em; border-radius: 3px;
   font-family: Consolas, 'Courier New', monospace; font-size: .93em; }
 body.body--dark .st-md code { color: #f0a070; }
+.st-md pre { line-height: 1.2; overflow-x: auto; margin: .5em 0; padding: .5em .7em;
+  background: rgba(127,127,127,.08); border-radius: 4px; }
+.st-md pre code { background: none; padding: 0; display: block; font-size: .9em; }
 .st-md table { border-collapse: collapse; margin: .6em 0; font-size: .93em; }
 .st-md th { background: var(--head); color: #fff; text-align: left; padding: 4px 10px; font-weight: 600; }
 .st-md td { border: 1px solid #A6A6A6; padding: 3px 10px; vertical-align: top; }
@@ -68,7 +71,8 @@ body.body--dark pre.sql-error { background: #3a1d1d; color: #ff9a9a; border-colo
 body.body--dark .hl-mark .sq-k { color: #0033B3; } body.body--dark .hl-mark .sq-s { color: #A31515; }
 body.body--dark .hl-mark .sq-c { color: #2E7D32; } body.body--dark .hl-mark .sq-n { color: #B85C00; }
 body.body--dark .hl-mark .sq-q { color: #6A1B9A; }
-body.body--dark [class^="hl-"] td, body.body--dark td[class^="hl-"], body.body--dark tr[class^="hl-"] td { color: #111; }
+body.body--dark [class^="hl-"] td, body.body--dark td[class^="hl-"], body.body--dark td[class*=" hl-"],
+body.body--dark tr[class^="hl-"] td { color: #111; }
 
 /* result tables */
 .rt-wrap { overflow-x: auto; max-width: 100%; }

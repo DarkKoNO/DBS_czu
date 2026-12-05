@@ -37,8 +37,8 @@ text jako `RA/MidTermTest.pptx`.
 | Lab 7 | DDL z Data Modeleru, připojení k PostgreSQL, klienti, Mockaroo, záloha | odstavec v `er-to-relational` (praktické rady: rezervovaná slova, krátké názvy klíčů) | **hotovo (fáze 5)** |
 | Lecture 9 Normalization | návrh schématu, kvalita, FZ, odvozování (Armstrong), uzávěr, klíč, 1NF–BCNF, 4NF | `functional-dependencies`, `closure-keys`, `normal-forms`, `decomposition`, `normalization-practice` | hotovo (fáze 6) |
 | Lab 8 | 1NF–3NF na příkladech, Task 1 a 2 (klíče, uzávěr, 3NF) | totéž | hotovo (fáze 6) |
-| Lecture 10 Transactions | požadavky, transakce, hranice, stavový diagram, ACID, žurnál, obnova, checkpoint, rozvrh, ztráta aktualizace, dirty read, úrovně izolace, zamykání, legální rozvrh, deadlock, 2PL, striktní 2PL | `acid`, `schedules`, `locking`, `recovery` (+ návrh `isolation-levels`) | chybí (fáze 7) |
-| Lecture 11 Physical view | úrovně pohledu, fyzická a logická struktura Oracle, 2/vícevrstvá architektura, heap, IOT, cluster, ROWID, B-strom, B*-strom, bitmapový index, zpracování SQL (parse/bind/execute/fetch), OLTP × DSS, optimalizace | **v menu není** – návrh nové skupiny (fáze 8) | chybí (fáze 8) |
+| Lecture 10 Transactions | požadavky, transakce, hranice, stavový diagram, ACID, žurnál, obnova, checkpoint, rozvrh, ztráta aktualizace, dirty read, úrovně izolace, zamykání, legální rozvrh, deadlock, 2PL, striktní 2PL | `acid`, `schedules`, `isolation-levels`, `locking`, `recovery` | hotovo (fáze 7) |
+| Lecture 11 Physical view | úrovně pohledu, fyzická a logická struktura Oracle, 2/vícevrstvá architektura, heap, IOT, cluster, ROWID, B-strom, B*-strom, bitmapový index, zpracování SQL (parse/bind/execute/fetch), OLTP × DSS, optimalizace | skupina *Fyzická vrstva*: `physical-storage`, `index-btree`, `index-bitmap`, `query-processing` | hotovo (fáze 8) |
 | BIE-DBS Cookbook | seznam přednášek a labů, struktura zkoušky, body | `how-to-use` (případně odstavec o zkoušce) | stačí odkaz |
 
 Struktura zkoušky (Cookbook, slide 5–6) potvrzuje, že teorie se zkouší z: konceptuální modelování,
@@ -127,7 +127,7 @@ Společné pro všechny fáze:
   (uzávěr, hledání klíčů a test NF jsou krátké funkce v Pythonu), vysvětlení krok po kroku jako na stránce
   `closure-keys`. Teď to suplují kvízy s vypočtenými odpověďmi.
 
-### Fáze 7 – transakce
+### Fáze 7 – transakce (hotovo 5. 12. 2026)
 - `acid`, `schedules`, `locking`, `recovery` (L10 celá) a návrh nové stránky `isolation-levels`
   (anomálie a úrovně izolace, L10 slide 13–16; nechat schválit): stavový diagram transakce, ACID,
   rozvrh, sériový / uspořádatelný rozvrh, konflikty, ztráta aktualizace, dirty read, neopakovatelné čtení,
@@ -135,7 +135,7 @@ Společné pro všechny fáze:
   2PL, deadlock, žurnál, checkpoint, obnova (REDO/UNDO). Využij konzoli dvou relací ze stránek TCL
   (`steps`) pro ukázky anomálií.
 
-### Fáze 8 – fyzická vrstva a závěr
+### Fáze 8 – fyzická vrstva a závěr (hotovo 5. 12. 2026)
 - **Nová skupina „Fyzická vrstva“** v Pokročilé DBS (navrhni položky a nech schválit), např.
   `physical-storage` (bloky, ROWID, heap, IOT, cluster), `index-btree` (B-strom, B*-strom, kdy pomáhá),
   `index-bitmap` (bitmapový index, B-strom × bitmap, OLTP × DSS), `query-processing` (parse / bind / execute /
@@ -263,4 +263,22 @@ Lab 8 (fáze 6):
 - Slide 5: „Calculate transitive closure for values FC+“ – nejasné zadání (míněn uzávěr množiny atributů, ne
   tranzitivní uzávěr F).
 
-Lecture 10 a další: doplní další fáze.
+Lecture 10 (fáze 7):
+- Slide 8: překlep „ABorted“ ve stavovém diagramu.
+- Slide 14: nadpis rámečku „Chyba transakce“ je česky v anglické prezentaci.
+- Slide 16: překlepy „uncommited“, „commited“.
+- Slide 16: „inconsistent read“ – SQL standard a literatura používají „non-repeatable read“ (neopakovatelné čtení);
+  v aplikaci jsou oba názvy.
+- Slide 20: „organizable“ má být „serializable“ (uspořádatelný).
+- Slide 20: „Precedent graph“ má být „precedence graph“ (precedenční graf).
+- Slide 20: slide naznačuje, že stačí upravit T13 na dvoufázovou; ani T14 ale není dvoufázová a věta o 2PL platí,
+  jen když jsou dvoufázové **všechny** transakce rozvrhu. V aplikaci rozebráno na stránce `locking`.
+
+Lecture 11 (fáze 8):
+- Slide 18: definice B-stromu řádu m je chybná: „listy a kořen mají aspoň ⌈m/2⌉ potomků“ (listy potomky nemají,
+  kořen jich má aspoň 2, ⌈m/2⌉ platí pro ostatní vnitřní uzly). V aplikaci je definice opravená.
+- Slide 18: indexy klíčů nesedí (k0 × k1) a podmínky pro podstromy jsou zkomolené.
+- Slide 18: jazykové chyby: české „jek“, „ascending order according to the key u“.
+- Slide 8 × slide 12: ROK_VYROBY je jednou datum (01.01.2005), jinde rok (2001–2004); v aplikaci je to rok.
+- Slide 20: „access to a date“ má být „access to data“.
+- Slide 21: poslední odrážka je zkomolená (nedává smysl).

@@ -1,0 +1,6 @@
+# Database of the physical-layer pages (Lecture 11): a bigger table for indexes and query plans.
+order: 5
+title: {en: Physical storage, cs: Fyzické uložení}
+description:
+  en: "Titles and their copies from Lecture 11 (Titul, Kopie) with 5000 generated titles, so that indexes and query plans make sense; 2 tables, prefix ph_."
+  cs: "Tituly a jejich kopie z Lecture 11 (Titul, Kopie) s 5000 vygenerovanými tituly, aby indexy a plány dotazů dávaly smysl; 2 tabulky, předpona ph_."

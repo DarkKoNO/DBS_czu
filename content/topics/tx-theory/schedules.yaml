@@ -1,0 +1,374 @@
+id: schedules
+group: tx-theory
+title: {en: "Schedules and serializability", cs: "Rozvrhy a uspořádatelnost"}
+lecture: "Lecture 10, slides 12–14, 20"
+dataset: transactions
+tables: [tx_flight]
+
+overview:
+  what:
+    en: "A **schedule** is the order in which the operations of several concurrent transactions are actually executed. A schedule is **serializable** if it has the same effect as some **serial** schedule – one where the transactions run one after another."
+    cs: "**Rozvrh** (*schedule*) je pořadí, ve kterém se operace několika souběžných transakcí skutečně provedou. Rozvrh je **uspořádatelný** (serializovatelný, *serializable*), pokud má stejný účinek jako nějaký **sériový** rozvrh – takový, kde transakce běží jedna po druhé."
+  why:
+    en: "Running transactions one after another is always correct, but slow – the database would serve one user at a time. Interleaving is fast, but some interleavings give wrong results (the lost update: 5 reservations cancelled and 4 added, yet the result is 84 instead of 79). Serializability is the criterion that separates the good interleavings from the bad ones."
+    cs: "Spouštět transakce jednu po druhé je vždy správně, ale pomalé – databáze by obsluhovala jednoho uživatele naráz. Prokládání je rychlé, ale některá prokládání dávají špatný výsledek (ztráta aktualizace: 5 rezervací se zruší a 4 přidají, a přesto vyjde 84 místo 79). Uspořádatelnost je kritérium, které odliší dobrá prokládání od špatných."
+  when:
+    en: "In the exam (is this schedule serializable? draw the precedence graph) and whenever you think about what two users can do to each other. How the database enforces serializability is on the pages [Locking](/topic/locking) and [Isolation levels](/topic/isolation-levels)."
+    cs: "V písemce (je tento rozvrh uspořádatelný? nakresli precedenční graf) a kdykoli přemýšlíš, co si mohou dva uživatelé navzájem udělat. Jak databáze uspořádatelnost vynucuje, je na stránkách [Zamykání](/topic/locking) a [Úrovně izolace](/topic/isolation-levels)."
+
+theory:
+  en: |
+    ### Interleaving, schedule, scheduler
+
+    Transactions T₁ = {T₁₁ … T₁ₙ} and T₂ = {T₂₁ … T₂ₘ} consist of operations. They can run:
+
+    1. T₁ completely, then T₂ (serial);
+    2. T₂ completely, then T₁ (serial);
+    3. **interleaved**: T₂₁, T₁₁, …, T₂ₖ, …, T₁ₗ …
+
+    The order of the operations of several transactions in time is the **schedule**; creating it (maximizing parallelism while keeping the result correct) is the task of the **scheduler**.
+
+    **Notation.** `r₁(x)` = T₁ reads x, `w₁(x)` = T₁ writes x, `c₁` = commit, `a₁` = abort (rollback). The calculation inside the transaction (`x := x − 5`) is not written – the database only sees reads and writes.
+
+    ### Serial and serializable schedule
+
+    | schedule | definition | correct? |
+    |---|---|---|
+    | **serial** | the transactions run one after another, no interleaving | always (each transaction alone is correct) |
+    | **serializable** | interleaved, but with the same effect as some serial schedule | yes |
+    | non-serializable | no serial schedule gives the same result | may be wrong (lost update, inconsistent data) |
+
+    With n transactions there are n! serial schedules; any one of them is fine – the database does not promise *which* order.
+
+    ### Conflicting operations
+
+    Two operations are in **conflict** if they belong to **different** transactions, work with the **same** object and **at least one of them is a write**:
+
+    | pair | conflict? | why the order matters |
+    |---|---|---|
+    | r₁(x), r₂(x) | no | two reads do not influence each other |
+    | r₁(x), w₂(x) | **yes** (RW) | T₁ reads the value before or after T₂'s change |
+    | w₁(x), r₂(x) | **yes** (WR) | T₂ reads T₁'s value or the old one |
+    | w₁(x), w₂(x) | **yes** (WW) | the last write remains |
+    | r₁(x), w₂(y) | no | different objects |
+
+    Non-conflicting neighbouring operations can be swapped without changing the result. If swapping turns the schedule into a serial one, it is (**conflict-**)serializable.
+
+    ### Precedence graph – the test
+
+    1. A node for each transaction.
+    2. An edge **Tᵢ → Tⱼ** whenever an operation of Tᵢ is in conflict with a **later** operation of Tⱼ (Tᵢ must be "before" Tⱼ).
+    3. **No cycle ⇒ the schedule is serializable**; the equivalent serial order is the order of the graph (topological order). **A cycle ⇒ not serializable.**
+
+    **Example 1 – lost update** (Lecture 10, slide 13; x = free seats = 80):
+
+    | step | T₁ (cancels 5) | T₂ (adds 4) | x in the DB |
+    |---|---|---|---|
+    | 1 | r₁(x) → 80 | | 80 |
+    | 2 | | r₂(x) → 80 | 80 |
+    | 3 | w₁(x) ← 75 | | 75 |
+    | 4 | | w₂(x) ← 84 | **84** |
+
+    Conflicts: r₁(x) before w₂(x) ⇒ T₁ → T₂; r₂(x) before w₁(x) ⇒ T₂ → T₁. **Cycle** ⇒ not serializable. Both serial orders give 79; the schedule gives 84 – T₁'s update is **lost**.
+
+    **Example 2 – serializable interleaving**:
+
+    `r₁(A) w₁(A) r₂(A) w₂(A) r₁(B) w₁(B) r₂(B) w₂(B)`
+
+    All conflicts (on A and on B) go from T₁ to T₂ ⇒ only the edge T₁ → T₂, no cycle ⇒ serializable, equivalent to the serial T₁, T₂. T₂ may work on A while T₁ is already working on B – parallelism without a wrong result.
+
+    **Example 3 – dirty read** (slide 14):
+
+    | step | T₁ | T₂ |
+    |---|---|---|
+    | 1 | r₁(x), w₁(x) ← x − 5 | |
+    | 2 | | r₂(x), w₂(x) ← x + 4 |
+    | 3 | r₁(z) – **T₁ fails**, a₁ | |
+
+    T₂ read the value written by T₁ (WR conflict) and T₁ was rolled back afterwards. T₂ computed with a value that "never existed". If T₂ has already committed, it cannot be repaired; if not, T₂ must be rolled back too (**cascading rollback**). A schedule is **recoverable** if a transaction commits only after all transactions it read from have committed.
+  cs: |
+    ### Prokládání, rozvrh, plánovač
+
+    Transakce T₁ = {T₁₁ … T₁ₙ} a T₂ = {T₂₁ … T₂ₘ} se skládají z operací. Mohou běžet:
+
+    1. nejdřív celá T₁, pak T₂ (sériově);
+    2. nejdřív celá T₂, pak T₁ (sériově);
+    3. **prokládaně**: T₂₁, T₁₁, …, T₂ₖ, …, T₁ₗ …
+
+    Pořadí operací více transakcí v čase je **rozvrh**; jeho vytváření (co největší souběh při zachování správného výsledku) je úkol **plánovače** (*scheduler*).
+
+    **Zápis.** `r₁(x)` = T₁ čte x, `w₁(x)` = T₁ zapisuje x, `c₁` = potvrzení (commit), `a₁` = zrušení (abort, rollback). Výpočet uvnitř transakce (`x := x − 5`) se nepíše – databáze vidí jen čtení a zápisy.
+
+    ### Sériový a uspořádatelný rozvrh
+
+    | rozvrh | definice | správný? |
+    |---|---|---|
+    | **sériový** | transakce běží jedna po druhé, bez prokládání | vždy (každá transakce sama o sobě je správná) |
+    | **uspořádatelný** (serializovatelný) | prokládaný, ale se stejným účinkem jako některý sériový rozvrh | ano |
+    | neuspořádatelný | žádný sériový rozvrh nedá stejný výsledek | může být špatně (ztráta aktualizace, nekonzistentní data) |
+
+    Pro n transakcí existuje n! sériových rozvrhů; vyhovuje kterýkoli z nich – databáze neslibuje, *v jakém* pořadí.
+
+    ### Konfliktní operace
+
+    Dvě operace jsou v **konfliktu**, pokud patří **různým** transakcím, pracují se **stejným** objektem a **aspoň jedna z nich je zápis**:
+
+    | dvojice | konflikt? | proč záleží na pořadí |
+    |---|---|---|
+    | r₁(x), r₂(x) | ne | dvě čtení se neovlivní |
+    | r₁(x), w₂(x) | **ano** (RW) | T₁ přečte hodnotu před změnou T₂, nebo po ní |
+    | w₁(x), r₂(x) | **ano** (WR) | T₂ přečte hodnotu od T₁, nebo starou |
+    | w₁(x), w₂(x) | **ano** (WW) | zůstane poslední zápis |
+    | r₁(x), w₂(y) | ne | různé objekty |
+
+    Sousední nekonfliktní operace lze prohodit beze změny výsledku. Pokud se prohazováním dá rozvrh převést na sériový, je (**konfliktově**) uspořádatelný.
+
+    ### Precedenční graf – test
+
+    1. Uzel za každou transakci.
+    2. Hrana **Tᵢ → Tⱼ**, kdykoli je operace Tᵢ v konfliktu s **pozdější** operací Tⱼ (Tᵢ musí být „před“ Tⱼ).
+    3. **Bez cyklu ⇒ rozvrh je uspořádatelný**; ekvivalentní sériové pořadí je pořadí podle grafu (topologické uspořádání). **Cyklus ⇒ není uspořádatelný.**
+
+    **Příklad 1 – ztráta aktualizace** (Lecture 10, slide 13; x = volná místa = 80):
+
+    | krok | T₁ (ruší 5) | T₂ (přidává 4) | x v DB |
+    |---|---|---|---|
+    | 1 | r₁(x) → 80 | | 80 |
+    | 2 | | r₂(x) → 80 | 80 |
+    | 3 | w₁(x) ← 75 | | 75 |
+    | 4 | | w₂(x) ← 84 | **84** |
+
+    Konflikty: r₁(x) před w₂(x) ⇒ T₁ → T₂; r₂(x) před w₁(x) ⇒ T₂ → T₁. **Cyklus** ⇒ není uspořádatelný. Oba sériové rozvrhy dají 79; tento rozvrh dá 84 – aktualizace T₁ se **ztratila**.
+
+    **Příklad 2 – uspořádatelné prokládání**:
+
+    `r₁(A) w₁(A) r₂(A) w₂(A) r₁(B) w₁(B) r₂(B) w₂(B)`
+
+    Všechny konflikty (na A i na B) vedou od T₁ k T₂ ⇒ jen hrana T₁ → T₂, bez cyklu ⇒ uspořádatelný, ekvivalentní sériovému T₁, T₂. T₂ smí pracovat s A, zatímco T₁ už pracuje s B – souběh bez špatného výsledku.
+
+    **Příklad 3 – špinavé čtení** (slide 14):
+
+    | krok | T₁ | T₂ |
+    |---|---|---|
+    | 1 | r₁(x), w₁(x) ← x − 5 | |
+    | 2 | | r₂(x), w₂(x) ← x + 4 |
+    | 3 | r₁(z) – **T₁ selže**, a₁ | |
+
+    T₂ přečetla hodnotu zapsanou T₁ (konflikt WR) a T₁ se potom vrátila. T₂ počítala s hodnotou, která „nikdy neexistovala“. Pokud už T₂ potvrdila, nejde to napravit; pokud ne, musí se vrátit i T₂ (**kaskádové rušení**, *cascading rollback*). Rozvrh je **zotavitelný** (*recoverable*), pokud transakce potvrdí až poté, co potvrdily všechny transakce, od kterých četla.
+
+boxes:
+  - type: remember
+    title: {en: "The test in three steps", cs: "Test ve třech krocích"}
+    text:
+      en: "1. Find the conflicts: different transactions, same object, at least one write. 2. Draw an edge from the earlier to the later operation's transaction. 3. Cycle = not serializable; no cycle = serializable in the order of the graph."
+      cs: "1. Najdi konflikty: různé transakce, stejný objekt, aspoň jeden zápis. 2. Nakresli hranu od transakce dřívější operace k transakci pozdější. 3. Cyklus = neuspořádatelný; bez cyklu = uspořádatelný v pořadí podle grafu."
+  - type: warning
+    title: {en: "Read–read is never a conflict", cs: "Čtení–čtení nikdy není konflikt"}
+    text:
+      en: "A common exam mistake is drawing an edge for r₁(x) … r₂(x). Two reads can be swapped freely; only pairs with a write count."
+      cs: "Častá chyba v písemce je hrana za r₁(x) … r₂(x). Dvě čtení lze libovolně prohodit; počítají se jen dvojice se zápisem."
+  - type: tip
+    text:
+      en: "The lost update disappears if the change is written as one command: `UPDATE tx_flight SET free_seats = free_seats - 5`. The read and the write are then one atomic operation under a lock – see the second example."
+      cs: "Ztráta aktualizace zmizí, když změnu napíšeš jedním příkazem: `UPDATE tx_flight SET free_seats = free_seats - 5`. Čtení a zápis jsou pak jedna atomická operace pod zámkem – viz druhý příklad."
+
+examples:
+  - id: sch-serial-result
+    doc_check: false
+    title: {en: "The correct result: a serial schedule", cs: "Správný výsledek: sériový rozvrh"}
+    task:
+      en: "Flight OK100 has the value x = 80. T₁ (session A) cancels 5 reservations (x − 5), T₂ (session B) adds 4 (x + 4). Run them one after another."
+      cs: "Let OK100 má hodnotu x = 80. T₁ (relace A) zruší 5 rezervací (x − 5), T₂ (relace B) přidá 4 (x + 4). Spusť je jednu po druhé."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "T₁ starts", cs: "T₁ začíná"}
+      - session: A
+        sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK100';
+        note: {en: "r₁(x), w₁(x): 80 → 75", cs: "r₁(x), w₁(x): 80 → 75"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "T₁ ends", cs: "T₁ končí"}
+      - session: B
+        sql: BEGIN;
+        note: {en: "only now T₂ starts", cs: "teprve teď začíná T₂"}
+      - session: B
+        sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
+        note: {en: "r₂(x), w₂(x): 75 → 79", cs: "r₂(x), w₂(x): 75 → 79"}
+      - session: B
+        sql: COMMIT;
+        note: {en: "T₂ ends", cs: "T₂ končí"}
+      - session: B
+        sql: SELECT flight_no, free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "79 – the correct result (the other order T₂, T₁ gives 79 too)", cs: "79 – správný výsledek (opačné pořadí T₂, T₁ dá také 79)"}
+
+  - id: sch-interleaved
+    doc_check: false
+    title: {en: "Interleaved, but serializable", cs: "Prokládaně, ale uspořádatelně"}
+    task:
+      en: "Both transactions run at the same time; each changes the value with one UPDATE (read and write together)."
+      cs: "Obě transakce běží současně; každá mění hodnotu jedním příkazem UPDATE (čtení a zápis dohromady)."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "T₁ starts", cs: "T₁ začíná"}
+      - session: B
+        sql: BEGIN;
+        note: {en: "T₂ starts at the same time", cs: "T₂ začíná současně"}
+      - session: A
+        sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK100';
+        note: {en: "T₁ writes 75 (and holds a lock)", cs: "T₁ zapíše 75 (a drží zámek)"}
+      - session: B
+        sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
+        expect_error: true
+        note: {en: "T₂ must wait – the scheduler does not allow the conflicting write now", cs: "T₂ musí čekat – plánovač konfliktní zápis teď nepovolí"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "T₁ ends, the lock is released", cs: "T₁ skončí, zámek se uvolní"}
+      - session: B
+        sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
+        note: {en: "T₂ repeats its command and reads the committed 75", cs: "T₂ zopakuje příkaz a přečte potvrzených 75"}
+      - session: B
+        sql: COMMIT;
+        note: {en: "T₂ ends", cs: "T₂ končí"}
+      - session: A
+        sql: SELECT flight_no, free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "79 – the same as the serial schedule T₁, T₂", cs: "79 – stejně jako sériový rozvrh T₁, T₂"}
+    after:
+      en: "The database turned the dangerous interleaving into a serializable one: the conflicting write of T₂ had to wait until T₁ ended. How exactly it does that is on the page [Locking](/topic/locking)."
+      cs: "Databáze z nebezpečného prokládání udělala uspořádatelné: konfliktní zápis T₂ musel počkat, než T₁ skončí. Jak přesně to dělá, je na stránce [Zamykání](/topic/locking)."
+    boxes:
+      - type: engine
+        engine: sqlite
+        text:
+          en: "PostgreSQL would let B **wait** at step 4 and continue automatically after A's COMMIT. SQLite does not wait here – it reports *database is locked* at once and B repeats the command. The result is the same."
+          cs: "PostgreSQL by nechal B v kroku 4 **čekat** a po COMMIT relace A by automaticky pokračoval. SQLite tu nečeká – hned ohlásí *database is locked* a B příkaz zopakuje. Výsledek je stejný."
+
+exercises:
+  - id: sch-ex-booking
+    doc_check: false
+    task:
+      en: "In one transaction book a seat on flight OK200 for passenger Dvořák: insert the booking (booking_id 4) and decrease free_seats of OK200 by 1 – with a single UPDATE that does not need a previous SELECT. Finally show flight_no and free_seats of OK200."
+      cs: "V jedné transakci zarezervuj místo v letu OK200 pro cestujícího Dvořáka: vlož rezervaci (booking_id 4) a sniž free_seats letu OK200 o 1 – jediným příkazem UPDATE, který nepotřebuje předchozí SELECT. Nakonec zobraz flight_no a free_seats letu OK200."
+    solution: |
+      BEGIN;
+      INSERT INTO tx_booking VALUES (4, 'OK200', 'Dvořák');
+      UPDATE tx_flight SET free_seats = free_seats - 1 WHERE flight_no = 'OK200';
+      COMMIT;
+
+      SELECT flight_no, free_seats FROM tx_flight WHERE flight_no = 'OK200';
+    check_query: SELECT flight_no, free_seats FROM tx_flight WHERE flight_no = 'OK200';
+    hint: {en: "`SET free_seats = free_seats - 1` reads and writes in one command – no lost update.", cs: "`SET free_seats = free_seats - 1` čte i zapisuje jedním příkazem – žádná ztráta aktualizace."}
+
+  - id: sch-quiz-conflict
+    type: quiz
+    question:
+      en: "Which pairs of operations are in conflict?"
+      cs: "Které dvojice operací jsou v konfliktu?"
+    options:
+      - text: {en: "r₁(x), w₂(x)", cs: "r₁(x), w₂(x)"}
+        correct: true
+        why: {en: "Different transactions, same object, one write.", cs: "Různé transakce, stejný objekt, jeden zápis."}
+      - text: {en: "w₁(x), w₂(x)", cs: "w₁(x), w₂(x)"}
+        correct: true
+        why: {en: "Two writes – the last one remains.", cs: "Dva zápisy – zůstane poslední."}
+      - text: {en: "r₁(x), r₂(x)", cs: "r₁(x), r₂(x)"}
+        why: {en: "Two reads never conflict.", cs: "Dvě čtení nikdy nejsou v konfliktu."}
+      - text: {en: "w₁(x), r₁(x)", cs: "w₁(x), r₁(x)"}
+        why: {en: "The same transaction – its own order is fixed.", cs: "Stejná transakce – její vlastní pořadí je dané."}
+      - text: {en: "w₁(x), w₂(y)", cs: "w₁(x), w₂(y)"}
+        why: {en: "Different objects.", cs: "Různé objekty."}
+    explanation:
+      en: "Conflict = different transactions + the same object + at least one write."
+      cs: "Konflikt = různé transakce + stejný objekt + aspoň jeden zápis."
+
+  - id: sch-quiz-graph1
+    type: quiz
+    question:
+      en: "Is the schedule `r₁(x) r₂(y) w₁(y) w₂(x)` serializable?"
+      cs: "Je rozvrh `r₁(x) r₂(y) w₁(y) w₂(x)` uspořádatelný?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "Yes, equivalent to T₁, T₂", cs: "Ano, ekvivalentní s T₁, T₂"}
+        why: {en: "r₂(y) before w₁(y) gives T₂ → T₁ as well.", cs: "r₂(y) před w₁(y) dává také T₂ → T₁."}
+      - text: {en: "Yes, equivalent to T₂, T₁", cs: "Ano, ekvivalentní s T₂, T₁"}
+        why: {en: "r₁(x) before w₂(x) gives T₁ → T₂ as well.", cs: "r₁(x) před w₂(x) dává také T₁ → T₂."}
+      - text: {en: "No – the precedence graph has a cycle", cs: "Ne – precedenční graf má cyklus"}
+        correct: true
+        why: {en: "T₁ → T₂ (on x) and T₂ → T₁ (on y).", cs: "T₁ → T₂ (na x) a T₂ → T₁ (na y)."}
+    explanation:
+      en: "Each transaction reads what the other one later overwrites – no serial order can give the same reads."
+      cs: "Každá transakce čte to, co ta druhá později přepíše – žádné sériové pořadí nedá stejná čtení."
+
+  - id: sch-quiz-graph2
+    type: quiz
+    question:
+      en: "Is the schedule `r₁(A) w₁(A) r₂(A) r₁(B) w₂(A) w₁(B) r₂(B) w₂(B)` serializable?"
+      cs: "Je rozvrh `r₁(A) w₁(A) r₂(A) r₁(B) w₂(A) w₁(B) r₂(B) w₂(B)` uspořádatelný?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "Yes, equivalent to T₁, T₂", cs: "Ano, ekvivalentní s T₁, T₂"}
+        correct: true
+        why: {en: "All conflicts on A and on B have T₁'s operation first – only the edge T₁ → T₂.", cs: "Ve všech konfliktech na A i na B je operace T₁ dřív – jen hrana T₁ → T₂."}
+      - text: {en: "Yes, equivalent to T₂, T₁", cs: "Ano, ekvivalentní s T₂, T₁"}
+        why: {en: "No edge goes from T₂ to T₁.", cs: "Žádná hrana nevede z T₂ do T₁."}
+      - text: {en: "No – there is a cycle", cs: "Ne – je tam cyklus"}
+        why: {en: "Check B: r₁(B), w₁(B) are before r₂(B), w₂(B).", cs: "Zkontroluj B: r₁(B), w₁(B) jsou před r₂(B), w₂(B)."}
+    explanation:
+      en: "The operations of T₁ on B can be moved before the operations of T₂ on A (different objects, no conflict) – the result is the serial schedule T₁, T₂."
+      cs: "Operace T₁ na B lze přesunout před operace T₂ na A (různé objekty, žádný konflikt) – vznikne sériový rozvrh T₁, T₂."
+
+  - id: sch-quiz-lost-update
+    type: quiz
+    question:
+      en: "x = 80. T₁: r₁(x), x := x − 5, w₁(x). T₂: r₂(x), x := x + 4, w₂(x). Schedule r₁(x) r₂(x) w₁(x) w₂(x). What is x at the end, and what should it be?"
+      cs: "x = 80. T₁: r₁(x), x := x − 5, w₁(x). T₂: r₂(x), x := x + 4, w₂(x). Rozvrh r₁(x) r₂(x) w₁(x) w₂(x). Kolik je na konci x a kolik by mělo být?"
+    multiple: false
+    options:
+      - text: {en: "84, should be 79", cs: "84, mělo by být 79"}
+        correct: true
+        why: {en: "T₂ computed with the old 80 and overwrote T₁'s 75.", cs: "T₂ počítala se starými 80 a přepsala 75 od T₁."}
+      - text: {en: "75, should be 79", cs: "75, mělo by být 79"}
+        why: {en: "The last write is w₂(x), not w₁(x).", cs: "Poslední zápis je w₂(x), ne w₁(x)."}
+      - text: {en: "79 – the schedule is correct", cs: "79 – rozvrh je správný"}
+        why: {en: "Each transaction read 80; one of the changes must be lost.", cs: "Obě transakce přečetly 80; jedna ze změn se musí ztratit."}
+    explanation:
+      en: "This is the **lost update** of Lecture 10, slide 13."
+      cs: "To je **ztráta aktualizace** (lost update) z Lecture 10, slide 13."
+
+  - id: sch-quiz-serial-count
+    type: quiz
+    question:
+      en: "How many different serial schedules exist for 3 transactions?"
+      cs: "Kolik různých sériových rozvrhů existuje pro 3 transakce?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "3", cs: "3"}
+        why: {en: "That is the number of transactions, not of their orders.", cs: "To je počet transakcí, ne jejich pořadí."}
+      - text: {en: "6", cs: "6"}
+        correct: true
+        why: {en: "3! = 6 orders.", cs: "3! = 6 pořadí."}
+      - text: {en: "9", cs: "9"}
+        why: {en: "The number of orders is a factorial.", cs: "Počet pořadí je faktoriál."}
+    explanation:
+      en: "Every permutation of the transactions is one serial schedule: n!."
+      cs: "Každá permutace transakcí je jeden sériový rozvrh: n!."
+
+  - id: sch-quiz-recoverable
+    type: quiz
+    question:
+      en: "T₂ reads x written by T₁ and commits. Then T₁ fails and is rolled back. What is the problem?"
+      cs: "T₂ přečte x zapsané T₁ a potvrdí. Pak T₁ selže a vrátí se. V čem je problém?"
+    multiple: false
+    options:
+      - text: {en: "T₂ committed a result based on a value that was cancelled – the schedule is not recoverable", cs: "T₂ potvrdila výsledek založený na hodnotě, která byla zrušena – rozvrh není zotavitelný"}
+        correct: true
+        why: {en: "Dirty read + commit before the writer committed.", cs: "Špinavé čtení + potvrzení dřív, než potvrdil zapisující."}
+      - text: {en: "No problem – T₂ is committed, so it is durable", cs: "Žádný – T₂ je potvrzená, tedy trvalá"}
+        why: {en: "Durable, but wrong: it is built on data that never officially existed.", cs: "Trvalá, ale špatně: stojí na datech, která oficiálně nikdy neexistovala."}
+    explanation:
+      en: "A schedule is recoverable when every transaction commits only after the transactions it read from. Databases prevent dirty reads entirely (isolation level READ COMMITTED and higher)."
+      cs: "Rozvrh je zotavitelný, když každá transakce potvrdí až po transakcích, od kterých četla. Databáze špinavé čtení rovnou nedovolí (úroveň izolace READ COMMITTED a vyšší)."

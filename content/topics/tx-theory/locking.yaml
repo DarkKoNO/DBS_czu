@@ -1,0 +1,355 @@
+id: locking
+group: tx-theory
+title: {en: "Locking, 2PL and deadlock", cs: "Zamykání, 2PL a uváznutí"}
+lecture: "Lecture 10, slides 17–22"
+dataset: transactions
+tables: [tx_flight, tx_account]
+
+overview:
+  what:
+    en: "Databases ensure serializable schedules mostly by **locking**: before a transaction works with an object, it must lock it, and others have to wait. The **two-phase locking protocol (2PL)** – first only lock, then only unlock – guarantees serializability. Its side effect is the **deadlock**: two transactions waiting for each other."
+    cs: "Databáze zajišťují uspořádatelné rozvrhy hlavně **zamykáním**: než transakce s objektem pracuje, musí ho zamknout, a ostatní musí čekat. **Dvoufázový zamykací protokol (2PL)** – nejdřív jen zamykat, pak jen odemykat – zaručí uspořádatelnost. Jeho vedlejší účinek je **uváznutí** (*deadlock*): dvě transakce čekají jedna na druhou."
+  why:
+    en: "The precedence graph tells you afterwards whether a schedule was correct. The database needs a rule that makes every schedule correct **in advance**, while the transactions run – that rule is the locking protocol."
+    cs: "Precedenční graf řekne až dodatečně, jestli byl rozvrh správný. Databáze potřebuje pravidlo, které udělá každý rozvrh správným **předem**, za běhu transakcí – tím pravidlem je zamykací protokol."
+  when:
+    en: "Exam questions (is the schedule legal? is the transaction two-phase? where is the deadlock?) and practice: an application that waits \"forever\" or gets *deadlock detected* is meeting locks. Theory of schedules: [Schedules](/topic/schedules); practical locking of a row in SQL: [COMMIT and ROLLBACK](/topic/commit-rollback)."
+    cs: "Otázky v písemce (je rozvrh legální? je transakce dvoufázová? kde je uváznutí?) i praxe: aplikace, která čeká „věčně“ nebo dostane *deadlock detected*, narazila na zámky. Teorie rozvrhů: [Rozvrhy](/topic/schedules); praktické zamknutí řádku v SQL: [COMMIT a ROLLBACK](/topic/commit-rollback)."
+
+theory:
+  en: |
+    ### Simple model: LOCK and UNLOCK
+
+    An object (a row, a table, the whole database) can be locked by **at most one transaction at a time** – `LOCK(A)`, `UNLOCK(A)`. A transaction that has locked an object may READ and WRITE it.
+
+    - A transaction is **well-formed** if it locks every object before it accesses it and unlocks everything it locked.
+    - A schedule is **legal** if (1) every object is locked by the transaction whenever it accesses it and (2) no transaction locks an object locked by another transaction – it waits until the lock is released.
+
+    ### Shared and exclusive locks
+
+    Real databases distinguish two kinds of locks, so that readers do not have to wait for each other:
+
+    | requested \ held by another | none | **S** (shared, for reading) | **X** (exclusive, for writing) |
+    |---|---|---|---|
+    | **S** | granted | granted | wait |
+    | **X** | granted | wait | wait |
+
+    Many transactions may read an object at the same time; a writer needs it alone. The same rule as the conflicts on the page *Schedules*: only read–read is compatible.
+
+    ### A legal schedule is not enough
+
+    Lecture 10, slide 20 (`L` = LOCK, `U` = UNLOCK):
+
+    | step | T₁₃ | T₁₄ |
+    |---|---|---|
+    | 1 | L(A) R(A) W(A) **U(A)** | |
+    | 2 | | L(A) R(A) W(A) U(A) L(B) R(B) W(B) U(B) |
+    | 3 | **L(B)** R(B) W(B) U(B) | |
+
+    The schedule is legal (no object is locked twice at once), but the precedence graph has the edges T₁₃ → T₁₄ (on A) and T₁₄ → T₁₃ (on B) – a **cycle**, not serializable. T₁₃ released A too early and locked B too late; T₁₄ squeezed in between.
+
+    ### Two-phase locking (2PL)
+
+    A transaction is **two-phase** if all its LOCKs come before its first UNLOCK:
+
+    1. **growing phase** – it only locks, nothing is unlocked;
+    2. **shrinking phase** – from the first unlock to the end, nothing is locked.
+
+    **Theorem:** if all transactions are well-formed and two-phase, every legal schedule is serializable. (The order of the equivalent serial schedule is the order in which the transactions reached their *lock point* – the moment of the last lock.)
+
+    In the example above, T₁₃ becomes two-phase when `U(A)` and `L(B)` are swapped (T₁₄ the same way). Then T₁₄ cannot take A before T₁₃ has locked B, and it cannot overtake T₁₃.
+
+    **Strict 2PL** – the variant used by databases: all (at least exclusive) locks are held **until the end of the transaction** (COMMIT or ROLLBACK) and released together. Nobody can read a value that may still be rolled back – no dirty read, no cascading rollback. That is why in the examples a write lock lasts until COMMIT.
+
+    ### Deadlock
+
+    Lecture 10, slide 19:
+
+    | step | T₁₁ | T₁₂ |
+    |---|---|---|
+    | 1 | L(B) R(B) W(B) | |
+    | 2 | | L(A) R(A) |
+    | 3 | | L(B) – **waits** for T₁₁ |
+    | 4 | L(A) – **waits** for T₁₂ | |
+
+    Each transaction holds what the other one needs. The **wait-for graph** (an edge Tᵢ → Tⱼ = Tᵢ waits for Tⱼ) has a cycle T₁₁ → T₁₂ → T₁₁.
+
+    | approach | how |
+    |---|---|
+    | **detection** (PostgreSQL, Oracle) | the database finds the cycle and rolls back one transaction (the *victim*); its locks are released and the other one continues. The application must repeat the victim. |
+    | **timeout** | a transaction that waits too long gives up (SQLite: *database is locked*) |
+    | **prevention** | lock everything at the beginning (conservative 2PL; SQLite `BEGIN IMMEDIATE`), or always lock objects in the same order (e.g. accounts by number) |
+
+    2PL does **not** prevent deadlock – it is the price for serializability.
+
+    ### Granularity
+
+    Locks can cover a row, a block, a table or the whole database. Fine locks (rows: PostgreSQL, Oracle) allow more concurrency but cost more to manage; SQLite locks the **whole database** for writing. In PostgreSQL and Oracle a row can be locked explicitly for a later update with `SELECT … FOR UPDATE`.
+  cs: |
+    ### Jednoduchý model: LOCK a UNLOCK
+
+    Objekt (řádek, tabulku, celou databázi) může mít zamčený **nejvýš jedna transakce naráz** – `LOCK(A)`, `UNLOCK(A)`. Transakce, která objekt zamkla, s ním smí provádět READ a WRITE.
+
+    - Transakce je **dobře formovaná** (*well-formed*), pokud každý objekt před přístupem zamkne a vše, co zamkla, zase odemkne.
+    - Rozvrh je **legální** (*legal*), pokud (1) má transakce objekt zamčený, kdykoli k němu přistupuje, a (2) žádná transakce nezamyká objekt zamčený jinou transakcí – čeká, než se zámek uvolní.
+
+    ### Sdílené a výlučné zámky
+
+    Skutečné databáze rozlišují dva druhy zámků, aby čtenáři nemuseli čekat jeden na druhého:
+
+    | požadovaný \ drží jiná transakce | žádný | **S** (sdílený, pro čtení) | **X** (výlučný, pro zápis) |
+    |---|---|---|---|
+    | **S** | přidělí se | přidělí se | čeká |
+    | **X** | přidělí se | čeká | čeká |
+
+    Objekt smí číst mnoho transakcí současně; zapisující ho potřebuje sám. Stejné pravidlo jako u konfliktů na stránce *Rozvrhy*: slučitelné je jen čtení–čtení.
+
+    ### Legální rozvrh nestačí
+
+    Lecture 10, slide 20 (`L` = LOCK, `U` = UNLOCK):
+
+    | krok | T₁₃ | T₁₄ |
+    |---|---|---|
+    | 1 | L(A) R(A) W(A) **U(A)** | |
+    | 2 | | L(A) R(A) W(A) U(A) L(B) R(B) W(B) U(B) |
+    | 3 | **L(B)** R(B) W(B) U(B) | |
+
+    Rozvrh je legální (žádný objekt není zamčený dvakrát naráz), ale precedenční graf má hrany T₁₃ → T₁₄ (na A) a T₁₄ → T₁₃ (na B) – **cyklus**, není uspořádatelný. T₁₃ uvolnila A příliš brzy a zamkla B příliš pozdě; T₁₄ se vecpala mezi.
+
+    ### Dvoufázové zamykání (2PL)
+
+    Transakce je **dvoufázová**, pokud všechny její LOCK předcházejí jejímu prvnímu UNLOCK:
+
+    1. **růstová fáze** – jen zamyká, nic neodemyká;
+    2. **fáze uvolňování** – od prvního odemknutí do konce nic nezamyká.
+
+    **Věta:** pokud jsou všechny transakce dobře formované a dvoufázové, je každý legální rozvrh uspořádatelný. (Pořadí ekvivalentního sériového rozvrhu je pořadí, ve kterém transakce dosáhly svého *bodu zamčení* – okamžiku posledního zámku.)
+
+    V příkladu výše se T₁₃ stane dvoufázovou, když se prohodí `U(A)` a `L(B)` (T₁₄ stejně). Pak T₁₄ nemůže vzít A dřív, než T₁₃ zamkne B, a nemůže T₁₃ předběhnout.
+
+    **Striktní 2PL** – varianta, kterou používají databáze: všechny (aspoň výlučné) zámky se drží **až do konce transakce** (COMMIT nebo ROLLBACK) a uvolní se najednou. Nikdo nepřečte hodnotu, která se ještě může vrátit – žádné špinavé čtení, žádné kaskádové rušení. Proto v příkladech zámek pro zápis trvá až do COMMIT.
+
+    ### Uváznutí (deadlock)
+
+    Lecture 10, slide 19:
+
+    | krok | T₁₁ | T₁₂ |
+    |---|---|---|
+    | 1 | L(B) R(B) W(B) | |
+    | 2 | | L(A) R(A) |
+    | 3 | | L(B) – **čeká** na T₁₁ |
+    | 4 | L(A) – **čeká** na T₁₂ | |
+
+    Každá transakce drží to, co ta druhá potřebuje. **Graf čekání** (*wait-for graph*; hrana Tᵢ → Tⱼ = Tᵢ čeká na Tⱼ) má cyklus T₁₁ → T₁₂ → T₁₁.
+
+    | přístup | jak |
+    |---|---|
+    | **detekce** (PostgreSQL, Oracle) | databáze najde cyklus a jednu transakci (*oběť*) vrátí; její zámky se uvolní a druhá pokračuje. Aplikace musí oběť zopakovat. |
+    | **časový limit** | transakce, která čeká příliš dlouho, to vzdá (SQLite: *database is locked*) |
+    | **prevence** | zamknout všechno na začátku (konzervativní 2PL; v SQLite `BEGIN IMMEDIATE`), nebo zamykat objekty vždy ve stejném pořadí (např. účty podle čísla) |
+
+    2PL uváznutí **nezabrání** – je to cena za uspořádatelnost.
+
+    ### Granularita
+
+    Zámek může pokrývat řádek, blok, tabulku nebo celou databázi. Jemné zámky (řádky: PostgreSQL, Oracle) dovolí víc souběhu, ale jejich správa víc stojí; SQLite zamyká pro zápis **celou databázi**. V PostgreSQL a Oracle lze řádek pro pozdější změnu zamknout výslovně příkazem `SELECT … FOR UPDATE`.
+
+boxes:
+  - type: remember
+    title: {en: "Two-phase = no lock after an unlock", cs: "Dvoufázová = žádný zámek po odemknutí"}
+    text:
+      en: "To check a transaction, find its first UNLOCK. If any LOCK follows, the transaction is not two-phase."
+      cs: "Při kontrole transakce najdi její první UNLOCK. Pokud za ním následuje jakýkoli LOCK, transakce není dvoufázová."
+  - type: warning
+    title: {en: "Legal ≠ serializable", cs: "Legální ≠ uspořádatelný"}
+    text:
+      en: "Legality only says that locks are respected. Serializability needs the locks held long enough – that is 2PL."
+      cs: "Legálnost říká jen, že se zámky respektují. Pro uspořádatelnost se zámky musí držet dost dlouho – to je 2PL."
+  - type: oracle
+    text:
+      en: "Oracle locks rows (never escalates to table locks), writers do not block readers (readers see the old version from undo), and a detected deadlock ends one **statement** with *ORA-00060: deadlock detected*; the application then decides to roll back."
+      cs: "Oracle zamyká řádky (nikdy nepřechází na zámek tabulky), zapisující neblokují čtenáře (čtenáři vidí starou verzi z undo) a zjištěné uváznutí ukončí jeden **příkaz** chybou *ORA-00060: deadlock detected*; o vrácení pak rozhodne aplikace."
+
+examples:
+  - id: lock-deadlock
+    doc_check: false
+    title: {en: "Deadlock and its solution by ROLLBACK", cs: "Uváznutí a jeho řešení příkazem ROLLBACK"}
+    task:
+      en: "Both sessions first read the free seats of OK100 (and so hold a shared lock), then both want to write. This is the lost-update schedule from the page *Schedules* – the database does not let it happen."
+      cs: "Obě relace nejdřív přečtou volná místa letu OK100 (a tím drží sdílený zámek), pak obě chtějí zapisovat. To je rozvrh se ztrátou aktualizace ze stránky *Rozvrhy* – databáze ho nepřipustí."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "T₁ starts", cs: "T₁ začíná"}
+      - session: A
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "r₁(x) = 80 – A holds S", cs: "r₁(x) = 80 – A drží S"}
+      - session: B
+        sql: BEGIN;
+        note: {en: "T₂ starts", cs: "T₂ začíná"}
+      - session: B
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "r₂(x) = 80 – B holds S too (S + S is compatible)", cs: "r₂(x) = 80 – B drží také S (S + S je slučitelné)"}
+      - session: A
+        sql: UPDATE tx_flight SET free_seats = 75 WHERE flight_no = 'OK100';
+        note: {en: "A prepares its write (80 − 5)", cs: "A připraví svůj zápis (80 − 5)"}
+      - session: B
+        sql: UPDATE tx_flight SET free_seats = 84 WHERE flight_no = 'OK100';
+        expect_error: true
+        note: {en: "B wants to write too – it must wait for A", cs: "B chce také zapisovat – musí čekat na A"}
+      - session: A
+        sql: COMMIT;
+        expect_error: true
+        note: {en: "A cannot commit: B still holds its shared lock – **deadlock**", cs: "A nemůže potvrdit: B stále drží svůj sdílený zámek – **uváznutí**"}
+      - session: B
+        sql: ROLLBACK;
+        note: {en: "B is the victim: rolled back, its locks are released", cs: "B je oběť: vrátí se a uvolní zámky"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "now A can commit", cs: "teď A potvrdit může"}
+      - session: B
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "75 – B must now repeat its transaction with the new value (75 + 4 = 79)", cs: "75 – B teď musí svou transakci zopakovat s novou hodnotou (75 + 4 = 79)"}
+    after:
+      en: "Without locks this schedule would end with 84 (lost update). With locks it ends in a deadlock, one transaction is rolled back and repeated – the final result is 79, as in a serial schedule."
+      cs: "Bez zámků by tento rozvrh skončil 84 (ztráta aktualizace). Se zámky skončí uváznutím, jedna transakce se vrátí a zopakuje – konečný výsledek je 79, jako u sériového rozvrhu."
+    boxes:
+      - type: engine
+        engine: postgres
+        text:
+          en: "In PostgreSQL (row locks, MVCC) step 6 waits, A's COMMIT goes through and B's UPDATE then overwrites the row with 84 – at READ COMMITTED the lost update **happens**, because B computed 84 in the application from its old read. At REPEATABLE READ or SERIALIZABLE B gets *could not serialize access* and must repeat. Safer still: `UPDATE … SET free_seats = free_seats + 4`, or `SELECT … FOR UPDATE` before the computation."
+          cs: "V PostgreSQL (zámky řádků, MVCC) krok 6 čeká, COMMIT relace A projde a UPDATE relace B pak přepíše řádek na 84 – na úrovni READ COMMITTED ztráta aktualizace **nastane**, protože B spočítala 84 v aplikaci ze svého starého čtení. Na REPEATABLE READ nebo SERIALIZABLE dostane B *could not serialize access* a musí to zopakovat. Ještě bezpečnější: `UPDATE … SET free_seats = free_seats + 4`, nebo `SELECT … FOR UPDATE` před výpočtem."
+
+  - id: lock-immediate
+    doc_check: false
+    title: {en: "Prevention: lock at the beginning", cs: "Prevence: zamknout na začátku"}
+    task:
+      en: "In SQLite `BEGIN IMMEDIATE` takes the write lock at once. The second transaction waits before it reads anything – no deadlock can arise."
+      cs: "V SQLite vezme `BEGIN IMMEDIATE` zámek pro zápis hned. Druhá transakce čeká dřív, než cokoli přečte – uváznutí nemůže vzniknout."
+    steps:
+      - session: A
+        sql: BEGIN IMMEDIATE;
+        note: {en: "A locks for writing in advance (conservative 2PL)", cs: "A zamkne pro zápis předem (konzervativní 2PL)"}
+      - session: B
+        sql: BEGIN IMMEDIATE;
+        expect_error: true
+        note: {en: "B waits at the very beginning – it holds nothing, so nobody waits for it", cs: "B čeká hned na začátku – nic nedrží, takže na ni nikdo nečeká"}
+      - session: A
+        sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK100';
+        note: {en: "A works undisturbed: 75", cs: "A pracuje bez rušení: 75"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "A ends, releases the lock", cs: "A skončí, uvolní zámek"}
+      - session: B
+        sql: BEGIN IMMEDIATE;
+        note: {en: "now B gets the lock", cs: "teď B zámek dostane"}
+      - session: B
+        sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
+        note: {en: "79", cs: "79"}
+      - session: B
+        sql: COMMIT;
+        note: {en: "the serial schedule T₁, T₂", cs: "sériový rozvrh T₁, T₂"}
+
+exercises:
+  - id: lock-quiz-2pl
+    type: quiz
+    question:
+      en: "Which transactions are two-phase?"
+      cs: "Které transakce jsou dvoufázové?"
+    options:
+      - text: {en: "L(B) R(B) W(B) L(A) R(A) W(A) U(B) U(A)", cs: "L(B) R(B) W(B) L(A) R(A) W(A) U(B) U(A)"}
+        correct: true
+        why: {en: "All locks before the first unlock (T₁₅ of slide 21).", cs: "Všechny zámky před prvním odemknutím (T₁₅ ze slidu 21)."}
+      - text: {en: "L(A) L(B) R(A) U(A) R(B) U(B)", cs: "L(A) L(B) R(A) U(A) R(B) U(B)"}
+        correct: true
+        why: {en: "After U(A) no lock follows – unlocking may start before the end.", cs: "Po U(A) už žádný zámek nenásleduje – odemykat se smí i před koncem."}
+      - text: {en: "L(A) R(A) W(A) U(A) L(B) R(B) W(B) U(B)", cs: "L(A) R(A) W(A) U(A) L(B) R(B) W(B) U(B)"}
+        why: {en: "L(B) comes after U(A) (T₁₃ of slide 20).", cs: "L(B) následuje po U(A) (T₁₃ ze slidu 20)."}
+    explanation:
+      en: "Two-phase = no LOCK after the first UNLOCK."
+      cs: "Dvoufázová = žádný LOCK po prvním UNLOCK."
+
+  - id: lock-quiz-compat
+    type: quiz
+    question:
+      en: "T₁ holds a shared lock (S) on a row. Which requests of T₂ are granted at once?"
+      cs: "T₁ drží na řádku sdílený zámek (S). Které požadavky T₂ se přidělí hned?"
+    options:
+      - text: {en: "S (to read)", cs: "S (pro čtení)"}
+        correct: true
+        why: {en: "Reading together is compatible.", cs: "Společné čtení je slučitelné."}
+      - text: {en: "X (to write)", cs: "X (pro zápis)"}
+        why: {en: "A writer must wait until the reader finishes.", cs: "Zapisující musí čekat, než čtenář skončí."}
+    explanation:
+      en: "Only S + S is compatible."
+      cs: "Slučitelné je jen S + S."
+
+  - id: lock-quiz-legal
+    type: quiz
+    question:
+      en: "The schedule of T₁₃ and T₁₄ (slide 20) is legal. Why is it not serializable?"
+      cs: "Rozvrh T₁₃ a T₁₄ (slide 20) je legální. Proč není uspořádatelný?"
+    multiple: false
+    options:
+      - text: {en: "T₁₃ unlocks A and only later locks B – it is not two-phase, so T₁₄ can get in between", cs: "T₁₃ odemkne A a teprve potom zamkne B – není dvoufázová, takže se mezi ni dostane T₁₄"}
+        correct: true
+        why: {en: "The graph then has T₁₃ → T₁₄ on A and T₁₄ → T₁₃ on B.", cs: "Graf pak má T₁₃ → T₁₄ na A a T₁₄ → T₁₃ na B."}
+      - text: {en: "Two transactions hold the same lock at the same time", cs: "Dvě transakce drží stejný zámek současně"}
+        why: {en: "Then it would not be legal.", cs: "Pak by nebyl legální."}
+      - text: {en: "There is a deadlock", cs: "Nastane uváznutí"}
+        why: {en: "Nobody waits in this schedule.", cs: "V tomto rozvrhu nikdo nečeká."}
+    explanation:
+      en: "Legal = locks are respected; serializable needs 2PL."
+      cs: "Legální = zámky se respektují; uspořádatelnost potřebuje 2PL."
+
+  - id: lock-quiz-deadlock
+    type: quiz
+    question:
+      en: "How do PostgreSQL and Oracle resolve a deadlock?"
+      cs: "Jak PostgreSQL a Oracle řeší uváznutí?"
+    multiple: false
+    options:
+      - text: {en: "They detect the cycle of waiting and abort one of the transactions", cs: "Zjistí cyklus čekání a jednu z transakcí zruší"}
+        correct: true
+        why: {en: "The victim releases its locks and the other continues.", cs: "Oběť uvolní zámky a druhá pokračuje."}
+      - text: {en: "2PL makes deadlocks impossible", cs: "2PL uváznutí znemožní"}
+        why: {en: "2PL guarantees serializability, not freedom from deadlock.", cs: "2PL zaručuje uspořádatelnost, ne nepřítomnost uváznutí."}
+      - text: {en: "Both transactions wait until the administrator restarts the server", cs: "Obě transakce čekají, dokud administrátor nerestartuje server"}
+        why: {en: "Detection is automatic (within about a second).", cs: "Detekce je automatická (zhruba do sekundy)."}
+    explanation:
+      en: "The application must be ready to repeat a transaction aborted because of a deadlock."
+      cs: "Aplikace musí být připravená zopakovat transakci zrušenou kvůli uváznutí."
+
+  - id: lock-quiz-strict
+    type: quiz
+    question:
+      en: "What does strict 2PL add to the basic 2PL?"
+      cs: "Co přidává striktní 2PL k základnímu 2PL?"
+    multiple: false
+    options:
+      - text: {en: "Locks are held until COMMIT / ROLLBACK – nobody reads uncommitted data, no cascading rollback", cs: "Zámky se drží až do COMMIT / ROLLBACK – nikdo nečte nepotvrzená data, žádné kaskádové rušení"}
+        correct: true
+        why: {en: "The shrinking phase is one moment – the end of the transaction.", cs: "Fáze uvolňování je jediný okamžik – konec transakce."}
+      - text: {en: "It prevents deadlocks", cs: "Zabrání uváznutí"}
+        why: {en: "Deadlocks can still occur.", cs: "Uváznutí může nastat i tak."}
+      - text: {en: "It locks the whole database instead of rows", cs: "Zamyká celou databázi místo řádků"}
+        why: {en: "Granularity is a different question.", cs: "Granularita je jiná otázka."}
+    explanation:
+      en: "Slide 22: everything is unlocked at the end of the transaction."
+      cs: "Slide 22: vše se odemyká na konci transakce."
+
+  - id: lock-quiz-waitfor
+    type: quiz
+    question:
+      en: "T₁ waits for T₂, T₂ waits for T₃, T₃ waits for T₁. What is it, and what helps?"
+      cs: "T₁ čeká na T₂, T₂ čeká na T₃, T₃ čeká na T₁. Co to je a co pomůže?"
+    multiple: false
+    options:
+      - text: {en: "A deadlock of three transactions; rolling back any one of them breaks the cycle", cs: "Uváznutí tří transakcí; vrácení kterékoli z nich cyklus rozbije"}
+        correct: true
+        why: {en: "The wait-for graph has a cycle of length 3.", cs: "Graf čekání má cyklus délky 3."}
+      - text: {en: "No deadlock – it needs exactly two transactions", cs: "Žádné uváznutí – to potřebuje právě dvě transakce"}
+        why: {en: "Any cycle in the wait-for graph is a deadlock.", cs: "Každý cyklus v grafu čekání je uváznutí."}
+    explanation:
+      en: "Deadlock = a cycle in the wait-for graph, of any length."
+      cs: "Uváznutí = cyklus v grafu čekání, libovolné délky."

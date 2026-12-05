@@ -36,7 +36,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 - **výuková DB:** jen pro čtení, každý příkaz končí ROLLBACK;
 - **moje databáze:** trvalá; „Vymazat a nahrát…“ nahraje vybrané ukázkové databáze (strukturu, nebo i data);
 - **TCL:** konzole dvou relací na dočasné kopii;
-- **ukázkové databáze jako složky:** Kino (cinema), Nemocnice (hospital), Normalizace (normalization, tabulky `nf_`);
+- **ukázkové databáze jako složky:** Kino (cinema), Nemocnice (hospital), Normalizace (normalization, tabulky `nf_`),
+  Transakce (transactions, tabulky `tx_`), Fyzické uložení (physical, tabulky `ph_` s 5 000 / 10 001 řádky);
 - **SQLite** (výchozí) a **PostgreSQL** (volitelné).
 
 **Datový model (ERD):**
@@ -93,9 +94,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 - **Úvod** (fáze 2, 5. 12. 2026): `what-is-dbs` a `dbs-architecture` hotové (Lecture -1, L2 slide 3–4,
   L11 slide 2, 5), každá s 2 příklady a 6 otázkami kvízu. Věcné nepřesnosti ve slidech jsou v
   `docs/CONTENT_PLAN.md`, kap. 5.
-- **Chybí (stav „připravuje se“)**, pořadí podle `docs/CONTENT_PLAN.md`:
-  - fáze 7: ACID, rozvrhy, zamykání, zotavení (+ návrh úrovní izolace);
-  - fáze 8: fyzická vrstva (Lecture 11, v menu zatím není), závěrečná kontrola.
+- **Všechny fáze obsahu (1–8) jsou hotové**, žádná stránka není ve stavu „připravuje se“.
 - **Konceptuální modelování** (fáze 3, 5. 12. 2026): kreslení E-R diagramů (4 notace) a stránka `er-model`
   (proč model, entita × instance, atributy a IO, vztah, slovní a grafický zápis, srovnání notací, konceptuální ×
   relační schéma; 7 otázek kvízu). Datový model (ERD) v RA a SQL je překreslený do notace Data Modeleru.
@@ -130,7 +129,29 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   databáze `normalization` (12 tabulek `nf_`). Opraveno: v tmavém režimu byly řetězce a čísla uvnitř zvýraznění
   (`hl-mark`) málo čitelné (týkalo se všech stránek). 9 nových nálezů ve slidech (L9, Lab 8) je v
   `docs/CONTENT_PLAN.md`, kap. 5. Návrh typu cvičení na FZ s automatickou kontrolou je tamtéž (kap. 4, fáze 6).
-- **Další krok:** fáze 7 (transakce), viz `docs/NEXT_CHAT_BRIEF.md`.
+- **Teorie transakcí** (fáze 7, 5. 12. 2026): pět stránek (`isolation-levels` navíc). `acid`: proč transakce, začátek
+  a konec, stavový diagram (aktivní → částečně potvrzená → potvrzená / chybná → zrušená), ACID s mechanismem u každé
+  vlastnosti. `schedules`: zápis r/w, sériový × uspořádatelný rozvrh, konflikty RW/WR/WW, precedenční graf, ztracená
+  aktualizace a špinavé čtení na letenkách, zotavitelný rozvrh, kaskádový rollback. `isolation-levels`: čtyři anomálie,
+  úrovně 0–3 a SQL standard, PostgreSQL / Oracle / SQLite, MVCC. `locking`: zámky S/X a matice, legální ≠ uspořádatelný
+  (slide 20), 2PL a striktní 2PL, uváznutí a graf čekání, granularita. `recovery`: druhy poruch, žurnál, WAL, checkpoint,
+  časová osa T1–T5 s UNDO/REDO, srovnání Oracle / PostgreSQL / SQLite. Příklady běží ve **dvou relacích nad SQLite**
+  (neviditelný nepotvrzený zápis, zámek čtenáře blokuje commit zapisujícího, uváznutí dvou zapisujících, `BEGIN IMMEDIATE`,
+  porušené CHECK uvnitř transakce). Celkem 9 příkladů, 32 cvičení (2 SQL, 30 kvíz). Nová ukázková DB `transactions`.
+- **Fyzická vrstva** (fáze 8, 5. 12. 2026): nová skupina v menu se čtyřmi stránkami. `physical-storage`: bloky,
+  tablespace / segment / extent / blok (Oracle), ROWID, přístup asociativní × adresou (`EXPLAIN QUERY PLAN`), heap,
+  IOT (`WITHOUT ROWID`), cluster. `index-btree`: struktura B-/B+-stromu (definice opravená proti slidu 18), výška,
+  rovnost, rozsah, funkce a složený index (kdy se index nepoužije), selektivita. `index-bitmap`: bitmapy jako sloupce
+  `CASE`, AND/OR/NOT, počítání, kdy bitmapu ano a kdy ne (OLTP × DSS). `query-processing`: parse / bind / execute /
+  fetch, bind proměnné, optimalizátor podle ceny, plán spojení s indexem a bez něj, materializovaný pohled,
+  denormalizace. Celkem 14 příkladů, 25 cvičení (5 SQL, 20 kvíz). Nová ukázková DB `physical` (`ph_title` 5 000 řádků,
+  `ph_copy` 10 001 řádků, generované v SQL).
+- **Závěr (fáze 8):** `how-to-use` popisuje celý předmět a strukturu zkoušky (BIE-DBS Cookbook, slide 5–6) s odkazy
+  na stránky; *Smíšený test* už bere i otázky kvízu z teorie. Opraveno: bloky ```` ```text ```` (ASCII diagramy) měly
+  mezery mezi řádky a pozadí u každého řádku; v tmavém režimu byla zvýrazněná čísla v tabulkách výsledků
+  (`td.num.hl-*`) bílá na světlém pozadí (týkalo se všech stránek). 13 nových nálezů ve slidech (Lecture 10: 7, Lecture 11: 6)
+  je v `docs/CONTENT_PLAN.md`, kap. 5.
+- **Další krok:** obsah je kompletní; možná pokračování viz `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -147,7 +168,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |
-| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest, Lecture 11, Lecture 5, Lab 5, Lecture 9 a Lab 8 (54 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
+| 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest, Lecture 11, Lecture 5, Lab 5, Lecture 9, Lab 8 a Lecture 10 (67 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
 | 14 | stránka `er-model` na mobilu | diagramy se zmenší na šířku stránky (čitelné přes ⤢) |
 | 15 | obrázek relačního schématu (`notation: relational`) nemá zvětšení ⤢ | na mobilu malý; tabulky jde přetáhnout |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
@@ -174,7 +195,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 
 | Sekce | Skupina | id | Stránka | Stav | Přednáška | Příklady | Cvičení |
 |---|---|---|---|---|---|---|---|
-| Základy DBS | Úvod | `how-to-use` | Jak používat tento web | hotovo | Study material, chapter 1 | 1 | 1 |
+| Základy DBS | Úvod | `how-to-use` | Jak používat tento web | hotovo | Study material, chapter 1; BIE-DBS Cookbook, slides 5–6 | 1 | 1 |
 | Základy DBS | Úvod | `what-is-dbs` | Co je databázový systém | hotovo | Lecture -1, slides 3–7, 9 | 2 | 6 |
 | Základy DBS | Úvod | `dbs-architecture` | Architektura DBS (ANSI/SPARC) | hotovo | Lecture -1, slide 8; Lecture 2, slides 3–4; Lecture 11, slides 2, 5 | 2 | 6 |
 | Základy DBS | Konceptuální modelování | `er-model` | E-R model | hotovo | Lecture 2, slides 2–12, 28; Lab 1, slides 9–10, 12 | 0 | 7 |
@@ -254,11 +275,16 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | Pokročilé DBS | Normalizace a funkční závislosti | `normal-forms` | Normální formy (1NF – BCNF) | hotovo | Lecture 9, slides 14–21; Lab 8, slides 2–4 | 6 | 11 |
 | Pokročilé DBS | Normalizace a funkční závislosti | `decomposition` | Dekompozice a syntéza | hotovo | Lecture 9, slides 3, 6–7, 15, 17; Lab 8, slides 4–5 | 3 | 8 |
 | Pokročilé DBS | Normalizace a funkční závislosti | `normalization-practice` | Normalizace krok za krokem | hotovo | Lecture 9; Lab 8, slide 2 (a complete example in the style of the lab) | 6 | 10 |
-| Pokročilé DBS | Teorie transakcí | `acid` | Vlastnosti ACID | připravuje se |  | 0 | 0 |
-| Pokročilé DBS | Teorie transakcí | `schedules` | Rozvrhy a serializovatelnost | připravuje se |  | 0 | 0 |
-| Pokročilé DBS | Teorie transakcí | `locking` | Zamykání a 2PL | připravuje se |  | 0 | 0 |
-| Pokročilé DBS | Teorie transakcí | `recovery` | Zotavení z chyb | připravuje se |  | 0 | 0 |
+| Pokročilé DBS | Teorie transakcí | `acid` | Vlastnosti ACID | hotovo | Lecture 10, slides 2–9, 22 | 2 | 7 |
+| Pokročilé DBS | Teorie transakcí | `schedules` | Rozvrhy a uspořádatelnost | hotovo | Lecture 10, slides 12–14, 20 | 2 | 7 |
+| Pokročilé DBS | Teorie transakcí | `isolation-levels` | Anomálie a úrovně izolace | hotovo | Lecture 10, slides 13–16 | 3 | 6 |
+| Pokročilé DBS | Teorie transakcí | `locking` | Zamykání a 2PL | hotovo | Lecture 10, slides 17–22 | 2 | 6 |
+| Pokročilé DBS | Teorie transakcí | `recovery` | Zotavení z chyb | hotovo | Lecture 10, slides 10–11, 22; Lecture 11, slides 4–5 | 0 | 6 |
+| Pokročilé DBS | Fyzická vrstva | `physical-storage` | Fyzické uložení, ROWID, organizace tabulek | hotovo | Lecture 11, slides 2–8, 16–17 | 4 | 6 |
+| Pokročilé DBS | Fyzická vrstva | `index-btree` | B-strom | hotovo | Lecture 11, slides 9–10, 16, 18, 21 | 4 | 7 |
+| Pokročilé DBS | Fyzická vrstva | `index-bitmap` | Bitmapový index | hotovo | Lecture 11, slides 11–15, 21 | 3 | 6 |
+| Pokročilé DBS | Fyzická vrstva | `query-processing` | Zpracování a optimalizace dotazu | hotovo | Lecture 11, slides 19–21 | 3 | 6 |
 | Nástroje | Playground | `playground` | Playground (SQL a RA) | stránka aplikace |  | 0 | 0 |
 | Nástroje | Nastavení | `settings` | Nastavení | stránka aplikace |  | 0 | 0 |
 
-Hotových stránek: 78, připravuje se: 4, stránky aplikace: 4, s chybou: 0; příkladů 326, cvičení 287.
+Hotových stránek: 87, připravuje se: 0, stránky aplikace: 4, s chybou: 0; příkladů 349, cvičení 344.

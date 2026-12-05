@@ -31,7 +31,7 @@ v `tests/test_examples.py`. Původní popis formátu je v `SPEC.md`, kap. 7; ten
 | `after` | – | text za příklady (před cvičeními) |
 | `exercises` | – | cvičení |
 | `language` | – | `sql` (výchozí) nebo `ra` pro všechny příklady a cvičení stránky |
-| `dataset` | – | `cinema` (výchozí) / `hospital` / `normalization`: ukázková databáze stránky (diagram, panel tabulek) |
+| `dataset` | – | `cinema` (výchozí) / `hospital` / `normalization` / `transactions` / `physical`: ukázková databáze stránky (diagram, panel tabulek) |
 | `diagrams` | – | konceptuální (E-R) diagramy stránky `{id: …}`, do textu se vkládají řádkem `{{er:id}}` (kap. 4a) |
 | `show_erd`, `erd_expanded` | – | rozbalený datový model nahoře zobrazí jen stránka s `erd_expanded: true` (stránky o databázi). Jinak se diagram otevírá tlačítkem ERD u karet |
 

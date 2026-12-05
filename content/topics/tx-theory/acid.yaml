@@ -1,0 +1,344 @@
+id: acid
+group: tx-theory
+title: {en: "Transactions and ACID properties", cs: "Transakce a vlastnosti ACID"}
+lecture: "Lecture 10, slides 2–9, 22"
+dataset: transactions
+tables: [tx_account]
+
+overview:
+  what:
+    en: "A **transaction** is a logical unit of work – a sequence of operations (SELECT, INSERT, UPDATE, DELETE) that the database carries out **as one whole**. Its four guaranteed properties are abbreviated **ACID**: atomicity, consistency, isolation, durability."
+    cs: "**Transakce** je logická jednotka práce – posloupnost operací (SELECT, INSERT, UPDATE, DELETE), kterou databáze provede **jako jeden celek**. Její čtyři zaručené vlastnosti se zkracují **ACID**: atomicita, konzistence, izolace, trvanlivost."
+  why:
+    en: "A database must survive two things: **failures** (a crash in the middle of a transfer must not lose money) and **many users at once** (two clerks booking the last seat must not both succeed). The transaction is the unit on which the DBMS solves both."
+    cs: "Databáze musí přežít dvě věci: **poruchy** (pád uprostřed převodu nesmí ztratit peníze) a **mnoho uživatelů najednou** (dva úředníci rezervující poslední místo nesmí uspět oba). Transakce je jednotka, na které DBMS obojí řeší."
+  when:
+    en: "Always – every SQL command runs in some transaction (in autocommit mode each command is its own transaction). Practical commands are on the pages [COMMIT and ROLLBACK](/topic/commit-rollback), [SAVEPOINT](/topic/savepoint) and [Autocommit](/topic/autocommit); here is the theory behind them. Next: [schedules](/topic/schedules), [isolation levels](/topic/isolation-levels), [locking](/topic/locking), [recovery](/topic/recovery)."
+    cs: "Vždy – každý příkaz SQL běží v nějaké transakci (v režimu autocommit je každý příkaz samostatnou transakcí). Praktické příkazy jsou na stránkách [COMMIT a ROLLBACK](/topic/commit-rollback), [SAVEPOINT](/topic/savepoint) a [Autocommit](/topic/autocommit); tady je teorie za nimi. Dál: [rozvrhy](/topic/schedules), [úrovně izolace](/topic/isolation-levels), [zamykání](/topic/locking), [zotavení](/topic/recovery)."
+
+theory:
+  en: |
+    ### Two requirements, two components
+
+    | requirement on the DBMS | component that solves it |
+    |---|---|
+    | **protect the data** against failures of software, the system or the disk – no failure may leave the database inconsistent | **recovery** component (journal, UNDO / REDO – page [Recovery](/topic/recovery)) |
+    | fair, fast, asynchronous access for **many concurrent users** – each must see a consistent state | **concurrency control** component (schedules, locks – pages [Schedules](/topic/schedules), [Locking](/topic/locking)) |
+
+    The DBMS must guarantee **transparent parallel processing** (the user does not have to care about the others) and **atomicity with respect to failures**.
+
+    ### What a transaction is
+
+    A transaction turns the database from one **consistent state** (all integrity constraints hold) into another consistent state. In between – while it runs – the data may be temporarily inconsistent: after "subtract 300 from Novák" and before "add 300 to Svoboda" 300 crowns are missing. Nobody else may see this intermediate state, and it must not stay in the database after a crash.
+
+    **Boundaries of a transaction**
+
+    | | how |
+    |---|---|
+    | **end – explicit** | `COMMIT` (confirmation) or `ROLLBACK` (cancellation) |
+    | **end – implicit** | closing the session: whether it commits or rolls back depends on the client (SQL Developer asks, `psql` rolls back); in Oracle every DDL command commits too |
+    | **beginning** | usually the end of the previous transaction or the opening of the session (Oracle: the first DML command); PostgreSQL and SQLite: `BEGIN` |
+
+    Watch the client settings: **autocommit on** (the default of many tools) commits every single command – a "transaction" of several commands then does not exist. See [Autocommit and DDL](/topic/autocommit).
+
+    ### Transaction state diagram
+
+    ```text
+                    ┌───────────────────────┐       ┌──────────────┐
+             ┌────► │  partially committed  │ ────► │  committed   │
+             │      └───────────┬───────────┘       └──────────────┘
+      ┌──────┴─┐                │
+      │ active │                ▼
+      └──────┬─┘    ┌───────────────────────┐       ┌──────────────┐
+             └────► │        failed         │ ────► │   aborted    │
+                    └───────────────────────┘       └──────────────┘
+    ```
+
+    | state | meaning |
+    |---|---|
+    | **active** | from the beginning; DML commands are running |
+    | **partially committed** | the last operation is done, `COMMIT` was issued, but the changes are not yet safely written (the journal record of the commit is being written) |
+    | **committed** | the commit is confirmed – the changes are permanent (durability) |
+    | **failed** | normal processing cannot continue (an error, a violated constraint, a crash, a deadlock) |
+    | **aborted** | after `ROLLBACK`: the database is back in the state before the transaction |
+
+    Two transitions lead to *failed*: from *active* (an error during the work) and from *partially committed* (a crash before the commit is written). From *failed* the only way is *aborted* – a transaction never "half-commits".
+
+    ### ACID
+
+    | property | meaning | example (transfer of 300 from Novák to Svoboda) | who guarantees it |
+    |---|---|---|---|
+    | **A**tomicity | all or nothing | either both UPDATEs are done, or none | journal (undo information), ROLLBACK |
+    | **C**onsistency | from a consistent state to a consistent state | the sum of balances stays 1500, no balance below 0 (`CHECK`) | integrity constraints checked by DML; the transaction may contain several commands |
+    | **I**solation | partial effects are not visible to others | nobody sees Novák already −300 and Svoboda still without it | concurrency control: locks, versions ([isolation levels](/topic/isolation-levels)) |
+    | **D**urability | a committed change survives any failure | after `COMMIT` the transfer stays even if the server crashes a second later | journal (redo), written to disk at commit |
+
+    Consistency is partly also the job of the **programmer**: the database checks the constraints it knows, but "the sum of balances stays the same" is guaranteed only if the transfer is written as one transaction.
+  cs: |
+    ### Dva požadavky, dvě komponenty
+
+    | požadavek na DBMS | komponenta, která ho řeší |
+    |---|---|
+    | **chránit data** před poruchou softwaru, systému nebo disku – žádná porucha nesmí nechat databázi nekonzistentní | komponenta **zotavení** (žurnál, UNDO / REDO – stránka [Zotavení z chyb](/topic/recovery)) |
+    | spravedlivý, rychlý, asynchronní přístup **mnoha souběžných uživatelů** – každý musí vidět konzistentní stav | komponenta **řízení souběhu** (rozvrhy, zámky – stránky [Rozvrhy](/topic/schedules), [Zamykání](/topic/locking)) |
+
+    DBMS musí zaručit **transparentní paralelní zpracování** (uživatel se nemusí starat o ostatní) a **atomicitu vůči poruchám**.
+
+    ### Co je transakce
+
+    Transakce převede databázi z jednoho **konzistentního stavu** (platí všechna integritní omezení) do jiného konzistentního stavu. Mezi tím – za běhu – mohou být data dočasně nekonzistentní: po „odečti 300 Novákovi“ a před „přičti 300 Svobodovi“ chybí 300 Kč. Tento mezistav nesmí nikdo jiný vidět a po pádu nesmí v databázi zůstat.
+
+    **Hranice transakce**
+
+    | | jak |
+    |---|---|
+    | **konec – explicitní** | `COMMIT` (potvrzení) nebo `ROLLBACK` (zrušení) |
+    | **konec – implicitní** | ukončení relace: zda se potvrdí, nebo zruší, záleží na klientovi (SQL Developer se zeptá, `psql` zruší); v Oracle potvrdí transakci i každý příkaz DDL |
+    | **začátek** | obvykle konec předchozí transakce nebo otevření relace (Oracle: první příkaz DML); PostgreSQL a SQLite: `BEGIN` |
+
+    Pozor na nastavení klienta: **autocommit zapnutý** (výchozí u mnoha nástrojů) potvrzuje každý jednotlivý příkaz – „transakce“ z více příkazů pak neexistuje. Viz [Autocommit a DDL](/topic/autocommit).
+
+    ### Stavový diagram transakce
+
+    ```text
+                      ┌───────────────────────┐       ┌──────────────┐
+               ┌────► │ částečně potvrzená    │ ────► │  potvrzená   │
+               │      └───────────┬───────────┘       └──────────────┘
+      ┌────────┴┐                 │
+      │ aktivní │                 ▼
+      └────────┬┘     ┌───────────────────────┐       ┌──────────────┐
+               └────► │ chybná                │ ────► │  zrušená     │
+                      └───────────────────────┘       └──────────────┘
+    ```
+
+    | stav | význam |
+    |---|---|
+    | **aktivní** (*active*) | od začátku; běží příkazy DML |
+    | **částečně potvrzená** (*partially committed*) | poslední operace je hotová, padl `COMMIT`, ale změny ještě nejsou bezpečně zapsané (zapisuje se záznam o potvrzení do žurnálu) |
+    | **potvrzená** (*committed*) | potvrzení proběhlo – změny jsou trvalé (trvanlivost) |
+    | **chybná** (*failed*) | normální zpracování nemůže pokračovat (chyba, porušené omezení, pád, uváznutí) |
+    | **zrušená** (*aborted*) | po `ROLLBACK`: databáze je ve stavu před transakcí |
+
+    Do stavu *chybná* vedou dva přechody: z *aktivní* (chyba během práce) a z *částečně potvrzená* (pád dřív, než se potvrzení zapíše). Z *chybná* vede jediná cesta – do *zrušená*; transakce se nikdy „nepotvrdí napůl“.
+
+    ### ACID
+
+    | vlastnost | význam | příklad (převod 300 Kč od Nováka Svobodovi) | kdo ji zajišťuje |
+    |---|---|---|---|
+    | **A**tomicita (*atomicity*) | všechno, nebo nic | provedou se oba UPDATE, nebo žádný | žurnál (informace pro vrácení), ROLLBACK |
+    | **C** – konzistence (*consistency*) | z konzistentního stavu do konzistentního stavu | součet zůstatků zůstane 1500, žádný zůstatek pod 0 (`CHECK`) | integritní omezení kontrolovaná při DML; transakce smí obsahovat víc příkazů |
+    | **I**zolace (*isolation*) | dílčí výsledky nejsou ostatním vidět | nikdo neuvidí Nováka už s −300 a Svobodu ještě bez peněz | řízení souběhu: zámky, verze ([úrovně izolace](/topic/isolation-levels)) |
+    | **D** – trvanlivost (*durability*) | potvrzená změna přežije jakoukoli poruchu | po `COMMIT` převod zůstane, i když server o sekundu později spadne | žurnál (redo), zapsaný na disk při potvrzení |
+
+    Konzistence je zčásti i úkol **programátora**: databáze kontroluje omezení, která zná, ale „součet zůstatků se nezmění“ platí jen tehdy, když je převod napsaný jako jedna transakce.
+
+boxes:
+  - type: remember
+    title: {en: "ACID in one sentence each", cs: "ACID po jedné větě"}
+    text:
+      en: "**A** – all or nothing. **C** – constraints hold before and after. **I** – others do not see my half-done work. **D** – what is committed stays."
+      cs: "**A** – všechno, nebo nic. **C** – omezení platí před i po. **I** – ostatní nevidí mou rozdělanou práci. **D** – co je potvrzené, zůstane."
+  - type: warning
+    title: {en: "COMMIT is not the end of the state diagram", cs: "COMMIT ještě není konec stavového diagramu"}
+    text:
+      en: "Issuing `COMMIT` only moves the transaction to *partially committed*. It is *committed* when the database confirms the commit (the journal is on disk). A crash in between means *failed* → *aborted*."
+      cs: "Odesláním `COMMIT` se transakce dostane jen do stavu *částečně potvrzená*. *Potvrzená* je, až databáze potvrzení ohlásí (žurnál je na disku). Pád mezi tím znamená *chybná* → *zrušená*."
+  - type: oracle
+    text:
+      en: "Oracle starts a transaction automatically with the first DML command (there is no `BEGIN`) and every DDL command (`CREATE`, `ALTER`, `DROP`) commits the running transaction implicitly – twice, before and after the DDL."
+      cs: "Oracle zahájí transakci automaticky prvním příkazem DML (`BEGIN` nemá) a každý příkaz DDL (`CREATE`, `ALTER`, `DROP`) běžící transakci implicitně potvrdí – dvakrát, před DDL a po něm."
+
+examples:
+  - id: acid-transfer
+    doc_check: false
+    title: {en: "Atomicity and isolation: a transfer", cs: "Atomicita a izolace: převod"}
+    task:
+      en: "Session A transfers 300 from Novák (account 1) to Svoboda (account 2). Session B looks at the balances in the middle of the transfer and after it."
+      cs: "Relace A převádí 300 Kč od Nováka (účet 1) Svobodovi (účet 2). Relace B se na zůstatky podívá uprostřed převodu a po něm."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "the transaction starts – state *active*", cs: "transakce začíná – stav *aktivní*"}
+      - session: A
+        sql: UPDATE tx_account SET balance = balance - 300 WHERE account_no = 1;
+        note: {en: "Novák −300: the database is temporarily inconsistent (300 is missing)", cs: "Novák −300: databáze je dočasně nekonzistentní (300 Kč chybí)"}
+      - session: B
+        sql: SELECT account_no, owner, balance FROM tx_account;
+        note: {en: "isolation: B sees the old, consistent state (sum 1500)", cs: "izolace: B vidí starý, konzistentní stav (součet 1500)"}
+      - session: A
+        sql: UPDATE tx_account SET balance = balance + 300 WHERE account_no = 2;
+        note: {en: "Svoboda +300: consistent again", cs: "Svoboda +300: zase konzistentní"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "partially committed → committed", cs: "částečně potvrzená → potvrzená"}
+      - session: B
+        sql: SELECT account_no, owner, balance FROM tx_account;
+        note: {en: "now B sees both changes at once (sum still 1500)", cs: "teď B vidí obě změny najednou (součet stále 1500)"}
+    after:
+      en: "B never saw the state \"Novák already paid, Svoboda did not get it yet\". Both changes became visible at one moment – the COMMIT."
+      cs: "B nikdy neviděla stav „Novák už zaplatil, Svoboda ještě nedostal“. Obě změny se zviditelnily v jednom okamžiku – při COMMIT."
+
+  - id: acid-consistency
+    doc_check: false
+    title: {en: "Consistency: a constraint stops the transfer", cs: "Konzistence: omezení převod zastaví"}
+    task:
+      en: "Dvořák (account 3, balance 200) wants to send 300 to Novák. The table has `CHECK (balance >= 0)`."
+      cs: "Dvořák (účet 3, zůstatek 200) chce poslat 300 Kč Novákovi. Tabulka má `CHECK (balance >= 0)`."
+    steps:
+      - session: A
+        sql: BEGIN;
+        note: {en: "start", cs: "začátek"}
+      - session: A
+        sql: UPDATE tx_account SET balance = balance + 300 WHERE account_no = 1;
+        note: {en: "the credit to Novák goes through", cs: "připsání Novákovi projde"}
+      - session: A
+        sql: UPDATE tx_account SET balance = balance - 300 WHERE account_no = 3;
+        expect_error: true
+        note: {en: "the debit would make the balance −100 – the constraint refuses it: state *failed*", cs: "odepsání by udělalo zůstatek −100 – omezení ho odmítne: stav *chybná*"}
+      - session: A
+        sql: ROLLBACK;
+        note: {en: "atomicity: also the credit to Novák is cancelled – *aborted*", cs: "atomicita: zruší se i připsání Novákovi – *zrušená*"}
+      - session: A
+        sql: SELECT account_no, owner, balance FROM tx_account;
+        note: {en: "the database is in the state before the transaction", cs: "databáze je ve stavu před transakcí"}
+    after:
+      en: "A failed command does not end the transaction by itself (in SQLite and Oracle only the failed command is undone, PostgreSQL refuses any further command). The application must decide: here it has to `ROLLBACK`, otherwise Novák would get 300 out of nowhere if someone committed."
+      cs: "Chybný příkaz sám transakci neukončí (v SQLite a Oracle se vrátí jen ten chybný příkaz, PostgreSQL odmítne každý další příkaz). Rozhodnout musí aplikace: tady musí udělat `ROLLBACK`, jinak by Novák při potvrzení dostal 300 Kč odnikud."
+    boxes:
+      - type: engine
+        engine: postgres
+        text:
+          en: "In PostgreSQL, after an error the transaction is *aborted* until `ROLLBACK`: every further command ends with *current transaction is aborted, commands ignored until end of transaction block* – a direct picture of the state *failed*."
+          cs: "V PostgreSQL je transakce po chybě ve stavu *aborted*, dokud nepřijde `ROLLBACK`: každý další příkaz skončí hláškou *current transaction is aborted, commands ignored until end of transaction block* – přímý obraz stavu *chybná*."
+
+exercises:
+  - id: acid-ex-transfer
+    doc_check: false
+    task:
+      en: "Write the transfer of 200 from Svoboda (account 2) to Dvořák (account 3) as one transaction (BEGIN … COMMIT). At the end show all accounts ordered by account_no."
+      cs: "Napiš převod 200 Kč od Svobody (účet 2) Dvořákovi (účet 3) jako jednu transakci (BEGIN … COMMIT). Na konci zobraz všechny účty seřazené podle account_no."
+    solution: |
+      BEGIN;
+      UPDATE tx_account SET balance = balance - 200 WHERE account_no = 2;
+      UPDATE tx_account SET balance = balance + 200 WHERE account_no = 3;
+      COMMIT;
+
+      SELECT * FROM tx_account ORDER BY account_no;
+    check_query: SELECT * FROM tx_account ORDER BY account_no;
+    hint: {en: "Two UPDATEs between BEGIN and COMMIT: one subtracts, the other adds.", cs: "Dva UPDATE mezi BEGIN a COMMIT: jeden odečítá, druhý přičítá."}
+    note:
+      en: "The check is rolled back at the end, so your COMMIT does not change the data of your sandbox."
+      cs: "Kontrola se na konci vrátí zpět, takže tvůj COMMIT data sandboxu nezmění."
+
+  - id: acid-quiz-letters
+    type: quiz
+    question:
+      en: "The server crashes one second after the application received the confirmation of COMMIT. After the restart the transfer is in the database. Which property is this?"
+      cs: "Server spadne sekundu poté, co aplikace dostala potvrzení COMMIT. Po restartu je převod v databázi. O kterou vlastnost jde?"
+    multiple: false
+    options:
+      - text: {en: "Durability", cs: "Trvanlivost (durability)"}
+        correct: true
+        why: {en: "A committed change survives a failure – thanks to the journal written at commit.", cs: "Potvrzená změna přežije poruchu – díky žurnálu zapsanému při potvrzení."}
+      - text: {en: "Atomicity", cs: "Atomicita"}
+        why: {en: "Atomicity is about all-or-nothing of an unfinished transaction.", cs: "Atomicita se týká „všechno, nebo nic“ u nedokončené transakce."}
+      - text: {en: "Isolation", cs: "Izolace"}
+        why: {en: "Isolation is about concurrent transactions, not about crashes.", cs: "Izolace se týká souběžných transakcí, ne pádů."}
+      - text: {en: "Consistency", cs: "Konzistence"}
+        why: {en: "Consistency is about integrity constraints.", cs: "Konzistence se týká integritních omezení."}
+    explanation:
+      en: "D = durability: what is committed, stays."
+      cs: "D = trvanlivost (durability): co je potvrzené, zůstane."
+
+  - id: acid-quiz-atomicity
+    type: quiz
+    question:
+      en: "The server crashes after the first UPDATE of a transfer (Novák −300), before COMMIT. What is in the database after the restart?"
+      cs: "Server spadne po prvním UPDATE převodu (Novák −300), před COMMIT. Co je v databázi po restartu?"
+    multiple: false
+    options:
+      - text: {en: "The original balances – the transfer did not happen at all", cs: "Původní zůstatky – převod vůbec neproběhl"}
+        correct: true
+        why: {en: "Atomicity: an uncommitted transaction is undone (UNDO) during recovery.", cs: "Atomicita: nepotvrzená transakce se při zotavení vrátí (UNDO)."}
+      - text: {en: "Novák −300, Svoboda unchanged", cs: "Novák −300, Svoboda beze změny"}
+        why: {en: "That would be a half-done transaction – exactly what atomicity forbids.", cs: "To by byla napůl provedená transakce – přesně to atomicita zakazuje."}
+      - text: {en: "Both changes – the database finishes the transaction", cs: "Obě změny – databáze transakci dokončí"}
+        why: {en: "The database does not know the rest of the transaction; it can only undo it.", cs: "Databáze zbytek transakce nezná; může ji jen vrátit."}
+    explanation:
+      en: "All or nothing: without COMMIT it is nothing."
+      cs: "Všechno, nebo nic: bez COMMIT je to nic."
+
+  - id: acid-quiz-states
+    type: quiz
+    question:
+      en: "Which transitions exist in the transaction state diagram?"
+      cs: "Které přechody ve stavovém diagramu transakce existují?"
+    options:
+      - text: {en: "active → partially committed", cs: "aktivní → částečně potvrzená"}
+        correct: true
+        why: {en: "After the last operation and COMMIT.", cs: "Po poslední operaci a COMMIT."}
+      - text: {en: "partially committed → failed", cs: "částečně potvrzená → chybná"}
+        correct: true
+        why: {en: "A crash before the commit record is written.", cs: "Pád dřív, než se zapíše záznam o potvrzení."}
+      - text: {en: "failed → aborted", cs: "chybná → zrušená"}
+        correct: true
+        why: {en: "The only way out of *failed* is a rollback.", cs: "Jediná cesta z *chybná* je vrácení."}
+      - text: {en: "failed → committed", cs: "chybná → potvrzená"}
+        why: {en: "A failed transaction can never be committed.", cs: "Chybnou transakci nelze nikdy potvrdit."}
+      - text: {en: "aborted → active", cs: "zrušená → aktivní"}
+        why: {en: "The aborted transaction is over; the application may start a **new** one.", cs: "Zrušená transakce skončila; aplikace může začít **novou**."}
+    explanation:
+      en: "active → partially committed → committed, or active / partially committed → failed → aborted."
+      cs: "aktivní → částečně potvrzená → potvrzená, nebo aktivní / částečně potvrzená → chybná → zrušená."
+
+  - id: acid-quiz-isolation
+    type: quiz
+    question:
+      en: "During a transfer another user sees Novák already with −300 but Svoboda still without the money. Which property is violated?"
+      cs: "Během převodu jiný uživatel vidí Nováka už s −300, ale Svobodu ještě bez peněz. Která vlastnost je porušená?"
+    multiple: false
+    options:
+      - text: {en: "Isolation", cs: "Izolace"}
+        correct: true
+        why: {en: "He sees a partial effect of an unfinished transaction.", cs: "Vidí dílčí výsledek nedokončené transakce."}
+      - text: {en: "Durability", cs: "Trvanlivost"}
+        why: {en: "Nothing was lost.", cs: "Nic se neztratilo."}
+      - text: {en: "Atomicity", cs: "Atomicita"}
+        why: {en: "The transaction may still finish completely; the problem is that someone looks inside it.", cs: "Transakce může ještě doběhnout celá; problém je, že se do ní někdo dívá."}
+    explanation:
+      en: "Reading uncommitted data is the **dirty read** – see [Isolation levels](/topic/isolation-levels)."
+      cs: "Čtení nepotvrzených dat je **špinavé čtení** (dirty read) – viz [Úrovně izolace](/topic/isolation-levels)."
+
+  - id: acid-quiz-components
+    type: quiz
+    question:
+      en: "Which component of the DBMS mainly provides atomicity and durability?"
+      cs: "Která komponenta DBMS zajišťuje hlavně atomicitu a trvanlivost?"
+    multiple: false
+    options:
+      - text: {en: "Recovery – the journal (log) and UNDO / REDO", cs: "Zotavení – žurnál (log) a UNDO / REDO"}
+        correct: true
+        why: {en: "Undo information gives atomicity, redo information durability.", cs: "Informace pro vrácení dávají atomicitu, informace pro opakování trvanlivost."}
+      - text: {en: "Concurrency control – locks", cs: "Řízení souběhu – zámky"}
+        why: {en: "Locks provide isolation.", cs: "Zámky zajišťují izolaci."}
+      - text: {en: "The optimizer", cs: "Optimalizátor"}
+        why: {en: "The optimizer chooses how to run a query; it has nothing to do with ACID.", cs: "Optimalizátor volí, jak dotaz provést; s ACID nemá nic společného."}
+    explanation:
+      en: "Lecture 10, slide 22: A and D – journal; I – locking protocols; C – the DML algorithms and constraints."
+      cs: "Lecture 10, slide 22: A a D – žurnál; I – zamykací protokoly; C – algoritmy DML a omezení."
+
+  - id: acid-quiz-autocommit
+    type: quiz
+    question:
+      en: "The client has autocommit on. You run two UPDATEs of a transfer one after another and the second one fails. What happens?"
+      cs: "Klient má zapnutý autocommit. Spustíš po sobě dva UPDATE převodu a druhý selže. Co se stane?"
+    multiple: false
+    options:
+      - text: {en: "The first UPDATE stays committed – money is missing", cs: "První UPDATE zůstane potvrzený – peníze chybí"}
+        correct: true
+        why: {en: "In autocommit each command is its own transaction; the first was committed before the second ran.", cs: "V autocommitu je každý příkaz samostatnou transakcí; první byl potvrzen dřív, než běžel druhý."}
+      - text: {en: "Both UPDATEs are undone", cs: "Oba UPDATE se vrátí"}
+        why: {en: "That would require them to be in one transaction (BEGIN … COMMIT).", cs: "To by vyžadovalo, aby byly v jedné transakci (BEGIN … COMMIT)."}
+    explanation:
+      en: "Several commands that belong together must be in an explicit transaction."
+      cs: "Několik příkazů, které patří k sobě, musí být v explicitní transakci."

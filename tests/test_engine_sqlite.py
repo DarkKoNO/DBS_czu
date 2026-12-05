@@ -36,9 +36,11 @@ def test_tables_and_counts(engine, sandbox):
                          "reservation", "performance", "movie_cast", "pat", "doc", "vis",
                          "nf_program", "nf_timetable", "nf_movie", "nf_enrollment", "nf_person_raw",
                          "nf_orders_raw", "nf_orders_flat", "nf_customer", "nf_order", "nf_category",
-                         "nf_product", "nf_order_item"}
+                         "nf_product", "nf_order_item", "tx_account", "tx_flight", "tx_booking",
+                         "ph_title", "ph_copy"}
     assert (info["pat"].row_count, info["doc"].row_count, info["vis"].row_count) == (9, 6, 24)
     assert (info["nf_orders_flat"].row_count, info["nf_order_item"].row_count) == (9, 9)
+    assert (info["tx_account"].row_count, info["ph_title"].row_count, info["ph_copy"].row_count) == (3, 5000, 10001)
     assert info["movie"].row_count == 10 and info["performance"].row_count == 11
     rental = info["rental"]
     assert [c.name for c in rental.columns if c.pk] == ["copy_n", "personal_n", "customer_n"]

@@ -1,0 +1,307 @@
+id: physical-storage
+group: physical
+title: {en: "Physical storage: blocks, ROWID, table organization", cs: "Fyzické uložení: bloky, ROWID, organizace tabulek"}
+lecture: "Lecture 11, slides 2–8, 16–17"
+dataset: physical
+tables: [ph_title, ph_copy]
+
+overview:
+  what:
+    en: "Under the tables and rows that SQL works with, the database stores data in **files** made of **blocks**. Every row has a physical address (**ROWID**). How rows are placed in blocks is the **organization of the table**: a heap, an index-organized table (IOT) or a cluster."
+    cs: "Pod tabulkami a řádky, se kterými pracuje SQL, ukládá databáze data do **souborů** složených z **bloků**. Každý řádek má fyzickou adresu (**ROWID**). Jak jsou řádky v blocích rozmístěné, určuje **organizace tabulky**: halda (heap), tabulka organizovaná indexem (IOT) nebo cluster."
+  why:
+    en: "SQL hides all this (physical independence, the internal level of ANSI/SPARC). But the speed of a query depends on it: how many blocks the database must read from disk. Knowing the physical level explains why indexes help and why some queries are slow."
+    cs: "SQL tohle všechno skrývá (fyzická nezávislost, interní úroveň ANSI/SPARC). Rychlost dotazu ale na tom závisí: kolik bloků musí databáze přečíst z disku. Znalost fyzické úrovně vysvětlí, proč pomáhají indexy a proč jsou některé dotazy pomalé."
+  when:
+    en: "When you design big tables, tune performance, or read an execution plan. The next pages: [B-tree index](/topic/index-btree), [Bitmap index](/topic/index-bitmap), [Query processing](/topic/query-processing). The architecture levels are on [DBS architecture](/topic/dbs-architecture)."
+    cs: "Když navrhuješ velké tabulky, ladíš výkon nebo čteš plán provedení. Další stránky: [B-strom](/topic/index-btree), [Bitmapový index](/topic/index-bitmap), [Zpracování dotazu](/topic/query-processing). Úrovně architektury jsou na stránce [Architektura DBS](/topic/dbs-architecture)."
+
+theory:
+  en: |
+    ### Levels of looking at the data
+
+    | level | what we see | who works with it |
+    |---|---|---|
+    | conceptual | entities, relationships (E-R) | analyst |
+    | logical | tables, columns, keys, constraints (SQL) | programmer, SQL |
+    | **physical** | files, blocks, row addresses, indexes, organization of tables | DBMS, administrator |
+
+    ### Logical and physical structure of an Oracle database
+
+    | logical structure | meaning | physical structure |
+    |---|---|---|
+    | **database** | everything | |
+    | **tablespace** | a named storage area (e.g. USERS, UNDO); consists of data files | **data file** (one or more per tablespace) |
+    | **segment** | the space of one object – a table, an index | |
+    | **extent** | a continuous group of blocks allocated to a segment at once | lies in one data file |
+    | **DB block** | the unit of reading and writing (typically 8 kB); holds rows | consists of several **OS blocks** |
+    | **row** | one row of a table, inside a block | |
+
+    A database block is the smallest unit the database reads from disk. Reading one row means reading its whole block – so what matters for speed is **the number of blocks**, not of rows.
+
+    **Files of an Oracle database:** data files, the **control file** (structure of the database, mirrored), **online redo log** files (mirrored) and their **archived copies**, the **parameter** file. The redo and undo are explained on the page [Recovery](/topic/recovery).
+
+    **Two-tier and multi-tier architecture:** clients (desktop, laptop, application servers) connect over the network to the database server; the server works with the data tables, the data dictionary (system catalog) and the transaction journal (redo, undo). In a multi-tier architecture, users connect to an application server, which connects to the database.
+
+    ### ROWID – the address of a row
+
+    Every row has a physical address: in Oracle the **ROWID** (e.g. `AAAsaTAAHAAA656AAB` = number of the object, of the data file, of the block and of the row in the block). Two ways to find a row:
+
+    | selection | example | how the database searches |
+    |---|---|---|
+    | **associative** (by value) | `WHERE name = 'Titul 2'` | must search: read the whole table, or use an index |
+    | **by address** | `WHERE ROWID = 'AAAsaTAAHAAA656AAB'` | goes straight to the block – the fastest access |
+
+    Applications should not store ROWIDs – the address can change (moving a table, IOT). Indexes do store them: an index entry is *key value + ROWID*.
+
+    ### Organization of tables
+
+    | organization | how rows are stored | advantages | disadvantages |
+    |---|---|---|---|
+    | **heap table** (the default) | without order, a new row goes to the first free space | simple; good for reading the whole table | finding a row by value without an index = reading everything |
+    | **heap + index** | heap, plus B-tree indexes pointing to rows by ROWID | fast access by the indexed columns | each index costs space and slows down DML |
+    | **index-organized table (IOT)** | the rows themselves are stored in the B-tree of the primary key, ordered by the key | fast access and ranges by the key; no duplicate storage of the key in the index and in the table | not suitable for frequent updates or large rows without key-based access |
+    | **cluster** | rows of **several tables** with the same cluster key are stored in the same block (a title together with its copies) | a join by the cluster key reads one block | slower full scans of one table; suits data mostly read together |
+
+    In a heap with an index the search goes *index → ROWID → block of the table* (two structures). In an IOT the leaf of the index **is** the row (one structure).
+  cs: |
+    ### Úrovně pohledu na data
+
+    | úroveň | co vidíme | kdo s ní pracuje |
+    |---|---|---|
+    | konceptuální | entity, vztahy (E-R) | analytik |
+    | logická | tabulky, sloupce, klíče, omezení (SQL) | programátor, SQL |
+    | **fyzická** | soubory, bloky, adresy řádků, indexy, organizace tabulek | DBMS, administrátor |
+
+    ### Logická a fyzická struktura databáze Oracle
+
+    | logická struktura | význam | fyzická struktura |
+    |---|---|---|
+    | **databáze** | všechno | |
+    | **tabulkový prostor** (*tablespace*) | pojmenovaná oblast úložiště (např. USERS, UNDO); skládá se z datových souborů | **datový soubor** (jeden nebo víc na tabulkový prostor) |
+    | **segment** | prostor jednoho objektu – tabulky, indexu | |
+    | **extent** | souvislá skupina bloků přidělená segmentu najednou | leží v jednom datovém souboru |
+    | **databázový blok** | jednotka čtení a zápisu (typicky 8 kB); obsahuje řádky | skládá se z několika **bloků OS** |
+    | **řádek** | jeden řádek tabulky, uvnitř bloku | |
+
+    Databázový blok je nejmenší jednotka, kterou databáze čte z disku. Přečíst jeden řádek znamená přečíst celý jeho blok – pro rychlost proto rozhoduje **počet bloků**, ne řádků.
+
+    **Soubory databáze Oracle:** datové soubory, **řídicí soubor** (*control file*: struktura databáze, zrcadlený), soubory **online redo log** (zrcadlené) a jejich **archivní kopie**, soubor **parametrů**. Redo a undo vysvětluje stránka [Zotavení z chyb](/topic/recovery).
+
+    **Dvouvrstvá a vícevrstvá architektura:** klienti (počítače, notebooky, aplikační servery) se po síti připojují k databázovému serveru; server pracuje s datovými tabulkami, datovým slovníkem (systémovým katalogem) a transakčním žurnálem (redo, undo). Ve vícevrstvé architektuře se uživatelé připojují k aplikačnímu serveru a teprve ten k databázi.
+
+    ### ROWID – adresa řádku
+
+    Každý řádek má fyzickou adresu: v Oracle **ROWID** (např. `AAAsaTAAHAAA656AAB` = číslo objektu, datového souboru, bloku a řádku v bloku). Řádek jde najít dvěma způsoby:
+
+    | výběr | příklad | jak databáze hledá |
+    |---|---|---|
+    | **asociativní** (podle hodnoty) | `WHERE name = 'Titul 2'` | musí hledat: přečíst celou tabulku, nebo použít index |
+    | **podle adresy** | `WHERE ROWID = 'AAAsaTAAHAAA656AAB'` | jde rovnou do bloku – nejrychlejší přístup |
+
+    Aplikace by ROWID ukládat neměly – adresa se může změnit (přesun tabulky, IOT). Indexy je ukládají: položka indexu je *hodnota klíče + ROWID*.
+
+    ### Organizace tabulek
+
+    | organizace | jak jsou řádky uložené | výhody | nevýhody |
+    |---|---|---|---|
+    | **halda** (*heap table*, výchozí) | bez pořadí, nový řádek jde na první volné místo | jednoduchá; dobrá pro čtení celé tabulky | najít řádek podle hodnoty bez indexu = přečíst všechno |
+    | **halda + index** | halda a k ní B-stromové indexy, které ukazují na řádky přes ROWID | rychlý přístup podle indexovaných sloupců | každý index stojí místo a zpomaluje DML |
+    | **tabulka organizovaná indexem** (IOT, *index-organized table*) | řádky samy jsou uložené v B-stromu primárního klíče, seřazené podle klíče | rychlý přístup a rozsahy podle klíče; klíč není uložen dvakrát (v indexu i v tabulce) | nevhodná pro časté změny nebo velké řádky bez přístupu přes klíč |
+    | **cluster** | řádky **více tabulek** se stejným klíčem clusteru jsou ve stejném bloku (titul spolu se svými kopiemi) | spojení podle klíče clusteru přečte jeden blok | pomalejší čtení celé jedné tabulky; hodí se pro data čtená většinou spolu |
+
+    U haldy s indexem vede hledání *index → ROWID → blok tabulky* (dvě struktury). U IOT **je** list indexu přímo řádek (jedna struktura).
+
+boxes:
+  - type: remember
+    title: {en: "Blocks, not rows", cs: "Bloky, ne řádky"}
+    text:
+      en: "The cost of a query is roughly the number of blocks read from disk. An index, an IOT or a cluster all try to make the database read fewer blocks."
+      cs: "Cena dotazu je zhruba počet bloků přečtených z disku. Index, IOT i cluster se snaží, aby databáze četla méně bloků."
+  - type: engine
+    engine: sqlite
+    text:
+      en: "SQLite stores every ordinary table as a B-tree ordered by the hidden column **rowid** (an `INTEGER PRIMARY KEY` is the rowid itself) – something between a heap and an IOT. A table created `WITHOUT ROWID` is a true index-organized table: it is stored in the B-tree of its primary key and has no rowid. A file of a SQLite database consists of pages (blocks) of 4 kB."
+      cs: "SQLite ukládá každou běžnou tabulku jako B-strom seřazený podle skrytého sloupce **rowid** (`INTEGER PRIMARY KEY` je přímo rowid) – něco mezi haldou a IOT. Tabulka vytvořená `WITHOUT ROWID` je skutečná tabulka organizovaná indexem: je uložená v B-stromu primárního klíče a rowid nemá. Soubor databáze SQLite se skládá ze stránek (bloků) o velikosti 4 kB."
+  - type: engine
+    engine: postgres
+    text:
+      en: "PostgreSQL stores tables as heaps; the address of a row is `ctid` (block number, row in the block), e.g. `SELECT ctid, * FROM ph_title`. It has no IOT; the command `CLUSTER` sorts a table once by an index, but new rows are not kept in order."
+      cs: "PostgreSQL ukládá tabulky jako haldy; adresa řádku je `ctid` (číslo bloku, řádek v bloku), např. `SELECT ctid, * FROM ph_title`. IOT nemá; příkaz `CLUSTER` tabulku jednorázově seřadí podle indexu, nové řádky se ale v pořadí neudržují."
+
+examples:
+  - id: phys-rowid
+    doc_check: false
+    title: {en: "The address of a row", cs: "Adresa řádku"}
+    task:
+      en: "Show the row addresses of the copies of title 2 (Lecture 11, slide 8 shows the same with Oracle's ROWID)."
+      cs: "Zobraz adresy řádků kopií titulu 2 (Lecture 11, slide 8 ukazuje totéž s ROWID v Oracle)."
+    sql: |
+      SELECT rowid, title_id, copy_id, acquired
+      FROM ph_copy
+      WHERE title_id = 2;
+    engines: [sqlite]
+    after:
+      en: "In SQLite the rowid is a number; in Oracle a string encoding the file, block and row. Both are the physical address the indexes point to."
+      cs: "V SQLite je rowid číslo; v Oracle řetězec, který kóduje soubor, blok a řádek. Obojí je fyzická adresa, na kterou ukazují indexy."
+
+  - id: phys-associative
+    doc_check: false
+    title: {en: "Associative selection: searching the heap", cs: "Asociativní výběr: prohledání haldy"}
+    task:
+      en: "The plan of a search by name – there is no index on name."
+      cs: "Plán hledání podle názvu – na sloupci name není index."
+    sql: |
+      EXPLAIN QUERY PLAN
+      SELECT * FROM ph_title WHERE name = 'Titul 2';
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: red}}
+      legend:
+        en: "Red: `SCAN ph_title` – all 5000 rows (all blocks of the table) are read."
+        cs: "Červeně: `SCAN ph_title` – přečte se všech 5000 řádků (všechny bloky tabulky)."
+
+  - id: phys-by-address
+    doc_check: false
+    title: {en: "Selection by address", cs: "Výběr podle adresy"}
+    task:
+      en: "The plan of a search by title_id, which is the rowid (the address) in SQLite."
+      cs: "Plán hledání podle title_id, které je v SQLite přímo rowid (adresa)."
+    sql: |
+      EXPLAIN QUERY PLAN
+      SELECT * FROM ph_title WHERE title_id = 2;
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: green}}
+      legend:
+        en: "Green: `SEARCH … USING INTEGER PRIMARY KEY (rowid=?)` – the database goes straight to the row."
+        cs: "Zeleně: `SEARCH … USING INTEGER PRIMARY KEY (rowid=?)` – databáze jde rovnou na řádek."
+    after:
+      en: "Oracle: `SELECT * FROM titul WHERE ROWID = 'AAAsaTAAHAAA656AAB'` – the slide calls it a *surreal feature*: fast, but nobody knows the address in advance. In practice the address comes from an index."
+      cs: "Oracle: `SELECT * FROM titul WHERE ROWID = 'AAAsaTAAHAAA656AAB'` – slide to nazývá *surreal feature*: rychlé, ale adresu nikdo předem nezná. V praxi adresu dodá index."
+
+  - id: phys-iot
+    doc_check: false
+    title: {en: "An index-organized table in SQLite", cs: "Tabulka organizovaná indexem v SQLite"}
+    task:
+      en: "Create a copy of the titles as an IOT (`WITHOUT ROWID`) and try to read its rowid."
+      cs: "Vytvoř kopii titulů jako IOT (`WITHOUT ROWID`) a zkus přečíst její rowid."
+    sql: |
+      CREATE TABLE ph_title_iot (
+          title_id INTEGER PRIMARY KEY,
+          name     VARCHAR(40) NOT NULL
+      ) WITHOUT ROWID;
+
+      INSERT INTO ph_title_iot SELECT title_id, name FROM ph_title;
+
+      SELECT rowid FROM ph_title_iot;
+    engines: [sqlite]
+    expect_error: true
+    after:
+      en: "The IOT has no rowid – the row lives directly in the leaf of the primary key's B-tree, so there is no separate address. Oracle: `CREATE TABLE … (…) ORGANIZATION INDEX;`."
+      cs: "IOT nemá rowid – řádek bydlí přímo v listu B-stromu primárního klíče, žádná samostatná adresa tedy není. Oracle: `CREATE TABLE … (…) ORGANIZATION INDEX;`."
+
+exercises:
+  - id: phys-ex-count-blocks
+    doc_check: false
+    task:
+      en: "How many copies does each of the titles 1–5 have? Show title_id and the number of copies, ordered by title_id. (In a cluster with the key title_id, a title and its copies would be in one block.)"
+      cs: "Kolik kopií má každý z titulů 1–5? Zobraz title_id a počet kopií, seřazené podle title_id. (V clusteru s klíčem title_id by byl titul a jeho kopie v jednom bloku.)"
+    solution: |
+      SELECT title_id, COUNT(*) AS copies
+      FROM ph_copy
+      WHERE title_id <= 5
+      GROUP BY title_id
+      ORDER BY title_id;
+    check: ordered
+    hint: {en: "GROUP BY title_id with COUNT(*).", cs: "GROUP BY title_id s COUNT(*)."}
+
+  - id: phys-quiz-structure
+    type: quiz
+    question:
+      en: "Order the logical structures of Oracle from the largest to the smallest."
+      cs: "Seřaď logické struktury Oracle od největší po nejmenší."
+    multiple: false
+    options:
+      - text: {en: "tablespace → segment → extent → block → row", cs: "tabulkový prostor → segment → extent → blok → řádek"}
+        correct: true
+        why: {en: "A tablespace holds segments, a segment consists of extents, an extent of blocks, a block holds rows.", cs: "Tabulkový prostor obsahuje segmenty, segment se skládá z extentů, extent z bloků, blok obsahuje řádky."}
+      - text: {en: "tablespace → extent → segment → block → row", cs: "tabulkový prostor → extent → segment → blok → řádek"}
+        why: {en: "A segment (a table) consists of extents, not the other way round.", cs: "Segment (tabulka) se skládá z extentů, ne naopak."}
+      - text: {en: "segment → tablespace → block → extent → row", cs: "segment → tabulkový prostor → blok → extent → řádek"}
+        why: {en: "An extent is a group of blocks.", cs: "Extent je skupina bloků."}
+    explanation:
+      en: "Lecture 11, slide 3; the physical side: data files and OS blocks."
+      cs: "Lecture 11, slide 3; fyzická strana: datové soubory a bloky OS."
+
+  - id: phys-quiz-unit
+    type: quiz
+    question:
+      en: "What is the smallest unit the database reads from disk?"
+      cs: "Jaká je nejmenší jednotka, kterou databáze čte z disku?"
+    multiple: false
+    options:
+      - text: {en: "A database block", cs: "Databázový blok"}
+        correct: true
+        why: {en: "Even for one row the whole block is read.", cs: "I kvůli jednomu řádku se čte celý blok."}
+      - text: {en: "A row", cs: "Řádek"}
+        why: {en: "Rows are inside blocks; the disk is read by blocks.", cs: "Řádky jsou uvnitř bloků; disk se čte po blocích."}
+      - text: {en: "An extent", cs: "Extent"}
+        why: {en: "An extent is a unit of allocation, not of reading.", cs: "Extent je jednotka přidělování místa, ne čtení."}
+    explanation:
+      en: "That is why the number of blocks read is the measure of a query's cost."
+      cs: "Proto je počet přečtených bloků měřítkem ceny dotazu."
+
+  - id: phys-quiz-iot
+    type: quiz
+    question:
+      en: "Which statements about an index-organized table (IOT) are true?"
+      cs: "Která tvrzení o tabulce organizované indexem (IOT) platí?"
+    options:
+      - text: {en: "Rows are stored in the B-tree of the primary key, ordered by the key", cs: "Řádky jsou uložené v B-stromu primárního klíče, seřazené podle klíče"}
+        correct: true
+        why: {en: "The leaf of the index is the row.", cs: "List indexu je přímo řádek."}
+      - text: {en: "Access by the primary key and key ranges are fast", cs: "Přístup podle primárního klíče a rozsahy klíče jsou rychlé"}
+        correct: true
+        why: {en: "One structure, ordered by the key.", cs: "Jedna struktura, seřazená podle klíče."}
+      - text: {en: "It is the best choice for any table", cs: "Je to nejlepší volba pro každou tabulku"}
+        why: {en: "Not for tables with frequent changes or large rows accessed otherwise than by the key.", cs: "Ne pro tabulky s častými změnami nebo velkými řádky, ke kterým se přistupuje jinak než přes klíč."}
+    explanation:
+      en: "Heap = no order; IOT = ordered by the primary key."
+      cs: "Halda = bez pořadí; IOT = seřazená podle primárního klíče."
+
+  - id: phys-quiz-cluster
+    type: quiz
+    question:
+      en: "What is stored together in a cluster?"
+      cs: "Co je v clusteru uloženo pohromadě?"
+    multiple: false
+    options:
+      - text: {en: "Rows of several tables with the same value of the cluster key (a title and its copies)", cs: "Řádky více tabulek se stejnou hodnotou klíče clusteru (titul a jeho kopie)"}
+        correct: true
+        why: {en: "A join by the cluster key then reads one block.", cs: "Spojení podle klíče clusteru pak přečte jeden blok."}
+      - text: {en: "All indexes of one table", cs: "Všechny indexy jedné tabulky"}
+        why: {en: "Indexes are separate segments.", cs: "Indexy jsou samostatné segmenty."}
+      - text: {en: "Several copies of the database on different servers", cs: "Více kopií databáze na různých serverech"}
+        why: {en: "That would be replication; \"cluster\" of servers (RAC) is a different meaning of the word.", cs: "To by byla replikace; „cluster“ serverů (RAC) je jiný význam slova."}
+    explanation:
+      en: "Lecture 11, slide 17: TITUL and KOPIE with the cluster key TITUL_ID."
+      cs: "Lecture 11, slide 17: TITUL a KOPIE s klíčem clusteru TITUL_ID."
+
+  - id: phys-quiz-rowid
+    type: quiz
+    question:
+      en: "Why should an application not store the ROWID of a row permanently (e.g. instead of a foreign key)?"
+      cs: "Proč by aplikace neměla ROWID řádku trvale ukládat (např. místo cizího klíče)?"
+    multiple: false
+    options:
+      - text: {en: "The physical address can change (moving or rebuilding a table, IOT)", cs: "Fyzická adresa se může změnit (přesun nebo přestavba tabulky, IOT)"}
+        correct: true
+        why: {en: "Keys are logical and stable; addresses are physical.", cs: "Klíče jsou logické a stálé; adresy jsou fyzické."}
+      - text: {en: "Selection by ROWID is slow", cs: "Výběr podle ROWID je pomalý"}
+        why: {en: "It is the fastest access there is.", cs: "Je to nejrychlejší přístup, jaký existuje."}
+    explanation:
+      en: "Physical data independence: applications work with the logical level."
+      cs: "Fyzická datová nezávislost: aplikace pracují s logickou úrovní."

@@ -1,0 +1,289 @@
+id: query-processing
+group: physical
+title: {en: "Query processing and optimization", cs: "Zpracování a optimalizace dotazu"}
+lecture: "Lecture 11, slides 19–21"
+dataset: physical
+tables: [ph_title, ph_copy]
+
+overview:
+  what:
+    en: "An SQL statement goes through the phases **parse** (check and translate), **optimize** (choose the execution plan), **bind** (fill in the variables), **execute** and **fetch** (send the rows to the client). The **optimizer** chooses the plan with the lowest estimated **cost** – which indexes, which order and method of joins."
+    cs: "Příkaz SQL projde fázemi **parse** (kontrola a překlad), **optimalizace** (volba plánu provedení), **bind** (dosazení proměnných), **execute** (provedení) a **fetch** (předání řádků klientovi). **Optimalizátor** vybere plán s nejnižší odhadovanou **cenou** – které indexy, jaké pořadí a způsob spojení."
+  why:
+    en: "SQL says *what* you want, not *how* to get it. The same query can take a millisecond or an hour depending on the plan. Knowing the phases and the plan is how you find out why a query is slow and what helps: an index, a different query, statistics, denormalization."
+    cs: "SQL říká, *co* chceš, ne *jak* to získat. Stejný dotaz může trvat milisekundu nebo hodinu podle plánu. Znalost fází a plánu je cesta, jak zjistit, proč je dotaz pomalý a co pomůže: index, jiný dotaz, statistiky, denormalizace."
+  when:
+    en: "When an application is slow, when you write code that sends SQL to the database (bind variables!), and when you decide between normalization and denormalization. Builds on [B-tree](/topic/index-btree) and [CREATE INDEX](/topic/indexes); the logical order of the clauses is on [Query processing order](/topic/processing-order)."
+    cs: "Když je aplikace pomalá, když píšeš kód, který posílá SQL do databáze (vázané proměnné!), a když se rozhoduješ mezi normalizací a denormalizací. Navazuje na [B-strom](/topic/index-btree) a [CREATE INDEX](/topic/indexes); logické pořadí klauzulí je na stránce [Pořadí zpracování dotazu](/topic/processing-order)."
+
+theory:
+  en: |
+    ### Phases of processing a statement
+
+    | phase | what happens | in the application (JDBC, ODBC, PHP …) |
+    |---|---|---|
+    | **parse** | syntax check, semantic check against the system catalog (do the tables and columns exist? privileges?), translation; the parsed statement is stored in a cache (Oracle: *shared pool*) | `prepareStatement("SELECT … WHERE id = ?")` |
+    | **optimize** | the optimizer chooses the **execution plan** (part of parsing in Oracle – *hard parse*) | |
+    | **bind** | the values of the variables (`?`, `:id`) are filled in | `setInt(1, 42)` |
+    | **execute** | the plan is run; for DML the rows are changed | `executeQuery()` / `executeUpdate()` |
+    | **fetch** | the result rows are sent to the client, in batches | `while (rs.next())` |
+
+    Every phase may end with an **error code** that the API passes to the application (e.g. *table does not exist* at parse, *unique constraint violated* at execute).
+
+    The APIs (ODBC, JDBC, PHP libraries) copy these phases. **ORM** frameworks (Hibernate, Ruby on Rails' ActiveRecord …) hide SQL entirely – they generate it from objects; convenient, but the generated queries are worth checking.
+
+    **Bind variables:** a statement with `?` is parsed and optimized **once** and then executed many times with different values – the cached plan is reused (*soft parse*). Gluing values into the text (`"… WHERE id = " + id`) makes every statement new (a hard parse each time) and opens the door to **SQL injection**.
+
+    ### The optimizer
+
+    - **Cost-based optimizer:** generates possible plans (full scan or index? which join order? nested loops, hash join, merge join?) and estimates their **cost** – mainly the number of blocks read and the CPU time.
+    - The estimates come from **statistics**: number of rows and blocks, number of distinct values, distribution of values (histograms). Outdated statistics = bad plans. Collecting: `ANALYZE` (SQLite, PostgreSQL), `DBMS_STATS.GATHER_TABLE_STATS` (Oracle).
+    - The plan can be shown without running the query: `EXPLAIN QUERY PLAN` (SQLite), `EXPLAIN` / `EXPLAIN ANALYZE` (PostgreSQL), `EXPLAIN PLAN FOR` + `DBMS_XPLAN.DISPLAY` (Oracle).
+
+    ### Techniques for faster access (slide 20)
+
+    | technique | example | price |
+    |---|---|---|
+    | **indexes** and special structures | B-tree, bitmap, IOT, cluster, partitioning | slower DML, space |
+    | **redundancy, denormalization** | storing the total of an order, merging tables read always together | update anomalies – the program must keep the copies consistent (page [Functional dependencies](/topic/functional-dependencies)) |
+    | **materialized views** | a stored result of an aggregation, refreshed periodically | data are not quite current; space |
+    | **buffers (caches)** | data blocks in memory, parsed statements and cursors | memory |
+    | finding **which queries** to optimize | statistics of the most frequent / slowest statements | analysis time |
+    | **system resources and configuration** | memory size and structure, disks, database parameters, backups | money, administration |
+
+    The design trade-off: **normalization** (no redundancy, easy changes – OLTP) × **denormalization** (fewer joins, faster reading – DSS, reports).
+
+    ### To remember (slide 21)
+
+    - (Relational) databases do not work reasonably without indexes on larger data.
+    - The database creates some indexes automatically to check constraints (PRIMARY KEY, UNIQUE).
+    - B-tree indexes are used most in OLTP (data almost unique); bitmap indexes for very non-unique data.
+    - Indexes must be maintained – queries save, DML pays.
+    - An index can be simple or composite, unique or non-unique.
+  cs: |
+    ### Fáze zpracování příkazu
+
+    | fáze | co se děje | v aplikaci (JDBC, ODBC, PHP …) |
+    |---|---|---|
+    | **parse** | kontrola syntaxe, sémantická kontrola proti systémovému katalogu (existují tabulky a sloupce? oprávnění?), překlad; zpracovaný příkaz se uloží do mezipaměti (Oracle: *shared pool*) | `prepareStatement("SELECT … WHERE id = ?")` |
+    | **optimalizace** | optimalizátor zvolí **plán provedení** (v Oracle součást parse – *hard parse*) | |
+    | **bind** | dosadí se hodnoty proměnných (`?`, `:id`) | `setInt(1, 42)` |
+    | **execute** | plán se provede; u DML se změní řádky | `executeQuery()` / `executeUpdate()` |
+    | **fetch** | řádky výsledku se po dávkách předají klientovi | `while (rs.next())` |
+
+    Každá fáze může skončit **chybovým kódem**, který API předá aplikaci (např. *tabulka neexistuje* při parse, *porušení jedinečnosti* při execute).
+
+    Rozhraní (ODBC, JDBC, knihovny PHP) tyto fáze kopírují. **ORM** frameworky (Hibernate, ActiveRecord v Ruby on Rails …) SQL úplně skrývají – generují ho z objektů; pohodlné, ale vygenerované dotazy stojí za kontrolu.
+
+    **Vázané proměnné** (*bind variables*): příkaz s `?` se zpracuje a optimalizuje **jednou** a pak se mnohokrát provede s různými hodnotami – plán z mezipaměti se použije znovu (*soft parse*). Lepení hodnot do textu (`"… WHERE id = " + id`) udělá z každého příkazu nový (pokaždé hard parse) a otevře dveře **SQL injection**.
+
+    ### Optimalizátor
+
+    - **Optimalizátor založený na ceně** (*cost-based*): vytvoří možné plány (čtení celé tabulky, nebo index? jaké pořadí spojení? nested loops, hash join, merge join?) a odhadne jejich **cenu** – hlavně počet čtených bloků a čas CPU.
+    - Odhady vycházejí ze **statistik**: počet řádků a bloků, počet různých hodnot, rozložení hodnot (histogramy). Zastaralé statistiky = špatné plány. Sběr: `ANALYZE` (SQLite, PostgreSQL), `DBMS_STATS.GATHER_TABLE_STATS` (Oracle).
+    - Plán jde zobrazit bez spuštění dotazu: `EXPLAIN QUERY PLAN` (SQLite), `EXPLAIN` / `EXPLAIN ANALYZE` (PostgreSQL), `EXPLAIN PLAN FOR` + `DBMS_XPLAN.DISPLAY` (Oracle).
+
+    ### Techniky pro rychlejší přístup (slide 20)
+
+    | technika | příklad | cena |
+    |---|---|---|
+    | **indexy** a zvláštní struktury | B-strom, bitmapa, IOT, cluster, rozdělení tabulky (partitioning) | pomalejší DML, místo |
+    | **redundance, denormalizace** | uložený součet objednávky, sloučení tabulek, které se čtou vždy spolu | aktualizační anomálie – program musí kopie udržovat konzistentní (stránka [Funkční závislosti](/topic/functional-dependencies)) |
+    | **materializované pohledy** | uložený výsledek agregace, pravidelně obnovovaný | data nejsou úplně aktuální; místo |
+    | **vyrovnávací paměti** | datové bloky v paměti, zpracované příkazy a kurzory | paměť |
+    | zjistit, **které dotazy** optimalizovat | statistiky nejčastějších / nejpomalejších příkazů | čas na analýzu |
+    | **systémové prostředky a konfigurace** | velikost a struktura paměti, disky, parametry databáze, zálohy | peníze, správa |
+
+    Návrhový kompromis: **normalizace** (bez redundance, snadné změny – OLTP) × **denormalizace** (méně spojení, rychlejší čtení – DSS, reporty).
+
+    ### Zapamatuj si (slide 21)
+
+    - (Relační) databáze bez indexů na větších datech rozumně nefungují.
+    - Databáze některé indexy vytváří automaticky kvůli kontrole omezení (PRIMARY KEY, UNIQUE).
+    - B-stromové indexy se nejvíc používají v OLTP (data téměř jedinečná); bitmapové pro velmi nejedinečná data.
+    - Indexy se musí udržovat – dotazy šetří, DML platí.
+    - Index může být jednoduchý nebo složený, jedinečný nebo nejedinečný.
+
+boxes:
+  - type: remember
+    title: {en: "Parse – bind – execute – fetch", cs: "Parse – bind – execute – fetch"}
+    text:
+      en: "Parse once (with `?`), bind and execute many times, fetch the rows in batches. The plan is chosen by the optimizer from statistics; `EXPLAIN` shows it."
+      cs: "Parse jednou (s `?`), bind a execute mnohokrát, řádky fetch po dávkách. Plán volí optimalizátor podle statistik; `EXPLAIN` ho ukáže."
+  - type: warning
+    title: {en: "Never glue values into SQL", cs: "Nikdy nelep hodnoty do SQL"}
+    text:
+      en: "`\"SELECT … WHERE name = '\" + input + \"'\"` – an input `' OR '1'='1` changes the meaning of the query (SQL injection), and every call is a new statement for the parser. Use bind variables."
+      cs: "`\"SELECT … WHERE name = '\" + vstup + \"'\"` – vstup `' OR '1'='1` změní význam dotazu (SQL injection) a každé volání je pro parser nový příkaz. Používej vázané proměnné."
+  - type: tip
+    text:
+      en: "Before adding an index, look at the plan: is the slow step a `SCAN` of a big table filtered by a selective condition? Then an index on that column helps. A `SCAN` of a small table is fine."
+      cs: "Než přidáš index, podívej se na plán: je pomalý krok `SCAN` velké tabulky filtrované selektivní podmínkou? Pak pomůže index na tom sloupci. `SCAN` malé tabulky je v pořádku."
+
+examples:
+  - id: qp-join-plan
+    doc_check: false
+    title: {en: "The plan of a join", cs: "Plán spojení"}
+    task:
+      en: "Show the plan of a query that finds the copies of 'Titul 7'."
+      cs: "Zobraz plán dotazu, který najde kopie titulu 'Titul 7'."
+    sql: |
+      EXPLAIN QUERY PLAN
+      SELECT t.name, c.copy_id
+      FROM ph_title t
+      JOIN ph_copy c ON c.title_id = t.title_id
+      WHERE t.name = 'Titul 7';
+    engines: [sqlite]
+    after:
+      en: "Row 1 `SCAN t`: the outer loop reads all 5000 titles to find the name. Row 2 `SEARCH c USING … INDEX`: for each found title the copies are found through the index of the primary key (title_id, copy_id) – a nested-loop join."
+      cs: "Řádek 1 `SCAN t`: vnější smyčka čte všech 5000 titulů, aby našla název. Řádek 2 `SEARCH c USING … INDEX`: pro každý nalezený titul se kopie najdou přes index primárního klíče (title_id, copy_id) – spojení vnořenými cykly (nested loops)."
+
+  - id: qp-join-plan-index
+    doc_check: false
+    title: {en: "The same join with an index", cs: "Totéž spojení s indexem"}
+    task:
+      en: "Add an index on name and show the plan again."
+      cs: "Přidej index na name a zobraz plán znovu."
+    sql: |
+      CREATE INDEX ph_title_name_ix ON ph_title (name);
+
+      EXPLAIN QUERY PLAN
+      SELECT t.name, c.copy_id
+      FROM ph_title t
+      JOIN ph_copy c ON c.title_id = t.title_id
+      WHERE t.name = 'Titul 7';
+    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: detail, color: green}}
+      legend:
+        en: "Green: both steps are now index searches – a few block reads instead of 5000 rows."
+        cs: "Zeleně: oba kroky jsou teď hledání v indexu – pár čtení bloků místo 5000 řádků."
+    after:
+      en: "The query text did not change at all – only the physical level. That is the physical data independence."
+      cs: "Text dotazu se vůbec nezměnil – jen fyzická úroveň. To je fyzická datová nezávislost."
+
+  - id: qp-materialized
+    doc_check: false
+    title: {en: "Redundancy for speed: a summary table", cs: "Redundance kvůli rychlosti: souhrnná tabulka"}
+    task:
+      en: "A report asks again and again how many titles there are per year and genre. Store the result once (like a materialized view) and read the summary from it."
+      cs: "Report se pořád dokola ptá, kolik titulů je v každém roce a žánru. Ulož výsledek jednou (jako materializovaný pohled) a souhrn čti z něj."
+    sql: |
+      CREATE TABLE ph_year_stats AS
+      SELECT year_made, genre, COUNT(*) AS titles
+      FROM ph_title
+      GROUP BY year_made, genre;
+
+      SELECT * FROM ph_year_stats
+      WHERE year_made = 2003
+      ORDER BY genre;
+    after:
+      en: "Reading 20 stored rows is cheaper than grouping 5000 rows every time. The price: when titles change, the summary is out of date until it is recomputed. Oracle and PostgreSQL have `CREATE MATERIALIZED VIEW` with `REFRESH` for exactly this."
+      cs: "Přečíst 20 uložených řádků je levnější než pokaždé seskupovat 5000 řádků. Cena: když se tituly změní, souhrn je zastaralý, dokud se nepřepočítá. Oracle a PostgreSQL mají přesně na to `CREATE MATERIALIZED VIEW` s `REFRESH`."
+
+exercises:
+  - id: qp-ex-plan
+    doc_check: false
+    engines: [sqlite]
+    task:
+      en: "Show the plan (EXPLAIN QUERY PLAN) of the query that counts titles per year: `SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made`."
+      cs: "Zobraz plán (EXPLAIN QUERY PLAN) dotazu, který počítá tituly po letech: `SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made`."
+    solution: |
+      EXPLAIN QUERY PLAN
+      SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made;
+    hint: {en: "Write EXPLAIN QUERY PLAN in front of the query.", cs: "Napiš EXPLAIN QUERY PLAN před dotaz."}
+    note:
+      en: "`USE TEMP B-TREE FOR GROUP BY` – without an index on year_made SQLite builds a temporary B-tree to group the rows. With an index the rows would already come sorted."
+      cs: "`USE TEMP B-TREE FOR GROUP BY` – bez indexu na year_made si SQLite pro seskupení postaví dočasný B-strom. S indexem by řádky přišly už seřazené."
+
+  - id: qp-quiz-phases
+    type: quiz
+    question:
+      en: "In which phase does the database find out that a table in the query does not exist?"
+      cs: "Ve které fázi databáze zjistí, že tabulka v dotazu neexistuje?"
+    multiple: false
+    shuffle: false
+    options:
+      - text: {en: "parse", cs: "parse"}
+        correct: true
+        why: {en: "The semantic check against the system catalog.", cs: "Sémantická kontrola proti systémovému katalogu."}
+      - text: {en: "bind", cs: "bind"}
+        why: {en: "Bind only fills in values.", cs: "Bind jen dosazuje hodnoty."}
+      - text: {en: "execute", cs: "execute"}
+        why: {en: "Too late – the plan needs the table.", cs: "Pozdě – plán tabulku potřebuje."}
+      - text: {en: "fetch", cs: "fetch"}
+        why: {en: "Fetch only sends rows.", cs: "Fetch jen posílá řádky."}
+    explanation:
+      en: "Parse = syntax + semantics (catalog, privileges)."
+      cs: "Parse = syntaxe + sémantika (katalog, oprávnění)."
+
+  - id: qp-quiz-bind
+    type: quiz
+    question:
+      en: "Why use bind variables (`WHERE id = ?`) instead of gluing the value into the text of the query?"
+      cs: "Proč používat vázané proměnné (`WHERE id = ?`) místo vlepení hodnoty do textu dotazu?"
+    options:
+      - text: {en: "The statement is parsed and optimized once and the plan is reused", cs: "Příkaz se zpracuje a optimalizuje jednou a plán se použije znovu"}
+        correct: true
+        why: {en: "Soft parse instead of a hard parse every time.", cs: "Soft parse místo pokaždé hard parse."}
+      - text: {en: "It prevents SQL injection", cs: "Zabrání SQL injection"}
+        correct: true
+        why: {en: "The value is never interpreted as SQL.", cs: "Hodnota se nikdy nevykládá jako SQL."}
+      - text: {en: "The query returns more rows", cs: "Dotaz vrátí víc řádků"}
+        why: {en: "The result is the same.", cs: "Výsledek je stejný."}
+    explanation:
+      en: "Faster and safer."
+      cs: "Rychlejší a bezpečnější."
+
+  - id: qp-quiz-statistics
+    type: quiz
+    question:
+      en: "What does the cost-based optimizer use to estimate the cost of a plan?"
+      cs: "Z čeho odhaduje optimalizátor založený na ceně cenu plánu?"
+    multiple: false
+    options:
+      - text: {en: "Statistics of tables and indexes (numbers of rows, blocks, distinct values, histograms)", cs: "Ze statistik tabulek a indexů (počty řádků, bloků, různých hodnot, histogramy)"}
+        correct: true
+        why: {en: "That is why outdated statistics lead to bad plans.", cs: "Proto zastaralé statistiky vedou ke špatným plánům."}
+      - text: {en: "It runs all possible plans and measures them", cs: "Spustí všechny možné plány a změří je"}
+        why: {en: "That would take far longer than the query itself.", cs: "To by trvalo mnohem déle než samotný dotaz."}
+      - text: {en: "From the order of the tables in FROM", cs: "Z pořadí tabulek ve FROM"}
+        why: {en: "The cost-based optimizer chooses the order itself.", cs: "Optimalizátor založený na ceně volí pořadí sám."}
+    explanation:
+      en: "Collect statistics: ANALYZE (SQLite, PostgreSQL), DBMS_STATS (Oracle)."
+      cs: "Sběr statistik: ANALYZE (SQLite, PostgreSQL), DBMS_STATS (Oracle)."
+
+  - id: qp-quiz-denorm
+    type: quiz
+    question:
+      en: "What is the price of denormalization (storing redundant data to speed up reading)?"
+      cs: "Jaká je cena denormalizace (ukládání redundantních dat kvůli rychlejšímu čtení)?"
+    multiple: false
+    options:
+      - text: {en: "Update anomalies – every change must keep all copies consistent", cs: "Aktualizační anomálie – každá změna musí udržet všechny kopie konzistentní"}
+        correct: true
+        why: {en: "The same problems normalization removes.", cs: "Stejné problémy, které normalizace odstraňuje."}
+      - text: {en: "Slower reading", cs: "Pomalejší čtení"}
+        why: {en: "Reading is exactly what gets faster.", cs: "Právě čtení se zrychlí."}
+      - text: {en: "None", cs: "Žádná"}
+        why: {en: "Redundancy always has a price.", cs: "Redundance má vždy cenu."}
+    explanation:
+      en: "Normalization for OLTP (changes), denormalization for DSS (reading)."
+      cs: "Normalizace pro OLTP (změny), denormalizace pro DSS (čtení)."
+
+  - id: qp-quiz-fetch
+    type: quiz
+    question:
+      en: "A query returns 1 million rows; the application shows the first 20. Which phase sends rows to the client, and how?"
+      cs: "Dotaz vrátí milion řádků; aplikace zobrazí prvních 20. Která fáze posílá řádky klientovi a jak?"
+    multiple: false
+    options:
+      - text: {en: "fetch, in batches – the application can stop after the first batch", cs: "fetch, po dávkách – aplikace může skončit po první dávce"}
+        correct: true
+        why: {en: "Rows are not sent all at once.", cs: "Řádky se neposílají všechny najednou."}
+      - text: {en: "execute, all at once", cs: "execute, všechny najednou"}
+        why: {en: "Execute runs the plan; fetching is a separate phase.", cs: "Execute provádí plán; předávání je samostatná fáze."}
+    explanation:
+      en: "For paging, ask only for what you need: `LIMIT` / `FETCH FIRST` (page [LIMIT](/topic/limit))."
+      cs: "Při stránkování si řekni jen o to, co potřebuješ: `LIMIT` / `FETCH FIRST` (stránka [LIMIT](/topic/limit))."

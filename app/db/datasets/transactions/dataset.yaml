@@ -1,0 +1,6 @@
+# Database of the transaction pages (Lecture 10): bank accounts and flight seats.
+order: 4
+title: {en: Transactions, cs: Transakce}
+description:
+  en: "Bank accounts (a transfer = the classic transaction) and free seats on flights (lost update, Lecture 10 slide 13); 3 tables, prefix tx_."
+  cs: "Bankovní účty (převod = klasická transakce) a volná místa v letech (ztráta aktualizace, Lecture 10 slide 13); 3 tabulky, předpona tx_."

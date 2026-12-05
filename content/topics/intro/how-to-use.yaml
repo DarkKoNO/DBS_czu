@@ -2,14 +2,36 @@ id: how-to-use
 group: intro
 title: {en: How to use this site, cs: Jak používat tento web}
 tables: [movie]
-lecture: "Study material, chapter 1"
+lecture: "Study material, chapter 1; BIE-DBS Cookbook, slides 5–6"
 
 theory:
   en: |
-    This site explains the SQL language step by step, from the very first query to creating tables,
-    users and permissions. It follows Lectures 6, 7 and 8 and adds a few topics that help you understand the rest.
+    This site accompanies the whole course Database systems: conceptual modelling, transformation into relations,
+    relational algebra, SQL (from the very first query to tables, users and permissions), normalization,
+    transactions and the physical storage of data. It follows the lectures and labs and adds explanations and examples
+    that the slides leave out.
 
-    Every topic is explained in the same way:
+    ## The exam and where to find it here
+
+    The exam (BIE-DBS Cookbook, slides 5–6) has a practical and a theoretical part. You must reach the minimum in
+    **each** area – a good total does not make up for a serious gap in one topic.
+
+    | exam part | pages of this site |
+    |---|---|
+    | conceptual schema (E-R) | *Basics › Conceptual modelling* |
+    | transformation into relations | *From E-R model to relations*, *Converting weak entities, ISA and loops* |
+    | relational algebra (written form) | the section *Relational algebra* incl. *Practice queries* |
+    | SQL (DML, DDL) | the section *SQL* incl. *All exercises* and *SQL on the hospital database* |
+    | normal forms – recognize and transform | *Advanced › Normalization* (*Normal forms*, *Decomposition*, *Normalization step by step*) |
+    | keys and closure | *Closure, keys, Armstrong's axioms* |
+    | transactions – state diagram, ACID, isolation | *Advanced › Transaction theory* |
+    | physical data storage | *Advanced › Physical layer* |
+
+    For revision use *Mixed test*: it draws random exercises and quiz questions from the chapters you choose – theory included.
+
+    ## How the SQL pages work
+
+    Every SQL topic is explained in the same way:
 
     1. a short explanation in plain words,
     2. a **task** – what we want to find out,
@@ -48,10 +70,31 @@ theory:
     - Everything you run works on **your own copy** of the database (a *sandbox*). You cannot break anything –
       and if you do, **Settings → Restore data** brings the original data back.
   cs: |
-    Tento web vysvětluje jazyk SQL krok za krokem, od úplně prvního dotazu až po vytváření tabulek,
-    uživatelů a oprávnění. Navazuje na přednášky 6, 7 a 8 a přidává několik témat, která pomáhají pochopit zbytek.
+    Tento web provází celým předmětem Databázové systémy: konceptuální modelování, převod na relace, relační algebra,
+    SQL (od úplně prvního dotazu po tabulky, uživatele a oprávnění), normalizace, transakce a fyzické uložení dat.
+    Navazuje na přednášky a cvičení a doplňuje výklad a příklady, které ve slidech chybějí.
 
-    Každé téma je vysvětlené stejně:
+    ## Zkouška a kde ji tu najdeš
+
+    Zkouška (BIE-DBS Cookbook, slide 5–6) má praktickou a teoretickou část. Minimum musíš splnit v **každé** oblasti –
+    dobrý celkový výsledek nevyrovná vážný nedostatek v jednom tématu.
+
+    | část zkoušky | stránky tohoto webu |
+    |---|---|
+    | konceptuální schéma (E-R) | *Základy DBS › Konceptuální modelování* |
+    | převod na relace | *Převod E-R modelu na relace*, *Převod slabých entit, ISA a smyček* |
+    | relační algebra (písemná forma) | sekce *Relační algebra* včetně *Procvičování* |
+    | SQL (DML, DDL) | sekce *SQL* včetně *Všechna cvičení* a *SQL nad databází hospital* |
+    | normální formy – rozpoznání a převod | *Pokročilé DBS › Normalizace* (*Normální formy*, *Dekompozice*, *Normalizace krok za krokem*) |
+    | klíče a uzávěr | *Uzávěr, klíče, Armstrongova pravidla* |
+    | transakce – stavový diagram, ACID, izolace | *Pokročilé DBS › Teorie transakcí* |
+    | fyzické uložení dat | *Pokročilé DBS › Fyzická vrstva* |
+
+    K opakování slouží *Smíšený test*: vylosuje náhodná cvičení a otázky kvízu z kapitol, které vybereš – včetně teorie.
+
+    ## Jak fungují stránky o SQL
+
+    Každé téma SQL je vysvětlené stejně:
 
     1. krátké vysvětlení jednoduchými slovy,
     2. **úkol** – co chceme zjistit,
