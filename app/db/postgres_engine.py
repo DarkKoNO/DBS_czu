@@ -1,16 +1,29 @@
-"""PostgreSQL implementation of the Engine interface (optional, external server).
+"""PostgreSQL implementation of the Engine interface (bundled or external server).
 
 Layout inside the database:
 - <pg_schema>                 pristine sample data (examples run here, always rolled back),
-- <pg_schema>_sb_<user_id>    one schema per user sandbox.
+- <pg_schema>_sb_<user_id>    one schema per user sandbox (+ <…>__<copy> example copies),
+- <pg_schema>_meta            the engine's own bookkeeping (times of use of the copies).
 The engine never creates, changes or drops anything outside these schemas.
+
+Isolation (when the application's database user may create roles: superuser or CREATEROLE):
+the SQL of a user never runs with the rights of the application. Each user has a login role
+<pg_schema>_u_<user_id> without any privilege that owns only their own schemas; the pristine schema
+belongs to the role <pg_schema>_teach (runs there are always rolled back). Everything that touches objects
+a user could have made (their SQL, filling and resetting their schemas, counting rows) runs on a
+connection *logged in* as that role - not SET ROLE, which code of the user could undo with RESET ROLE.
+The application connection only creates, renames and drops schemas and keeps the bookkeeping.
+The role passwords are derived from the application's password (nothing more to store).
 """
 from __future__ import annotations
 
 import hashlib
+import hmac
 import re
-from contextlib import contextmanager
-from typing import Any, Iterator
+import secrets
+import threading
+from contextlib import contextmanager, suppress
+from typing import Any, Callable, Iterator
 
 from . import datasets
 from .engine import (SAMPLE_TABLES, ColumnInfo, CopyStats, ForeignKey, OpenLocations, ResetKind, data_statements, missing_dataset_tables,
@@ -29,11 +42,35 @@ def _ident(name: str) -> str:
     return name
 
 
+class _Watchdog:
+    """Cancels the running statement from the client side when it runs too long.
+
+    statement_timeout alone is not enough: the user's SQL can switch it off (SET statement_timeout = 0)."""
+
+    def __init__(self, conn: Any, seconds: float) -> None:
+        self.conn = conn
+        self.timer = threading.Timer(seconds, self._fire)
+        self.timer.daemon = True
+
+    def _fire(self) -> None:
+        with suppress(Exception):
+            self.conn.cancel_safe(timeout=3)
+
+    def __enter__(self) -> "_Watchdog":
+        self.timer.start()
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.timer.cancel()
+
+
 class PostgresEngine:
     name = "postgres"
+    WATCHDOG_EXTRA_S = 2          # the client cancels a statement this long after statement_timeout
 
     def __init__(self, *, host: str, port: int, database: str, user: str, password: str,
-                 schema: str = "sql_trainer", timeout_s: float = 5, max_rows: int = 500, label: str = ""):
+                 schema: str = "sql_trainer", timeout_s: float = 5, max_rows: int = 500, label: str = "",
+                 isolate: bool = True):
         if psycopg is None:
             raise RuntimeError("psycopg is not installed")
         self.params = dict(host=host, port=port, dbname=database, user=user, password=password)
@@ -43,15 +80,208 @@ class PostgresEngine:
         self.max_rows = max_rows
         self.open_locations = OpenLocations()
         self._meta_ready = False
+        self.isolate = isolate                  # False: run everything as the application (old behaviour)
+        self._isolated: bool | None = None      # found out on first use (see `isolated`)
+        self.isolation_problem = ""             # why the users are not isolated (Settings, multi-user check)
+        self._superuser = False
+        self._roles_ready: set[str] = set()
+        self._owner_checked: set[str] = set()
+        self._role_lock = threading.Lock()
 
     # ------------------------------------------------------------------ connections
     @contextmanager
-    def _conn(self) -> Iterator[Any]:
-        conn = psycopg.connect(**self.params, connect_timeout=5, autocommit=False)
+    def _conn(self, role: str | None = None, *, autocommit: bool = False) -> Iterator[Any]:
+        """A connection of the application, or (role given) one logged in as that user role."""
+        params = self.params if role is None else {**self.params, "user": role,
+                                                   "password": self._role_password(role)}
+        conn = psycopg.connect(**params, connect_timeout=5, autocommit=autocommit)
         try:
             yield conn
         finally:
             conn.close()
+
+    # ------------------------------------------------------------------ user roles (isolation)
+    def _role_password(self, role: str) -> str:
+        key = (self.params.get("password") or "sql-trainer").encode("utf-8")
+        return hmac.new(key, role.encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+
+    @staticmethod
+    def _uid(user_id: str, room: int) -> str:
+        return re.sub(r"[^a-z0-9_]", "", user_id.lower())[:room] or "anonymous"
+
+    def user_role(self, user_id: str) -> str:
+        return _ident(f"{self.schema}_u_{self._uid(user_id, 63 - len(self.schema) - 3)}")
+
+    @property
+    def teach_role(self) -> str:
+        return _ident(f"{self.schema}_teach")
+
+    @property
+    def isolated(self) -> bool:
+        """True when the users' SQL runs under their own roles (the application may create roles and the
+        server lets those roles log in). Checked once, on first use."""
+        if self._isolated is None:
+            with self._role_lock:
+                if self._isolated is None:
+                    self._isolated = self._probe_isolation()
+        return self._isolated
+
+    def _probe_isolation(self) -> bool:
+        if not self.isolate:
+            self.isolation_problem = "disabled"
+            return False
+        try:
+            with self._conn() as conn:
+                row = conn.execute("SELECT rolsuper, rolcreaterole FROM pg_roles WHERE rolname = current_user").fetchone()
+        except psycopg.Error as e:
+            self.isolation_problem = self._message(e)
+            return False
+        if not row or not (row[0] or row[1]):
+            self.isolation_problem = "the database user may not create roles (CREATEROLE)"
+            return False
+        self._superuser = bool(row[0])
+        try:                    # the server must let the roles log in (pg_hba.conf of an external server)
+            self._create_role(self.teach_role)
+            with self._conn(self.teach_role) as conn:
+                conn.execute("SELECT 1")
+        except psycopg.Error as e:
+            self.isolation_problem = self._message(e)
+            return False
+        self.isolation_problem = ""
+        return True
+
+    def _create_role(self, role: str) -> None:
+        """Create the login role (or reset its password and attributes) - application connection."""
+        ident = pgsql.Identifier(role)
+        attrs = pgsql.SQL("LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT "
+                          "CONNECTION LIMIT 20 PASSWORD {}").format(pgsql.Literal(self._role_password(role)))
+        with self._conn() as conn:
+            exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
+            try:
+                conn.execute(pgsql.SQL("ALTER ROLE {} WITH " if exists else "CREATE ROLE {} WITH ").format(ident) + attrs)
+            except psycopg.errors.DuplicateObject:          # made at the same moment by another process
+                conn.rollback()
+                conn.execute(pgsql.SQL("ALTER ROLE {} WITH ").format(ident) + attrs)
+            if not self._superuser:
+                # CREATEROLE: become a member, so the application may create schemas for the role and drop them
+                grant = ("GRANT {} TO CURRENT_USER WITH INHERIT TRUE, SET TRUE" if conn.info.server_version >= 160000
+                         else "GRANT {} TO CURRENT_USER")
+                conn.execute(pgsql.SQL(grant).format(ident))
+            conn.commit()
+        self._roles_ready.add(role)
+
+    def _role_for(self, session: Sandbox) -> str | None:
+        """The role that owns the session's schema (made on first use); None = no isolation."""
+        if not self.isolated:
+            return None
+        role = self.teach_role if session.pristine else self.user_role(session.user_id)
+        if role not in self._roles_ready:
+            with self._role_lock:
+                if role not in self._roles_ready:
+                    self._create_role(role)
+        return role
+
+    def _run_role(self, session: Sandbox) -> str | None:
+        """The role for running in the session's schema; hands over a schema still owned by the application
+        (made before isolation existed, or moved from an older PostgreSQL version)."""
+        role = self._role_for(session)
+        if role is not None and session.location not in self._owner_checked:
+            with self._conn() as conn:
+                row = conn.execute("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = %s",
+                                   (session.location,)).fetchone()
+                if row is not None and row[0] != role:
+                    self._hand_over(conn, _ident(session.location), role)
+                conn.commit()
+            self._owner_checked.add(session.location)
+        return role
+
+    @staticmethod
+    def _hand_over(conn: Any, schema: str, role: str) -> None:
+        """Make `role` the owner of the schema and of everything in it (application connection)."""
+        r = pgsql.Identifier(role)
+        conn.execute(pgsql.SQL("ALTER SCHEMA {} OWNER TO {}").format(pgsql.Identifier(schema), r))
+        objects = conn.execute("""
+            SELECT CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE'
+                                  WHEN 'f' THEN 'FOREIGN TABLE' WHEN 'c' THEN 'TYPE' ELSE 'TABLE' END,
+                   quote_ident(n.nspname) || '.' || quote_ident(c.relname)
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = %(s)s AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'c', 'S')
+              AND NOT (c.relkind = 'S' AND EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass
+                       AND d.objid = c.oid AND d.deptype IN ('a', 'i')))
+            UNION ALL
+            SELECT 'ROUTINE', p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = %(s)s
+            UNION ALL
+            SELECT CASE t.typtype WHEN 'd' THEN 'DOMAIN' ELSE 'TYPE' END,
+                   quote_ident(n.nspname) || '.' || quote_ident(t.typname)
+            FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+            WHERE n.nspname = %(s)s AND t.typtype IN ('d', 'e', 'r')
+            UNION ALL
+            SELECT 'COLLATION', quote_ident(n.nspname) || '.' || quote_ident(c.collname)
+            FROM pg_collation c JOIN pg_namespace n ON n.oid = c.collnamespace WHERE n.nspname = %(s)s
+            """, {"s": schema}).fetchall()
+        for kind, name in objects:
+            conn.execute("SAVEPOINT own")
+            try:
+                safe = name.replace("{", "{{").replace("}", "}}")        # quoted by the server (quote_ident)
+                conn.execute(pgsql.SQL(f"ALTER {kind} {safe} OWNER TO {{}}").format(r))
+                conn.execute("RELEASE SAVEPOINT own")
+            except psycopg.Error:
+                conn.execute("ROLLBACK TO SAVEPOINT own")
+
+    def _drop_role(self, conn: Any, role: str) -> None:
+        """Drop a user's role (account deleted); its schemas are already gone."""
+        if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone():
+            return
+        conn.execute("SAVEPOINT role")
+        try:
+            conn.execute(pgsql.SQL("DROP OWNED BY {}").format(pgsql.Identifier(role)))
+            conn.execute(pgsql.SQL("DROP ROLE {}").format(pgsql.Identifier(role)))
+            conn.execute("RELEASE SAVEPOINT role")
+        except psycopg.Error:           # e.g. still connected: the role stays, it owns nothing important
+            conn.execute("ROLLBACK TO SAVEPOINT role")
+        self._roles_ready.discard(role)
+
+    def _replace_schema(self, schema: str, role: str | None, fill: Callable[[Any, str], None], *, drop: bool,
+                        before_commit: Callable[[Any], None] | None = None) -> None:
+        """Build `schema` anew. With a role: an empty schema owned by the role is filled on a connection of
+        that role under a temporary name and then renamed in place (one step for the others).
+        drop: replace an existing schema; otherwise DuplicateSchema when it exists already."""
+        ident = pgsql.Identifier(_ident(schema))
+        if role is None:
+            with self._conn() as conn:
+                conn.execute("SET LOCAL lock_timeout = 5000")
+                if drop:
+                    conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
+                conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(ident))
+                fill(conn, schema)
+                if before_commit is not None:
+                    before_commit(conn)
+                conn.commit()
+            return
+        tmp = _ident(f"{self.schema}_tmp_{secrets.token_hex(6)}")
+        with self._conn() as conn:
+            conn.execute(pgsql.SQL("CREATE SCHEMA {} AUTHORIZATION {}").format(pgsql.Identifier(tmp),
+                                                                               pgsql.Identifier(role)))
+            conn.commit()
+        try:
+            with self._conn(role) as rc:
+                fill(rc, tmp)
+                rc.commit()
+            with self._conn() as conn:
+                conn.execute("SET LOCAL lock_timeout = 5000")
+                if drop:
+                    conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
+                conn.execute(pgsql.SQL("ALTER SCHEMA {} RENAME TO {}").format(pgsql.Identifier(tmp), ident))
+                if before_commit is not None:
+                    before_commit(conn)
+                conn.commit()
+        except BaseException:
+            with suppress(psycopg.Error), self._conn() as conn:
+                conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(pgsql.Identifier(tmp)))
+                conn.commit()
+            raise
+        self._owner_checked.add(schema)
 
     def test_connection(self) -> str:
         """Return the server version, raise SQLError on failure."""
@@ -110,32 +340,30 @@ class PostgresEngine:
 
     def initialize(self) -> None:
         """(Re)create the pristine schema with the sample data. Drops only that schema."""
-        with self._conn() as conn:
-            conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(pgsql.Identifier(self.schema)))
-            conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(pgsql.Identifier(self.schema)))
-            self._create_in_schema(conn, self.schema)
-            conn.commit()
+        role = self._role_for(self.pristine())
+        self._replace_schema(self.schema, role, self._create_in_schema, drop=True)
+        self._owner_checked.add(self.schema)
 
     # ------------------------------------------------------------------ sandboxes
     def pristine(self) -> Sandbox:
         return Sandbox("pristine", self.schema, pristine=True)
 
     def sandbox_schema(self, user_id: str) -> str:
-        uid = re.sub(r"[^a-z0-9_]", "", user_id.lower())[:63 - len(self.schema) - 4] or "anonymous"
-        return _ident(f"{self.schema}_sb_{uid}")
+        return _ident(f"{self.schema}_sb_{self._uid(user_id, 63 - len(self.schema) - 4)}")
 
     def create_sandbox(self, user_id: str) -> Sandbox:
-        schema = self.sandbox_schema(user_id)
+        sandbox = Sandbox(user_id, self.sandbox_schema(user_id))
         with self._conn() as conn:
-            exists = conn.execute("SELECT 1 FROM pg_namespace WHERE nspname = %s", (schema,)).fetchone()
-            if not exists:
-                conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(pgsql.Identifier(schema)))
-                self._create_in_schema(conn, schema)
-                conn.commit()
-        return Sandbox(user_id, schema)
+            exists = self._schema_present(conn, sandbox.location)
+        if not exists:
+            try:
+                self._replace_schema(sandbox.location, self._role_for(sandbox), self._create_in_schema, drop=False)
+            except psycopg.errors.DuplicateSchema:      # made at the same moment by another tab
+                pass
+        return sandbox
 
     def drop_sandbox(self, user_id: str) -> None:
-        """Drop the user's schema and all their example copies (account deleted)."""
+        """Drop the user's schema, all their example copies and their role (account deleted)."""
         schema = self.sandbox_schema(user_id)
         with self._conn() as conn:
             names = [r[0] for r in conn.execute("SELECT nspname FROM pg_namespace WHERE nspname LIKE %s",
@@ -143,8 +371,11 @@ class PostgresEngine:
             for name in names:
                 if (name == schema or name.startswith(schema + "__")) and name.startswith(self.schema + "_sb_"):
                     conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(pgsql.Identifier(name)))
+                    self._owner_checked.discard(name)
             if self._meta_exists(conn):
                 conn.execute(pgsql.SQL("DELETE FROM {} WHERE user_id = %s").format(self._usage), (user_id,))
+            if self.isolated:
+                self._drop_role(conn, self.user_role(user_id))
             conn.commit()
 
     # ------------------------------------------------------------------ example copies
@@ -199,15 +430,16 @@ class PostgresEngine:
         except psycopg.Error:           # the time of use is not worth an error shown to the student
             pass
 
-    def _fill_copy(self, conn: Any, copy: Sandbox, *, drop: bool) -> None:
-        ident = pgsql.Identifier(copy.location)
-        conn.execute("SET LOCAL lock_timeout = 5000")
-        if drop:
-            conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
-        conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(ident))
-        self._create_in_schema(conn, copy.location)
-        self._record_use(conn, copy)
-        conn.commit()
+    def _fill_copy(self, copy: Sandbox, *, drop: bool) -> None:
+        """Make the copy (drop: anew) with all datasets and record the time of use."""
+        self._replace_schema(copy.location, self._role_for(copy), self._create_in_schema, drop=drop,
+                             before_commit=lambda conn: self._record_use(conn, copy))
+
+    def _make_copy(self, copy: Sandbox) -> None:
+        try:
+            self._fill_copy(copy, drop=False)
+        except (psycopg.errors.DuplicateSchema, psycopg.errors.UniqueViolation):
+            pass                                # made at the same moment by another tab of the same user
 
     def example_copy(self, user_id: str, key: str, *, create: bool = True) -> Sandbox | None:
         """The user's lasting copy of one example / exercise; made with all datasets on first use."""
@@ -216,28 +448,22 @@ class PostgresEngine:
             self._ensure_meta(conn)
             if self._schema_present(conn, copy.location):
                 return copy
-            if not create:
-                return None
-            try:
-                self._fill_copy(conn, copy, drop=False)
-            except (psycopg.errors.DuplicateSchema, psycopg.errors.UniqueViolation):
-                conn.rollback()                 # made at the same moment by another tab of the same user
+        if not create:
+            return None
+        self._make_copy(copy)
         return copy
 
     def _prepare_copy(self, copy: Sandbox) -> None:
         """Before a run: re-create the copy if it disappeared (e.g. dropped by the cleanup while the page
-        was open) and record the time of use - one connection."""
+        was open) and record the time of use."""
         self._check_copy(copy)
         with self._conn() as conn:
             self._ensure_meta(conn)
-            if not self._schema_present(conn, copy.location):
-                try:
-                    self._fill_copy(conn, copy, drop=False)
-                    return
-                except (psycopg.errors.DuplicateSchema, psycopg.errors.UniqueViolation):
-                    conn.rollback()
-            self._record_use(conn, copy)
-            conn.commit()
+            if self._schema_present(conn, copy.location):
+                self._record_use(conn, copy)
+                conn.commit()
+                return
+        self._make_copy(copy)
 
     @staticmethod
     def _schema_present(conn: Any, schema: str) -> bool:
@@ -252,7 +478,7 @@ class PostgresEngine:
         self._check_copy(copy)
         with self._conn() as conn:
             self._ensure_meta(conn)
-            self._fill_copy(conn, copy, drop=True)
+        self._fill_copy(copy, drop=True)
 
     def _copies(self, conn: Any, user_id: str | None = None, older_than_days: float | None = None
                 ) -> list[tuple[str, int]]:
@@ -314,12 +540,9 @@ class PostgresEngine:
         schema = _ident(session.location)
         if session.pristine or not schema.startswith(self.schema + "_sb_"):
             raise ValueError(f"refusing to change schema {schema}")
-        with self._conn() as conn:
-            ident = pgsql.Identifier(schema)
-            conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
-            conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(ident))
-            self._create_in_schema(conn, schema, selected=selected, with_data=with_data)
-            conn.commit()
+        self._replace_schema(schema, self._role_for(session),
+                             lambda conn, s: self._create_in_schema(conn, s, selected=selected, with_data=with_data),
+                             drop=True)
 
     # ------------------------------------------------------------------ running SQL
     @staticmethod
@@ -341,7 +564,8 @@ class PostgresEngine:
         results: list[StatementResult] = []
         index, stmt = 0, ""
         try:
-            with self._conn() as conn:
+            role = self._run_role(session)
+            with self._conn(role) as conn:
                 conn.execute(pgsql.SQL("SET search_path TO {}").format(pgsql.Identifier(_ident(session.location))))
                 conn.execute(f"SET LOCAL statement_timeout = {int(self.timeout_s * 1000)}")
                 tcl = TclEmulator() if rollback else None
@@ -352,15 +576,21 @@ class PostgresEngine:
                                 conn.execute(inner)
                             results.append(StatementResult(stmt, None, [], -1))
                             continue
-                        cur = conn.execute(stmt)
-                        if cur.description is not None:
-                            cols = [d.name for d in cur.description]
-                            rows = cur.fetchmany(self.max_rows + 1)
-                            truncated = len(rows) > self.max_rows
-                            rows = [tuple(r) for r in rows[:self.max_rows]]
-                            results.append(StatementResult(stmt, cols, rows, len(rows), truncated))
-                        else:
-                            results.append(StatementResult(stmt, None, [], cur.rowcount))
+                        with _Watchdog(conn, self.timeout_s + self.WATCHDOG_EXTRA_S):
+                            cur = conn.execute(stmt)
+                            if cur.description is not None:
+                                cols = [d.name for d in cur.description]
+                                rows = cur.fetchmany(self.max_rows + 1)
+                                truncated = len(rows) > self.max_rows
+                                rows = [tuple(r) for r in rows[:self.max_rows]]
+                                results.append(StatementResult(stmt, cols, rows, len(rows), truncated))
+                            else:
+                                results.append(StatementResult(stmt, None, [], cur.rowcount))
+                        if rollback and conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE:
+                            # the statement ended the transaction (ABORT, …): a run that must be rolled back
+                            # cannot go on outside it
+                            raise SQLError("ERROR: this statement ends the transaction, which is not allowed here",
+                                           stmt, index, results)
                 except psycopg.Error as e:
                     conn.rollback()
                     timeout = isinstance(e, psycopg.errors.QueryCanceled)
@@ -384,7 +614,8 @@ class PostgresEngine:
     # ------------------------------------------------------------------ metadata
     def tables(self, session: Sandbox) -> list[TableInfo]:
         schema = session.location
-        with self._conn() as conn:
+        # the role's own connection: counting rows of a view runs the user's code
+        with self._conn(self._run_role(session)) as conn:
             cols = conn.execute("""
                 SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, c.relkind
                 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -430,39 +661,38 @@ class PostgresEngine:
         schema = _ident(session.location)
         if not schema.startswith(self.schema + "_sb_"):
             raise ValueError(f"refusing to reset schema {schema}")
-        with self._conn() as conn:
+        if what is ResetKind.ALL:
+            self._replace_schema(schema, self._role_for(session), self._create_in_schema, drop=True)
+            return
+        # the role's own connection: TRUNCATE / INSERT fire the user's triggers
+        with self._conn(self._run_role(session)) as conn:
             ident = pgsql.Identifier(schema)
-            if what is ResetKind.ALL:
-                conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
-                conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(ident))
+            existing = {r[0]: r[1] for r in conn.execute(
+                "SELECT c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = %s AND c.relkind IN ('r', 'v', 'm', 'p')", (schema,))}
+            if what is ResetKind.DATA:
+                present = [t for t in SAMPLE_TABLES if existing.get(t) == "r"]
+                if present:
+                    conn.execute(pgsql.SQL("TRUNCATE {} CASCADE").format(
+                        pgsql.SQL(", ").join(pgsql.Identifier(schema, t) for t in present)))
+                missing = [t for t in SAMPLE_TABLES if t not in existing]
+                conn.execute(pgsql.SQL("SET LOCAL search_path TO {}").format(ident))
+                if missing:
+                    self._create_tables_only(conn, schema, missing)
+                for stmt in split_sql(self.data_sql()):
+                    conn.execute(stmt)
+            elif what is ResetKind.STRUCTURE:
+                for t in SAMPLE_TABLES:
+                    if t in existing:
+                        kind = "VIEW" if existing[t] in ("v", "m") else "TABLE"
+                        conn.execute(pgsql.SQL(f"DROP {kind} IF EXISTS {{}} CASCADE").format(pgsql.Identifier(schema, t)))
                 self._create_in_schema(conn, schema)
-            else:
-                existing = {r[0]: r[1] for r in conn.execute(
-                    "SELECT c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-                    "WHERE n.nspname = %s AND c.relkind IN ('r', 'v', 'm', 'p')", (schema,))}
-                if what is ResetKind.DATA:
-                    present = [t for t in SAMPLE_TABLES if existing.get(t) == "r"]
-                    if present:
-                        conn.execute(pgsql.SQL("TRUNCATE {} CASCADE").format(
-                            pgsql.SQL(", ").join(pgsql.Identifier(schema, t) for t in present)))
-                    missing = [t for t in SAMPLE_TABLES if t not in existing]
-                    conn.execute(pgsql.SQL("SET LOCAL search_path TO {}").format(ident))
-                    if missing:
-                        self._create_tables_only(conn, schema, missing)
-                    for stmt in split_sql(self.data_sql()):
-                        conn.execute(stmt)
-                elif what is ResetKind.STRUCTURE:
-                    for t in SAMPLE_TABLES:
-                        if t in existing:
-                            kind = "VIEW" if existing[t] in ("v", "m") else "TABLE"
-                            conn.execute(pgsql.SQL(f"DROP {kind} IF EXISTS {{}} CASCADE").format(pgsql.Identifier(schema, t)))
-                    self._create_in_schema(conn, schema)
-                elif what is ResetKind.OWN_OBJECTS:
-                    for name, kind in existing.items():
-                        if name in SAMPLE_TABLES:
-                            continue
-                        word = {"v": "VIEW", "m": "MATERIALIZED VIEW"}.get(kind, "TABLE")
-                        conn.execute(pgsql.SQL(f"DROP {word} IF EXISTS {{}} CASCADE").format(pgsql.Identifier(schema, name)))
+            elif what is ResetKind.OWN_OBJECTS:
+                for name, kind in existing.items():
+                    if name in SAMPLE_TABLES:
+                        continue
+                    word = {"v": "VIEW", "m": "MATERIALIZED VIEW"}.get(kind, "TABLE")
+                    conn.execute(pgsql.SQL(f"DROP {word} IF EXISTS {{}} CASCADE").format(pgsql.Identifier(schema, name)))
             conn.commit()
 
     def _create_tables_only(self, conn: Any, schema: str, tables: list[str]) -> None:
@@ -494,7 +724,10 @@ class PostgresLiveSession:
     def __init__(self, engine: PostgresEngine, session: Sandbox) -> None:
         self.engine = engine
         try:
-            self.conn = psycopg.connect(**engine.params, connect_timeout=5, autocommit=True)
+            role = engine._run_role(session)
+            params = engine.params if role is None else {**engine.params, "user": role,
+                                                         "password": engine._role_password(role)}
+            self.conn = psycopg.connect(**params, connect_timeout=5, autocommit=True)
             self.conn.execute(pgsql.SQL("SET search_path TO {}").format(pgsql.Identifier(_ident(session.location))))
             self.conn.execute(f"SET statement_timeout = {int(engine.timeout_s * 1000)}")
             self.conn.execute(f"SET lock_timeout = {self.LOCK_WAIT_MS}")
@@ -514,14 +747,16 @@ class PostgresLiveSession:
         index, stmt = 0, ""
         try:
             for index, stmt in enumerate(split_sql(sql)):
-                cur = self.conn.execute(stmt)
-                if cur.description is not None:
-                    rows = cur.fetchmany(self.engine.max_rows + 1)
-                    truncated = len(rows) > self.engine.max_rows
-                    rows = [tuple(r) for r in rows[:self.engine.max_rows]]
-                    results.append(StatementResult(stmt, [d.name for d in cur.description], rows, len(rows), truncated))
-                else:
-                    results.append(StatementResult(stmt, None, [], cur.rowcount))
+                with _Watchdog(self.conn, self.engine.timeout_s + self.engine.WATCHDOG_EXTRA_S):
+                    cur = self.conn.execute(stmt)
+                    if cur.description is not None:
+                        rows = cur.fetchmany(self.engine.max_rows + 1)
+                        truncated = len(rows) > self.engine.max_rows
+                        rows = [tuple(r) for r in rows[:self.engine.max_rows]]
+                        results.append(StatementResult(stmt, [d.name for d in cur.description], rows, len(rows),
+                                                       truncated))
+                    else:
+                        results.append(StatementResult(stmt, None, [], cur.rowcount))
         except psycopg.Error as e:
             locked = isinstance(e, psycopg.errors.LockNotAvailable)
             timeout = isinstance(e, psycopg.errors.QueryCanceled) and not locked

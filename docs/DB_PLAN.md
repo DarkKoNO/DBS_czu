@@ -131,11 +131,31 @@ objektů. Test 18.7 → 19.0 v `tests/test_bundled.py`.
 - `progress.json` a nastavení se netýkají (nejsou v PostgreSQL).
 - Test: simulovat přechod (dvě hlavní verze z Maven Central, např. 18 → 19).
 
-## 4. Fáze 4 – NAS
+## 4. Fáze 4 – více uživatelů, učitel, Docker s PostgreSQL
 
-- Služba `postgres` (oficiální image, stejná hlavní verze jako přibalená) v `docker-compose.yml`
-  a `portainer-stack.yml`, svazek s daty, aplikace `SQLTRAINER_DATABASE_ENGINE=postgres`.
-- Návod v `docs/OPERATIONS.md` a `README.md` (zálohy, přechod na novou verzi).
+Přepracováno a schváleno vyučujícím 6. 12. 2026 (původně „služba `postgres` v compose“). Scénáře:
+(1) kdokoli si aplikaci spustí ve svém Dockeru pro sebe – bez přihlášení, jako instalace na počítači;
+(2) majitel (Docker i Windows) v Nastavení zapne **více uživatelů**, stane se administrátorem a přidává uživatele;
+(3) výuka vyučujícího na NAS (Docker) nebo na Windows serveru.
+
+- **4a – izolace uživatelů v PostgreSQL** (nalezený problém: studentovo SQL běželo pod rolí aplikace, šlo číst
+  a mazat cizí schémata i výukovou DB a vypnout `statement_timeout`). Studentovo SQL běží pod vlastní rolí bez
+  práv: `<schema>_u_<uživatel>` vlastní jen svá schémata („moje DB“, kopie), výuková DB patří roli
+  `<schema>_teach` (běhy nad ní vždy ROLLBACK). Heslo rolí odvozené z hesla aplikace. Časový limit hlídá
+  i aplikace (zrušení dotazu z klienta). Externí PostgreSQL bez `CREATEROLE` → jako dřív s varováním,
+  více uživatelů nejde. Platí i pro jednoho uživatele.
+- **4b – více uživatelů jako přepínač** v Nastavení (administrátor, `data/site.json`) místo `mode = local / web`:
+  zapnutí = formulář prvního administrátora (login, e-mail, heslo), pokrok a „moje DB“ jednoho uživatele přejdou
+  na jeho účet; vypnutí jen administrátor, účty zůstanou. Tajemství cookies se vygeneruje do `data/`.
+  Windows: volba „Přístup z jiných počítačů“ (`0.0.0.0`, po restartu). `docker-compose.yml` (domácí použití)
+  poslouchá jen na `127.0.0.1`, `portainer-stack.yml` startuje rovnou s více uživateli.
+- **4c – učitel a studenti:** účet má povinně login, e-mail (jedinečný), heslo; přihlášení loginem nebo
+  e-mailem. Student má učitele (výchozí administrátor). Učitel má vlastní menu s přehledem svých studentů a
+  jejich pokroku a smí zakládat studenty (přiřadí se mu). Základ pro budoucí testy.
+- **4d – Docker jen s PostgreSQL:** přibalený PostgreSQL přímo v image (stejně jako na Windows, programy pro
+  Linux v image, data v `data/postgres`), jeden kontejner; bez zálohy na SQLite (chyba → aplikace skončí
+  s kódem). `pg_dump` v image kvůli zálohám. Data SQLite na NAS („moje DB“, kopie) se nepřevádějí.
+- Návod v `docs/OPERATIONS.md` a `README.md` (Docker pro sebe, NAS, Windows server, zálohy, nová verze PostgreSQL).
 
 ## 5. Fáze 5 – obsah pro PostgreSQL
 

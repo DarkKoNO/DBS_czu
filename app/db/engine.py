@@ -249,8 +249,34 @@ def strip_comments(sql: str) -> str:
     return "\n".join(line.split("--", 1)[0] if "'" not in line else line for line in sql.splitlines())
 
 
+def skip_leading_comments(sql: str) -> str:
+    """The statement without leading white space and comments (-- …, nested /* … */).
+
+    Unlike strip_comments this never keeps a comment, so a quote inside it cannot hide the first keyword
+    (a hidden COMMIT would end the transaction of a run that must be rolled back)."""
+    i, n = 0, len(sql)
+    while i < n:
+        if sql[i].isspace():
+            i += 1
+        elif sql.startswith("--", i):
+            end = sql.find("\n", i)
+            i = n if end < 0 else end + 1
+        elif sql.startswith("/*", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if sql.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif sql.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        else:
+            break
+    return sql[i:]
+
+
 def first_keyword(sql: str) -> str:
-    m = re.match(r"\s*([A-Za-z]+)", strip_comments(sql))
+    m = re.match(r"([A-Za-z]+)", skip_leading_comments(sql))
     return m.group(1).upper() if m else ""
 
 
@@ -288,7 +314,7 @@ class TclEmulator:
                 return []
             self.open = False
             return [f"RELEASE SAVEPOINT {self.MARK}"]
-        if kw == "ROLLBACK" and not _ROLLBACK_TO.match(strip_comments(stmt)):
+        if kw == "ROLLBACK" and not _ROLLBACK_TO.match(skip_leading_comments(stmt)):
             if not self.open:
                 return []
             self.open = False
