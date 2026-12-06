@@ -125,6 +125,11 @@ def create_state(cfg: Config | None = None) -> AppState:
         engine = build_engine(cfg, bundled)
     except Exception as e:          # bundled / external PostgreSQL not available -> SQLite, always announced
         from .db.bundled import BundledError
+        if cfg.in_docker:           # Docker: PostgreSQL only, no fallback - stop with the reason
+            code = getattr(e, "code", "") or type(e).__name__        # E70xx of the bundled server
+            detail = getattr(e, "detail", "") or getattr(e, "key", "") or str(e)
+            raise SystemExit(f"ERROR [{code}]: PostgreSQL did not start, the application stops: {detail}\n"
+                             f"  (details in {cfg.data_dir / 'postgres'}; Docker restarts the container)")
         if isinstance(e, BundledError):
             print(f"WARNING [{e.code}]: the bundled PostgreSQL is not available, using SQLite: {e.detail or e.key}\n"
                   f"  (details in {cfg.data_dir / 'postgres'}; the next start tries again)", file=sys.stderr, flush=True)

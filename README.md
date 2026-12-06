@@ -7,7 +7,7 @@ Seznam změn: [CHANGELOG.md](CHANGELOG.md) · Changelog: [CHANGELOG.en.md](CHANG
 
 ## Čeština
 
-### Spuštění na vlastním počítači (režim local)
+### Spuštění na vlastním počítači
 1. Stáhni projekt: `git clone https://github.com/DarkKoNO/DBS_czu.git` (doporučeno, aktualizace pak jdou přes git),
    nebo ZIP z GitHubu (*Code → Download ZIP*) a rozbal ho.
 2. **Windows:** dvojklik na `start.bat`. **Linux / macOS:** `./start.sh`.
@@ -46,55 +46,71 @@ Při každém spuštění se `start` podívá na GitHub, jestli je novější ve
   v *Nastavení → Rozmístění datového modelu* (přetažení myší, automatické rozmístění Graphvizem). Lokálně se uloží
   do `erd_layout.yaml` dané ukázkové databáze (na server se dostane přes GitHub), na serveru do `data/erd_layouts/`.
   Studenti si tabulky mohou posunout jen pro sebe, ↺ vrátí výchozí rozmístění. Kardinality se odvozují z omezení.
-- Pokrok v režimu local je v `data/progress.json`.
+- Pokrok jednoho uživatele (bez přihlášení) je v `data/progress.json`, u účtů v `data/app.db`.
+
+### Docker pro sebe
+Kdo má Docker, může aplikaci spustit v něm místo instalace na počítač (nic se nespouští přímo ve Windows):
+```
+git clone https://github.com/DarkKoNO/DBS_czu.git
+cd DBS_czu
+docker compose up -d --build
+```
+Pak <http://localhost:8080>. Chová se stejně jako instalace na počítači: jeden uživatel bez přihlášení,
+**PostgreSQL je přímo v image** (stejný přibalený server jako na Windows), data jsou ve svazku `sql-trainer-data`.
+V Dockeru se SQLite nepoužívá: když PostgreSQL nenaběhne, kontejner skončí s kódem chyby v logu
+(`docker compose logs`). Port je otevřený jen pro tento počítač (`127.0.0.1`); pro přístup dalších lidí nejdřív
+zapni *Nastavení → Více uživatelů* a pak v `docker-compose.yml` změň port na `"8080:8080"`.
+
+### Více uživatelů (učitel a studenti)
+Aplikace začíná s jedním uživatelem bez přihlášení. **Nastavení → Více uživatelů → Zapnout** založí účet
+administrátora (login, e-mail, heslo) a od té doby se každý přihlašuje svým účtem (loginem nebo e-mailem).
+Dosavadní pokrok a databáze jednoho uživatele přejdou na účet administrátora. Platí na Windows i v Dockeru.
+- **Role**: *student* (výuka, cvičení, vlastní databáze), *učitel* (navíc **Moji studenti**: přehled svých
+  studentů a jejich pokroku, zakládání a import studentů, nové heslo), *administrátor* (navíc **Uživatelé**:
+  všechny účty, role, přiřazení učitele, mazání; nastavení aplikace).
+- Každý účet má login, **e-mail** (povinný, jedinečný) a heslo. Každý student má **učitele**, výchozí je
+  administrátor. Účty jsou v `data/app.db` (hesla jako scrypt hash).
+- **Import CSV**: sloupce `username;email;full_name;role;password;teacher`; chybějící heslo se vygeneruje.
+  Hesla nových účtů se zobrazí jen jednou (ke stažení jako CSV), uživatel si je při prvním přihlášení změní.
+- Data uživatelů jsou v PostgreSQL oddělená: SQL každého uživatele běží pod jeho vlastní rolí databáze, cizí
+  data ani výukovou databázi měnit nemůže.
+- Po 5 chybných pokusech se jméno na 5 minut zablokuje. Změna hesla, nové heslo nebo zablokování odhlásí všechny
+  prohlížeče účtu.
+- **Vypnutí** (administrátor): aplikace pak běží bez přihlášení s daty administrátora; účty zůstanou uložené.
+- **Windows server**: zapni Více uživatelů, pak *Přístup z jiných počítačů* (projeví se po restartu, Windows
+  se zeptá na firewall). Bez více uživatelů aplikace z jiných počítačů dostupná není. Do internetu jen přes
+  HTTPS (reverse proxy s WebSocketem, viz níže).
 
 ### Provoz na NAS (Portainer)
-Image sestavuje GitHub Actions po každém pushi do `master` (testy → image pro amd64 i arm64) a ukládá ho do
-`ghcr.io/darkkono/dbs_czu:latest`. Na NASu se nic nekompiluje.
+Image sestavuje GitHub Actions po každém pushi do `master` (testy → kouřový test image → image pro amd64 i arm64)
+a ukládá ho do `ghcr.io/darkkono/dbs_czu:latest`. Na NASu se nic nekompiluje. Stack startuje **rovnou s více
+uživateli** (`SQLTRAINER_MODE=web`, v aplikaci nejde vypnout).
 
-1. **Přístup k image** (repozitář je soukromý): na GitHubu vytvoř *Personal access token (classic)* s právem
-   `read:packages` (pro stack z repozitáře i `repo`). V Portaineru *Registries → Add registry → Custom*:
-   URL `ghcr.io`, uživatel `DarkKoNO`, heslo = token.
-2. **Stack**: *Stacks → Add stack → Repository*
-   - Repository URL `https://github.com/DarkKoNO/DBS_czu`, reference `refs/heads/master`,
-     compose path `portainer-stack.yml`, Authentication: `DarkKoNO` + token.
+1. **Stack**: *Stacks → Add stack → Repository*: Repository URL `https://github.com/DarkKoNO/DBS_czu`, reference
+   `refs/heads/master`, compose path `portainer-stack.yml`. (Je-li image na ghcr.io soukromý, přidej v Portaineru
+   *Registries → Custom*: `ghcr.io`, uživatel GitHubu, token s `read:packages`.)
    - *Environment variables*:
      | proměnná | význam |
      |---|---|
-     | `SQLTRAINER_SECRET` | **povinné**, dlouhý náhodný řetězec (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) |
-     | `ADMIN_USER`, `ADMIN_PASSWORD` | první administrátor (jen dokud neexistuje žádný účet); bez hesla se vygeneruje a vypíše do logu kontejneru |
+     | `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | první administrátor (jen dokud neexistuje žádný účet); bez hesla se vygeneruje a vypíše do logu kontejneru |
      | `DATA_PATH` | složka na NASu, např. `/volume1/docker/sql-trainer` (jinak Docker volume) |
      | `PUID`, `PGID` | vlastník složky `DATA_PATH` (Synology: `id` uživatele, např. 1026 / 100) |
      | `PORT` | port na NASu (výchozí 8080) |
+     | `SQLTRAINER_SECRET` | nepovinné; podepisuje přihlášení (prázdné = vygeneruje se do `DATA_PATH/storage_secret`) |
      | `IMAGE_TAG` | `latest` nebo konkrétní verze |
    - *Deploy the stack*. Stav kontejneru ukazuje healthcheck (`/healthz`).
-3. **Aktualizace**: ve stacku *Pull and redeploy* (s volbou *Re-pull image*), nebo zapnout *GitOps updates*
-   / webhook stacku. Data ve `DATA_PATH` zůstávají.
-4. **HTTPS**: aplikaci zveřejni přes reverse proxy (Synology: *Login Portal → Advanced → Reverse Proxy*,
+2. **Aktualizace**: ve stacku *Pull and redeploy* (s volbou *Re-pull image*), nebo *GitOps updates* / webhook.
+   Data ve `DATA_PATH` zůstávají. Novou hlavní verzi PostgreSQL převede aplikace sama (jako na Windows).
+3. **HTTPS**: aplikaci zveřejni přes reverse proxy (Synology: *Login Portal → Advanced → Reverse Proxy*,
    jinak Nginx Proxy Manager / Traefik) s certifikátem. Proxy musí propouštět **WebSocket** (Synology:
    *Custom Header → Create → WebSocket*; Nginx: `proxy_set_header Upgrade $http_upgrade;
    proxy_set_header Connection "upgrade";`), jinak se stránky načtou, ale tlačítka nereagují.
-   Port pak stačí publikovat jen pro proxy.
-5. **Záloha**: celá složka `DATA_PATH` (`app.db` = účty a pokrok, `sandboxes/` = databáze uživatelů,
-   `.nicegui/` = přihlášení). Kontejner běží pod uživatelem `PUID` (ne root).
-
-Lokálně lze image sestavit i z `docker-compose.yml` (`docker compose up -d --build`).
-
-### Režim web: účty
-
-Režim web vyžaduje přihlášení. Účty jsou v `data/app.db` (hesla jako scrypt hash):
-- **První administrátor**: proměnné `SQLTRAINER_ADMIN_USER` a `SQLTRAINER_ADMIN_PASSWORD` při prvním startu.
-  Bez nich se založí `admin` s vygenerovaným heslem, které se vypíše do logu (`docker compose logs`) a při
-  prvním přihlášení se musí změnit.
-- **Role**: *student* (výuka, cvičení, vlastní databáze), *učitel* (navíc seznam uživatelů a jejich pokrok,
-  jen ke čtení), *administrátor* (navíc zakládání, úpravy, blokování a mazání účtů, nové heslo, import CSV,
-  nastavení databáze).
-- **Import CSV** (Uživatelé → Import CSV): sloupce `username;full_name;email;role;password`, chybějící heslo
-  se vygeneruje. Hesla nových účtů se zobrazí jen jednou (ke stažení jako CSV), uživatel si je při prvním
-  přihlášení změní.
-- Pokrok ve cvičeních a vlastní databáze patří k účtu, ne k prohlížeči. Po 5 chybných pokusech se jméno na
-  5 minut zablokuje. Změna hesla, nové heslo nebo zablokování účtu odhlásí všechny jeho prohlížeče.
-Volitelně lze místo SQLite použít externí PostgreSQL (proměnné `SQLTRAINER_DATABASE_*`, heslo `SQLTRAINER_PG_PASSWORD`).
+4. **Záloha**: `docker exec sql-trainer python -m app.backup` uloží `pg_dump` celé databáze do
+   `DATA_PATH/backups/`; k tomu zálohuj celou složku `DATA_PATH` (`app.db` = účty a pokrok, `site.json` =
+   nastavení). Obnova: `docker exec -i sql-trainer python -m app.backup --restore < soubor.dump`.
+   Kontejner běží pod uživatelem `PUID` (ne root).
+5. **Přechod ze starší verze se SQLite**: účty a pokrok zůstanou. „Moje databáze“ a kopie příkladů ze SQLite se
+   nepřevádějí (studenti si je znovu nahrají); soubory zůstanou v `DATA_PATH/sandboxes/` a lze je smazat.
 
 ### Konfigurace
 `config.toml`; každá hodnota jde přepsat proměnnou `SQLTRAINER_<SEKCE>_<KLÍČ>` (např. `SQLTRAINER_SERVER_PORT=9000`).
@@ -122,19 +138,25 @@ PostgreSQL, downloaded on the first start (about 25 MB, SHA-1 checked) and run o
 Every start checks GitHub for a newer version and asks before updating (git clone: fast-forward; ZIP: changed
 files only). `config.toml`, `data/` and `.venv` are never touched. `--update` / `--no-update`, or `[update]` in `config.toml`.
 
-### Run on a NAS (Portainer)
-GitHub Actions builds `ghcr.io/darkkono/dbs_czu:latest` (amd64 + arm64) on every push to `master`. In Portainer add
-the registry `ghcr.io` (GitHub token with `read:packages`), then *Stacks → Add stack → Repository* with compose path
-`portainer-stack.yml` and the variables `SQLTRAINER_SECRET` (required), `ADMIN_USER`/`ADMIN_PASSWORD`, `DATA_PATH`,
-`PUID`/`PGID`, `PORT`. Update with *Pull and redeploy*. Publish via an HTTPS reverse proxy with WebSocket enabled.
-Back up `DATA_PATH`.
+### Run in your own Docker
+`docker compose up -d --build`, then <http://localhost:8080>: the same as the installation on a computer (one user,
+no login), with PostgreSQL inside the image (the same bundled server as on Windows; no SQLite in Docker). The port is
+open on this computer only; switch on *Settings → More users* before opening it to others.
 
-### Run on a server
-`docker compose up -d --build` (set `SQLTRAINER_SERVER_STORAGE_SECRET` first). Web mode requires a login; accounts
-live in `data/app.db` (scrypt hashes). The first administrator comes from `SQLTRAINER_ADMIN_USER` /
-`SQLTRAINER_ADMIN_PASSWORD`, otherwise `admin` with a generated password printed to the log (to be changed at the
-first login). Roles: student, teacher (read-only user list with progress), administrator (user management, CSV
-import with generated passwords, database settings). Progress and the own database belong to the account.
+### More users (teacher and students)
+*Settings → More users → Switch on* creates the administrator account (login, e-mail, password); from then on
+everybody logs in with their own account (login or e-mail). Roles: student; teacher (*My students*: their own
+students with progress, adding and importing students); administrator (*Users*: all accounts, roles, teachers).
+Every account has a unique e-mail; every student has a teacher (by default the administrator). On PostgreSQL the
+SQL of each user runs under their own database role. On a Windows server switch on *Access from other computers*
+as well (after a restart). Accounts live in `data/app.db` (scrypt hashes).
+
+### Run on a NAS (Portainer)
+GitHub Actions builds `ghcr.io/darkkono/dbs_czu:latest` (amd64 + arm64) on every push to `master`. In Portainer:
+*Stacks → Add stack → Repository* with compose path `portainer-stack.yml` and the variables `ADMIN_USER` /
+`ADMIN_PASSWORD` / `ADMIN_EMAIL`, `DATA_PATH`, `PUID`/`PGID`, `PORT`. The stack starts with more users. Update with
+*Pull and redeploy*. Publish via an HTTPS reverse proxy with WebSocket enabled. Back up with
+`docker exec sql-trainer python -m app.backup` (pg_dump into `DATA_PATH/backups`) and the whole `DATA_PATH`.
 
 ### Tests
 `.venv/bin/python -m pytest` – runs every example and exercise solution on SQLite and compares the results

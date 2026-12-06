@@ -28,13 +28,17 @@ def test_start_bat_has_crlf():
 
 def test_docker_files():
     """The entrypoint must keep LF line endings (a CR breaks /bin/sh in the container); the stack uses the image
-    built by GitHub Actions and requires the secret."""
+    built by GitHub Actions and forces more users; the image runs the bundled PostgreSQL only."""
     import yaml
     root = Path(__file__).resolve().parent.parent
     assert b"\r" not in (root / "docker-entrypoint.sh").read_bytes()
     stack = yaml.safe_load((root / "portainer-stack.yml").read_text(encoding="utf-8"))
     svc = stack["services"]["sql-trainer"]
     assert svc["image"].startswith("ghcr.io/darkkono/dbs_czu:")
-    assert "SQLTRAINER_SECRET:?" in svc["environment"]["SQLTRAINER_SERVER_STORAGE_SECRET"]
+    assert svc["environment"]["SQLTRAINER_MODE"] == "web"
+    compose = yaml.safe_load((root / "docker-compose.yml").read_text(encoding="utf-8"))
+    ports = compose["services"]["sql-trainer"]["ports"]
+    assert all(str(p).startswith("127.0.0.1:") for p in ports)   # one user: not reachable from outside
     docker = (root / "Dockerfile").read_text(encoding="utf-8")
     assert "HEALTHCHECK" in docker and "ENTRYPOINT" in docker
+    assert "SQLTRAINER_DOCKER=1" in docker and "SQLTRAINER_DATABASE_ENGINE=bundled" in docker

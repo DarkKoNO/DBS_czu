@@ -3,6 +3,18 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.4.0 – 6 Dec 2026
+
+- **More users:** in *Settings → More users* the administrator can switch on logins. Whoever switches it on becomes
+  the administrator and keeps their progress and databases. Works on Windows and in Docker.
+- Every account has a login, an **e-mail** and a password; you can log in with the login or the e-mail. Every
+  student has a teacher.
+- New role **teacher**: the **My students** menu shows their students and their progress, and lets them add students.
+- **Security:** on PostgreSQL the SQL of each user runs under their own role; they cannot change other users' data
+  or the teaching database.
+- **Docker** runs with PostgreSQL only (inside the image) and also works for yourself (`docker compose up`).
+  Backup: `python -m app.backup`.
+
 ## 0.3.0 – 6 Dec 2026
 
 - **The application now runs on PostgreSQL**, like the course and the exam. PostgreSQL comes with the

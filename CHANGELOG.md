@@ -3,6 +3,17 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.4.0 – 6. 12. 2026
+
+- **Více uživatelů:** v *Nastavení → Více uživatelů* může správce zapnout přihlašování. Kdo ho zapne, stane se
+  administrátorem a jeho dosavadní pokrok a databáze mu zůstanou. Funguje na Windows i v Dockeru.
+- Každý účet má login, **e-mail** a heslo; přihlásit se jde loginem i e-mailem. Každý student má svého učitele.
+- Nová role **učitel**: v menu **Moji studenti** vidí své studenty a jejich pokrok a může je zakládat.
+- **Bezpečnost:** v PostgreSQL běží SQL každého uživatele pod jeho vlastní rolí, cizí data ani výukovou databázi
+  změnit nemůže.
+- **Docker** běží jen s PostgreSQL (přímo v image) a jde v něm spustit i pro sebe (`docker compose up`).
+  Záloha: `python -m app.backup`.
+
 ## 0.3.0 – 6. 12. 2026
 
 - **Aplikace teď běží na PostgreSQL**, stejně jako výuka a zkouška. PostgreSQL je přibalený: při prvním spuštění

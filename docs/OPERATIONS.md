@@ -25,10 +25,10 @@ uložené v aplikaci (`data/site.json`).
 
 | sekce / klíč | význam |
 |---|---|
-| `mode` | `local` / `web` |
-| `server.host`, `server.port` | adresa a port (web: `0.0.0.0`) |
+| `mode` | `local` (jeden uživatel; více uživatelů zapne administrátor v Nastavení) / `web` (více uživatelů vynuceně, NAS) |
+| `server.host`, `server.port` | adresa a port; jiná adresa než 127.0.0.1 platí jen s více uživateli (v Nastavení *Přístup z jiných počítačů*, v Dockeru vždy `0.0.0.0`) |
 | `server.open_browser` | local: otevřít prohlížeč |
-| `server.storage_secret` | **web: povinné**, aspoň 16 znaků, ne zástupný text. Podepisuje cookies přihlášení |
+| `server.storage_secret` | podepisuje cookies přihlášení; nepovinné: prázdné = vygeneruje se jednou do `data/storage_secret`; je-li zadané, aspoň 16 znaků a ne zástupný text |
 | `ui.default_language`, `ui.font_scale` | výchozí jazyk a velikost písma |
 | `database.engine` | `bundled` (přibalený PostgreSQL, výchozí) / `sqlite` / `postgres` (externí, pokročilé) |
 | `database.bundled_port` | první zkoušený port přibaleného PostgreSQL (54329), pak dalších 10 |
@@ -41,7 +41,9 @@ uložené v aplikaci (`data/site.json`).
 | `update.*` | kontrola aktualizace při startu (local) |
 
 **Proměnné prostředí navíc:**
-- `SQLTRAINER_ADMIN_USER`, `SQLTRAINER_ADMIN_PASSWORD`: první administrátor;
+- `SQLTRAINER_ADMIN_USER`, `SQLTRAINER_ADMIN_PASSWORD`, `SQLTRAINER_ADMIN_EMAIL`: první administrátor
+  (jen `mode = web` a jen dokud neexistuje žádný účet);
+- `SQLTRAINER_DOCKER=1`: nastavuje image; bez zálohy na SQLite, `0.0.0.0`;
 - `SQLTRAINER_PG_PASSWORD`: heslo k PostgreSQL;
 - `NICEGUI_STORAGE_PATH`: úložiště session.
 
@@ -51,9 +53,11 @@ uložené v aplikaci (`data/site.json`).
 |---|---|
 | `cinema.db` | výuková databáze |
 | `sandboxes/` | databáze uživatelů (`<user>.db`) a jejich kopie příkladů (`<user>/<klíč>.db`) |
-| `app.db` | účty a pokrok (web) |
-| `progress.json` | pokrok (local) |
-| `site.json` | nastavení z aplikace |
+| `app.db` | účty (login, e-mail, hash hesla, role, učitel) a jejich pokrok |
+| `progress.json` | pokrok jednoho uživatele (bez přihlášení) |
+| `site.json` | nastavení z aplikace (mj. `multi_user`, `single_user_account`) |
+| `storage_secret` | vygenerované tajemství pro cookies přihlášení (neposílat dál) |
+| `backups/` | zálohy `python -m app.backup` (`sqltrainer-<datum>.dump`) |
 | `erd_layouts/` | rozmístění diagramu uložené na serveru |
 | `postgres/` | přibalený PostgreSQL: `<verze>/` cluster (+ `server.log`), `password`, `port.txt`, logy `initdb.log`, `pg_ctl.log`; po přechodu na novou verzi `<stará>.zaloha/` (po kontrole lze smazat) |
 | `.nicegui/` | session (v Dockeru) |
@@ -68,27 +72,51 @@ znovu. Ruční ovládání: `python tools/pg_server.py start | stop | env` (vyp�
 `pg_ctl.log` a `data/postgres/<verze>/server.log`. Server poslouchá jen na 127.0.0.1, firewall se neptá.
 Antivir může blokovat `postgres.exe` (E7006).
 
-## 3. Server / NAS (Portainer)
-Image sestavuje GitHub Actions: `ghcr.io/darkkono/dbs_czu:latest` (amd64 + arm64). Podrobný postup je
+## 3. Více uživatelů: Docker, NAS, Windows server
+**Docker pro sebe** (`docker-compose.yml`): jeden uživatel, port jen na 127.0.0.1, data ve svazku
+`sql-trainer-data`. PostgreSQL běží uvnitř kontejneru (přibalený server jako na Windows, programy už v image);
+SQLite v Dockeru není – když PostgreSQL nenaběhne, kontejner skončí s kódem E70xx v logu.
+
+**NAS (Portainer):** image sestavuje GitHub Actions: `ghcr.io/darkkono/dbs_czu:latest` (amd64 + arm64). Postup je
 v `README.md`, sekce „Provoz na NAS (Portainer)“:
-- stack z repozitáře, soubor `portainer-stack.yml`;
-- proměnné `SQLTRAINER_SECRET`, `ADMIN_USER` / `ADMIN_PASSWORD`, `DATA_PATH`, `PUID` / `PGID`, `PORT`;
-- aktualizace přes „Pull and redeploy“;
+- stack z repozitáře, soubor `portainer-stack.yml` (`SQLTRAINER_MODE=web` = více uživatelů vynuceně);
+- proměnné `ADMIN_USER` / `ADMIN_PASSWORD` / `ADMIN_EMAIL`, `DATA_PATH`, `PUID` / `PGID`, `PORT`, nepovinně
+  `SQLTRAINER_SECRET`;
+- aktualizace přes „Pull and redeploy“; `stop_grace_period: 30s` nechá PostgreSQL čistě skončit;
 - HTTPS reverse proxy s povoleným **WebSocket**, jinak tlačítka nereagují.
+
+**Windows server:** běžná instalace (`start.bat`), v aplikaci *Nastavení → Více uživatelů → Zapnout*, pak
+*Přístup z jiných počítačů* a restart (Windows se zeptá na firewall). Do internetu jen přes HTTPS proxy.
 
 **Kontrola stavu:** `GET /healthz` vrací `ok`. Kontejner běží pod uživatelem `PUID:PGID`, ne jako root.
 
-## 4. Úkoly administrátora v aplikaci
+**Záloha a obnova (Docker):**
+- `docker exec sql-trainer python -m app.backup` → `pg_dump -Fc` celé databáze do `data/backups/`
+  (`--stdout` pošle zálohu na výstup); k tomu zálohovat `app.db`, `site.json`, `storage_secret`;
+- obnova: `docker exec -i sql-trainer python -m app.backup --restore < soubor.dump`
+  (`pg_restore --clean --if-exists --no-owner --single-transaction`; role uživatelů vzniknou samy při dalším
+  použití a schémata se jim předají);
+- bez Dockeru: zavřít aplikaci a zkopírovat celou složku `data/`.
+
+**Nová hlavní verze PostgreSQL:** aplikace ji převede sama při startu (stará i nová verze běží souběžně, kap. 4.1
+v ARCHITECTURE). Ve stacku nic neměnit; starý cluster zůstane jako `data/postgres/<verze>.zaloha/`.
+
+**Přechod ze starší verze image se SQLite:** účty a pokrok (`app.db`) zůstanou. „Moje databáze“ a kopie příkladů
+ze SQLite se nepřevádějí; soubory v `data/sandboxes/` a `data/cinema.db` lze po kontrole smazat.
+
+## 4. Úkoly administrátora a učitele v aplikaci
 | úkol | kde |
 |---|---|
-| uživatelé, role, nová hesla, import CSV | záhlaví → účet → *Uživatelé* (`/users`) |
+| zapnout / vypnout více uživatelů, přístup z jiných počítačů | *Nastavení → Více uživatelů* |
+| uživatelé, role, učitel studenta, nová hesla, mazání, import CSV | záhlaví → účet → *Uživatelé* (`/users`, admin) |
+| vlastní studenti a jejich pokrok, zakládání a import studentů, nové heslo | záhlaví → účet → *Moji studenti* (`/students`, učitel) |
 | e-mail pro chybové hlášky | *Nastavení → Kontakt na administrátora* |
 | výchozí rozmístění datového modelu | *Nastavení → Rozmístění datového modelu* (`/erd-editor`) |
-| databáze (přibalený PostgreSQL / SQLite / externí PostgreSQL), stav, Zkusit znovu | *Nastavení → Databáze* |
-| úklid kopií příkladů (po N dnech, Uklidit teď, poslední úklid) | *Nastavení → Kopie příkladů* (web výchozí 7 dní, lokálně 0 = nikdy) |
+| databáze (přibalený PostgreSQL / SQLite / externí PostgreSQL), stav, Zkusit znovu | *Nastavení → Databáze* (v Dockeru bez SQLite) |
+| úklid kopií příkladů (po N dnech, Uklidit teď, poslední úklid) | *Nastavení → Kopie příkladů* (více uživatelů výchozí 7 dní, jeden uživatel 0 = nikdy) |
 
-Lokálně se rozmístění diagramu ukládá do `app/db/datasets/<název>/erd_layout.yaml`. Na server (NAS) se dostane
-commitem a pushem na GitHub. Na serveru se ukládá do `data/erd_layouts/` a platí hned.
+Bez Dockeru s jedním uživatelem se rozmístění diagramu ukládá do `app/db/datasets/<název>/erd_layout.yaml`
+(na server se dostane commitem a pushem). S více uživateli a v Dockeru do `data/erd_layouts/` a platí hned.
 
 ## 5. Chybové kódy
 
@@ -108,6 +136,9 @@ a použijte ho jen na jednom místě. Test `tests/test_errors.py` to hlídá.
 | E2005 | Nastavení: import pokroku – soubor není soubor s pokrokem |
 | E2006 | Nastavení: uložení kontaktu administrátora selhalo |
 | E2007 | Nastavení: inicializace PostgreSQL selhala |
+| E2008 | Nastavení: zapnutí více uživatelů selhalo |
+| E2009 | Nastavení: vypnutí více uživatelů selhalo |
+| E2010 | Nastavení: uložení přístupu z jiných počítačů selhalo |
 | E3001 | Uživatelé: import CSV selhal |
 | E4001 | Obsah: soubor stránky obsahuje chyby (zobrazí se na stránce) |
 | E5001 | Datový model: uložení výchozího rozmístění selhalo |

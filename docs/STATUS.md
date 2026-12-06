@@ -1,4 +1,4 @@
-# Stav projektu (k 6. 12. 2026, verze 0.3.0)
+# Stav projektu (k 6. 12. 2026, verze 0.4.0)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
@@ -74,11 +74,21 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 - **Oblíbené:** hvězdička v menu i u nadpisu;
 - po otevření stránky se menu rozbalí a posune na aktuální položku.
 
-**Účty (web):**
-- přihlášení, role student / učitel / admin;
-- správa uživatelů, import CSV s generovanými hesly;
-- pokrok per účet;
-- vynucená změna hesla, throttling, odhlášení při změně hesla nebo zablokování.
+**Jeden uživatel / více uživatelů** (6. 12. 2026, `docs/DB_PLAN.md` fáze 4):
+- aplikace (Windows i Docker) začíná s jedním uživatelem bez přihlášení; *Nastavení → Více uživatelů* zapne
+  účty: kdo zapíná, stane se administrátorem a jeho dosavadní pokrok a databáze přejdou na jeho účet; vypnutí
+  (admin) vrátí jednoho uživatele s daty administrátora, účty zůstanou; `mode = web` (NAS) je vynucuje;
+- přístup z jiných počítačů (`server.host`) jen s více uživateli; tajemství cookies se vygeneruje do `data/`;
+- účet: login, **e-mail** (povinný, jedinečný, přihlášení i e-mailem), heslo, role student / **učitel** / admin,
+  **učitel studenta** (výchozí administrátor; při odchodu učitele přejdou studenti na administrátora);
+- učitel: menu **Moji studenti** (`/students`): své studenty a jejich pokrok, zakládání, import CSV, nové heslo,
+  blokování; admin: **Uživatelé** (`/users`) se sloupcem učitel; CSV se sloupcem `teacher`;
+- vynucená změna hesla, throttling, odhlášení při změně hesla nebo zablokování; kódy E2008–E2010.
+
+**Bezpečnost PostgreSQL** (6. 12. 2026): SQL každého uživatele běží pod jeho vlastní přihlašovací rolí (vlastní
+sandbox a kopie), výukové schéma vlastní zvláštní role; aplikace nikdy nespouští kód uživatele jako administrátor DB
+(pohledy, triggery); timeout hlídá i klient; COMMIT schovaný za komentářem / ABORT ve výukové DB skončí chybou.
+Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role) nejde více uživatelů zapnout.
 
 **Provoz:**
 - bootstrap pro Windows (venv mimo OneDrive, nabídka instalace Pythonu);
@@ -90,10 +100,14 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   (Nastavení: dny, Uklidit teď, poslední úklid; uživatel: Smazat moje kopie); vše v `data/` (`%TEMP%` zrušen);
   varování při běhu z OneDrive; kódy E6001–E6007. Ověřeno na SQLite i na přibaleném PostgreSQL 19
   (celý `pytest` s `SQLTRAINER_TEST_PG_*`, 6. 12. 2026);
-- Docker:
-  - běží bez roota, healthcheck;
-  - GitHub Actions sestaví image pro amd64 a arm64 do GHCR;
-  - stack pro Portainer.
+- Docker (6. 12. 2026):
+  - jen PostgreSQL (přibalený server jako na Windows, programy už v image), bez SQLite; nenaběhne-li, kontejner
+    skončí s kódem;
+  - `docker-compose.yml` pro sebe (jeden uživatel, port na 127.0.0.1), `portainer-stack.yml` pro NAS (více
+    uživatelů, první admin z proměnných);
+  - běží bez roota (tini, entrypoint doplní uživatele PUID), healthcheck; záloha `python -m app.backup` (pg_dump);
+  - GitHub Actions: pytest → kouřový test image (jeden i více uživatelů, záloha) → image pro amd64 a arm64 do GHCR.
+    Lokálně ověřeno v Docker Desktop (build, start, záloha, web mód, restart).
 
 **Chyby:**
 - jedinečné kódy `E####`;
@@ -188,11 +202,11 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 
 | # | bod | poznámka |
 |---|---|---|
-| 1 | **nasazení na NAS** přes Portainer | připravené (README, `portainer-stack.yml`), zatím nenasazené |
+| 1 | **nasazení na NAS** přes Portainer | připravené (README, `portainer-stack.yml`, PostgreSQL v image), image ověřený lokálně v Docker Desktop, na NAS zatím nenasazené |
 | 2 | ~~okna tabulek na stránce o transakcích ukazují výukovou DB, ne kopii konzole~~ | **vyřešeno fází 1**: okna ukazují poslední použitou kopii (v záhlaví „tvoje kopie“) |
 | 3 | ~~konzole transakcí ve dvou záložkách jednoho uživatele sdílí kopii~~ | **záměr**: kopie je jedna pro uživatele a příklad (schváleno) |
 | 4 | diagram nečte UNIQUE (vztah 1:1 jen když je FK celý PK) | v ukázkových DB nevadí |
-| 5 | webová verze v Dockeru po posledních změnách neověřená | editor rozmístění (`data/erd_layouts`), karty s tlačítky, chybové kódy |
+| 5 | ~~webová verze v Dockeru po posledních změnách neověřená~~ | **fáze 4**: image s PostgreSQL ověřený lokálně (start, přihlášení, záloha); UI v Dockeru projít při nasazení na NAS |
 | 6 | PostgreSQL: nahrávání datasetů do vlastní DB | mazání účtu ověřeno (`test_copies.py`); nahrávání datasetů na PG bez vlastního testu – fáze 6 |
 | 7 | mobil: panel tabulek v kartě na úzké obrazovce | CSS je, neověřené |
 | 8 | throttling podle IP za reverse proxy | limit 30 pokusů na IP by platil pro proxy; doplnit čtení skutečné adresy podle použité proxy |
@@ -208,6 +222,10 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 20 | přibalený PostgreSQL neověřený na macOS / Linuxu, pod účtem administrátora a s antivirem jiným než Defender | balíčky a SHA-1 pro macOS / Linux jsou v kódu; Windows 11 (běžný uživatel, Defender) ověřen |
 | 21 | data přibaleného PostgreSQL ve složce OneDrive | v tomto projektu funguje (testy, aplikace); OneDrive synchronizuje cluster (stovky souborů, WAL omezený na 128 MB) – trvá doporučení přesunout aplikaci mimo OneDrive |
 | 17 | `test_postgres_examples` padá na transakčních scénářích (`prep.result` je `None`); scénáře `lock-immediate`, `sch-interleaved`, `tx-ddl` se na PostgreSQL chovají jinak | fáze 5 `docs/DB_PLAN.md` |
+| 22 | přechod na novou hlavní verzi PG (`pg_transfer`) běží jako superuser | při kopírování dat by se mohly vyhodnotit funkce uživatele v CHECK / generovaných sloupcích; riziko jen při upgradu, opravit (kopírovat pod rolí uživatele) |
+| 23 | PostgreSQL: běh v kopii otevírá 2 spojení (SCRAM), asi 70 ms | stačí; při zátěži pool spojení per role |
+| 24 | v Dockeru se `config.toml` nepřenáší (není ve svazku) | nastavení přes proměnné prostředí a `data/site.json`; zatím nevadí |
+| 25 | učitel: zatím jen přehled pokroku | testy / zadání pro studenty jsou další rozvoj |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)
@@ -215,7 +233,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | rozhodnutí | |
 |---|---|
 | výuková DB bez resetu, jen pro čtení; zápis jen do „Moje databáze“ s vymazáním a nahráním ukázkových DB kdykoli | ano |
-| web jen s přihlášením; účty zakládá admin (i CSV); učitel vidí seznam jen ke čtení | ano |
+| ~~web jen s přihlášením; učitel vidí seznam jen ke čtení~~ → jeden uživatel výchozí, více uživatelů přepínačem (admin = kdo zapne); e-mail povinný; učitel má své studenty (menu Moji studenti, zakládá je); v Dockeru jen PostgreSQL ve stejném image (fáze 4, 6. 12. 2026) | ano |
 | datový model varianta B6 (Graphviz rozmístění, esíčka, ruční přesun); rozmístění Kina podle vyučujícího | ano |
 | zvýraznění v diagramu podle aktivního editoru; u cvičení tabulky z řešení (záměrná nápověda) | ano |
 | tlačítka Tabulky a ERD u každé karty; tlačítko v záhlaví zrušené | ano |

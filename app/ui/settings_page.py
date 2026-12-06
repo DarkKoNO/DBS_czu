@@ -261,8 +261,11 @@ def _database_section(ctx, state: AppState) -> None:
     cfg = state.config
     db = cfg.database
     ui.label(ctx.t("settings.db_current", engine=ctx.engine.describe())).classes("text-sm")
-    choice = ui.radio({"bundled": ctx.t("settings.db_bundled"), "sqlite": ctx.t("settings.db_sqlite"),
-                       "postgres": ctx.t("settings.db_postgres")},
+    options = {"bundled": ctx.t("settings.db_bundled"), "sqlite": ctx.t("settings.db_sqlite"),
+               "postgres": ctx.t("settings.db_postgres")}
+    if cfg.in_docker:           # Docker: PostgreSQL only (approved), no SQLite
+        options.pop("sqlite")
+    choice = ui.radio(options,
                       value=db["engine"] if db["engine"] in ("bundled", "sqlite", "postgres") else ctx.engine.name
                       ).props("inline")
 

@@ -1,29 +1,32 @@
+# SQL Trainer in your own Docker – for yourself, like the installation on a computer:
+#   docker compose up -d        then open http://localhost:8080
+# PostgreSQL is inside the image (the same bundled server as on Windows), the data are in the volume.
+# Without login: whoever opens the application is its administrator. That is why the port is open only on
+# this computer (127.0.0.1). To let others in: Settings → More users (accounts with login), then change the
+# port line to "8080:8080" (and use HTTPS through a reverse proxy when it is reachable from the internet).
 services:
   sql-trainer:
     build: .
     image: sql-trainer:latest
     restart: unless-stopped
     ports:
-      # behind a reverse proxy on the same machine use "127.0.0.1:8080:8080" so only the proxy can connect
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
-      SQLTRAINER_MODE: web
-      # REQUIRED: a long random string (signs the login cookies). The app refuses to start with this placeholder.
-      #   python -c "import secrets; print(secrets.token_urlsafe(32))"
-      SQLTRAINER_SERVER_STORAGE_SECRET: "change-me-to-a-long-random-string"
-      # first administrator (used only while there is no account; without it 'admin' gets a generated
-      # password printed to the log: docker compose logs sql-trainer)
-      # SQLTRAINER_ADMIN_USER: admin
-      # SQLTRAINER_ADMIN_PASSWORD: change-me
-      # owner of ./data on the host (Synology: id of your user, e.g. 1026:100)
+      TZ: Europe/Prague
+      # owner of the data inside the volume (with a folder on the host instead of the volume: its owner,
+      # e.g. Synology 1026:100)
       PUID: "1000"
       PGID: "1000"
-      # optional external PostgreSQL instead of SQLite:
-      # SQLTRAINER_DATABASE_ENGINE: postgres
-      # SQLTRAINER_DATABASE_PG_HOST: db
-      # SQLTRAINER_DATABASE_PG_DATABASE: sqltrainer
-      # SQLTRAINER_DATABASE_PG_USER: sqltrainer
-      # SQLTRAINER_PG_PASSWORD: secret
+      # more users right from the start (otherwise switched on in Settings):
+      # SQLTRAINER_MODE: web
+      # SQLTRAINER_ADMIN_USER: admin
+      # SQLTRAINER_ADMIN_PASSWORD: change-me
+      # SQLTRAINER_ADMIN_EMAIL: admin@example.com
     volumes:
-      # accounts (app.db), the teaching database, user databases and login sessions; back up this folder
-      - ./data:/app/data
+      # accounts (app.db), the PostgreSQL database (postgres/), settings, login sessions – back this up
+      - sql-trainer-data:/app/data
+    # the bundled PostgreSQL is stopped cleanly when the container stops
+    stop_grace_period: 30s
+
+volumes:
+  sql-trainer-data:

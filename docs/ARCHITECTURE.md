@@ -104,12 +104,15 @@ data/     (není v gitu) databáze, účty, sandboxy, nastavení; v Dockeru je t
    nebo `%LOCALAPPDATA%\SQLTrainer\venv`, když je `.venv` z jiného počítače přes OneDrive. Doinstaluje
    `requirements.txt` a spustí `python -m app.main`. V Dockeru se volá `app.main` přímo.
 2. **`app/main.py: main()`**:
-   - načte konfiguraci a ve webovém režimu odmítne start bez silného `storage_secret`;
-   - vytvoří `AppState` (`state.create_state`): engine, obsah, účty a prvního administrátora;
+   - načte konfiguraci; tajemství cookies (`storage_secret`) vezme z konfigurace (slabé → odmítne start),
+     jinak ho vygeneruje jednou do `data/storage_secret` (`main.storage_secret`);
+   - vytvoří `AppState` (`state.create_state`): engine, obsah, účty a prvního administrátora
+     (`AppState.apply_users`, viz kap. 8); v Dockeru bez zálohy na SQLite (selhání PostgreSQL = konec s kódem);
+   - adresa poslechu (`main.listen_host`): jiná než 127.0.0.1 jen s více uživateli (nebo v Dockeru);
    - ze složky OneDrive vypíše varování (`state.in_onedrive`; v aplikaci jednou za start, `layout.frame`);
    - zaregistruje časovač úklidu kopií příkladů (`copies.periodic` v `app.on_startup`);
    - nainstaluje CSS a JS (`theme.install`), zaregistruje `/static` a globální zachycení chyb a spustí `ui.run`.
-3. **Každá stránka** je funkce s `@ui.page`. Ve webovém režimu nejdřív projde `guard()`: bez přihlášení
+3. **Každá stránka** je funkce s `@ui.page`. S více uživateli nejdřív projde `guard()`: bez přihlášení
    přesměruje na `/login`, při vynucené změně hesla na `/account`, podle role omezí přístup. Pak se zavolá
    `xxx_page(state, …)`, která uvnitř `with frame(...) as ctx:` staví obsah.
 4. **`frame()`** (`ui/layout.py`) vytvoří `PageContext` a postaví záhlaví, levé menu a vrstvu plovoucích oken.
@@ -119,7 +122,7 @@ data/     (není v gitu) databáze, účty, sandboxy, nastavení; v Dockeru je t
    - `erd_pos`: přesun tabulky v datovém modelu;
    - `fav_toggle`: oblíbené.
 
-   Ve webovém režimu každých 30 s kontroluje, že je přihlášení platné.
+   S více uživateli každých 30 s kontroluje, že je přihlášení platné.
 
 **Stav na straně prohlížeče:** NiceGUI drží pro každého klienta elementy na serveru. Plain-HTML části
 (menu, tabulky, datový model) jsou kvůli rychlosti generované jako HTML a jejich chování obstarává JavaScript
@@ -139,7 +142,8 @@ start (`BundledError` s kódem E7001–E7010), `create_state` použije SQLite (`
 konzole a `AppState.bundled` si chybu nechá: `layout._bundled_notices` ji ukáže jednou za start a prohlížeč,
 Nastavení ukáže stav a **Zkusit znovu** (E7012). Server se zastaví v `app.on_shutdown` / `atexit`
 (`state.stop_bundled`); po pádu aplikace ho další start najde (`postmaster.pid` + stejný obsah přes
-`pg_read_binary_file`) a použije. Docker má `SQLTRAINER_DATABASE_ENGINE=sqlite` (PostgreSQL pro NAS je fáze 4).
+`pg_read_binary_file`) a použije. Docker má `SQLTRAINER_DATABASE_ENGINE=bundled` a zálohu na SQLite nepoužívá
+(kap. 10).
 
 **Přibalený PostgreSQL** (`db/bundled.py`, `docs/DB_PLAN.md` fáze 2 a 3):
 - balíček zonky `embedded-postgres-binaries-<platforma>` z Maven Central, SHA-1 **pevně v `PACKAGES`** a navíc
@@ -180,7 +184,7 @@ používají výukovou databázi, playground si ji nechá vybrat.
 - dočasná kopie se všemi datasety = kopie souboru šablony (rychlé), ne stavba ze skriptů;
 - přepsání souboru databáze je atomické (`copy_database` / `create_database`: jedinečný `.tmp`, `os.replace`
   s opakováním, když soubor drží jiný proces);
-- ve webovém režimu `set_authorizer` zakáže `ATTACH`, `load_extension` a nebezpečné PRAGMA;
+- s více uživateli (`restricted`) `set_authorizer` zakáže `ATTACH`, `load_extension` a nebezpečné PRAGMA;
 - timeout přes progress handler, limit řádků `max_rows`;
 - česká collation `cs` (`db/collation.py`).
 
@@ -189,7 +193,24 @@ kopie příkladů ve schématech `<pg_schema>_sb_<user>__<klíč>_<hash>` (klí�
 rozliší klíče lišící se jen znaky, které název schématu neunese). Časy použití kopií jsou v tabulce
 `<pg_schema>_meta.copy_usage` (vlastní schéma, aby se studentovi neukázala mezi tabulkami); podle ní pracuje úklid
 i statistiky.
-Engine nikdy nesahá mimo tato schémata. Nahrávání datasetů a mazání účtů s PostgreSQL **není ověřené** (viz STATUS).
+Engine nikdy nesahá mimo tato schémata.
+
+**Oddělení uživatelů v PostgreSQL** (`postgres_engine.py`, fáze 4):
+- každý uživatel má přihlašovací roli `<pg_schema>_u_<uid>` (`NOSUPERUSER NOCREATEROLE NOINHERIT`, limit 20
+  spojení), která vlastní jeho sandbox a kopie; výukové schéma vlastní `<pg_schema>_teach`. Heslo role = HMAC
+  hesla administrátora DB (nikde se neukládá);
+- všechno, co sahá na objekty uživatele (běh, nahrání dat, obnovení, počty řádků, živá relace), běží na spojení
+  **přihlášeném jako role**, nikdy přes `SET ROLE` (uživatel by mohl `RESET ROLE`). Administrátor DB jen zakládá
+  schémata (`CREATE SCHEMA … AUTHORIZATION`), přejmenovává a maže – nikdy nespouští kód uživatele (pohledy,
+  triggery, funkce);
+- nové naplnění schématu: role naplní dočasné `<pg_schema>_tmp_<hex>`, administrátor ho přejmenuje na místo
+  (`_replace_schema`); schémata ze starší verze se roli předají při prvním použití (`_hand_over`);
+- timeout: `statement_timeout` plus hlídač na straně klienta (`_Watchdog`, `cancel_safe` po timeout + 2 s),
+  protože uživatel si `statement_timeout` může změnit;
+- výuková DB: každý běh končí ROLLBACK; příkaz, který transakci ukončí (COMMIT i schovaný za komentářem, ABORT),
+  skončí chybou (`skip_leading_comments`, kontrola stavu transakce);
+- administrátor DB musí být superuser, nebo mít CREATEROLE (PG16+: `GRANT role TO CURRENT_USER WITH SET TRUE`).
+  Jinak `engine.isolated` je False a více uživatelů nejde zapnout.
 
 **Kopie příkladů a cvičení** (`docs/DB_PLAN.md`, fáze 1):
 - klíč: příklad `<id stránky>.<id příkladu>`, cvičení `exercise.<id cvičení>` (`app/copies.py`);
@@ -324,22 +345,40 @@ nejdřív přeloží do SQL (`app/ra`).
 - **Tmavý režim** řídí jen aplikace (`body--dark`). Pozadí stránky je nastavené výslovně, protože prohlížeč
   v tmavém režimu OS by průhlednou stránku podbarvil černě.
 
-## 8. Účty, role, pokrok (web)
+## 8. Jeden uživatel / více uživatelů, účty, role, pokrok
 
+- **Přepínač** (`AppState.multi_user`): `mode = "web"` (konfigurace, proměnná `SQLTRAINER_MODE`, stack na NAS)
+  více uživatelů vynutí; jinak je zapíná a vypíná administrátor v *Nastavení → Více uživatelů*
+  (`app/users_mode.py`, UI `ui/users_section.py`), uloženo v `data/site.json` (`multi_user`,
+  `single_user_account`). `AppState.apply_users()` podle toho nastaví `auth` (`PasswordAuth` / `NoAuth`),
+  otevře `data/app.db` a přísnější autorizátor SQLite (`restricted`). Bez restartu.
+  - **Zapnutí poprvé** (`enable_first`): účet administrátora z formuláře; pokrok (`progress.json`) a databáze
+    jednoho uživatele přejdou na něj (`engine.rename_user("local", "u<id>")`: SQLite přejmenuje soubor a složku
+    kopií, PostgreSQL schémata, záznamy o kopiích a předá je roli nového uživatele).
+  - **Vypnutí** (`disable`): účty zůstanou; `NoAuth` vrací uživatele s účtem administrátora, který vypnul
+    (`single_user_account`), takže se pracuje s jeho daty. **Znovu zapnout** jde jen přihlášením administrátora.
+  - Více uživatelů vyžaduje oddělení dat v databázi (`engine.isolated`, kap. 4.1); jinak zapnutí odmítne.
 - **Účty** (`accounts.py`): `data/app.db` (SQLite), tabulky `users` a `progress`.
-  - Hesla jsou uložená jako hash scrypt (n=2^14).
+  - Login, **e-mail** (povinný pro nové účty, jedinečný bez ohledu na velikost písmen – částečný unikátní index;
+    vygenerovaný první administrátor ho může mít prázdný a doplní ho na stránce účtu), heslo jako hash scrypt
+    (n=2^14). Přihlášení loginem nebo e-mailem.
+  - `teacher_id`: učitel studenta (výchozí první aktivní administrátor). Odchod učitele (smazání, změna role na
+    studenta) předá jeho studenty prvnímu administrátorovi. Starší `app.db` se doplní při otevření (`_migrate`).
   - Session token se při změně hesla nebo zablokování změní, a tím odhlásí ostatní prohlížeče.
   - Throttling: 5 chybných pokusů na jméno, 30 na IP adresu, zámek na 5 min.
   - Musí zůstat aspoň jeden aktivní administrátor.
-  - Import CSV vygeneruje hesla.
-- **První administrátor** vznikne z proměnných `SQLTRAINER_ADMIN_USER` / `SQLTRAINER_ADMIN_PASSWORD`. Bez nich
-  se založí `admin` s vygenerovaným heslem, které se vypíše do logu a při prvním přihlášení se musí změnit.
-- **Role:**
+  - Import CSV vygeneruje hesla; sloupec `teacher` = login učitele; učitel importuje jen své studenty
+    (`only_students`).
+- **První administrátor** (stack, `mode = "web"`) vznikne z `SQLTRAINER_ADMIN_USER` / `_PASSWORD` / `_EMAIL`.
+  Bez hesla se založí s vygenerovaným heslem, které se vypíše do logu a při prvním přihlášení se musí změnit.
+- **Role a stránky:**
   - student: výuka, cvičení, vlastní databáze;
-  - učitel: navíc `/users` jen ke čtení, s pokrokem;
-  - admin: navíc správa účtů, nastavení DB, editor rozmístění, e-mail pro chybové hlášky.
+  - učitel: navíc `/students` („Moji studenti“): jen vlastní studenti a jejich pokrok, zakládání a import
+    studentů (přiřadí se mu), úpravy, nové heslo, blokování (ne mazání);
+  - admin: navíc `/users` (všechny účty, role, učitel, mazání), nastavení DB, editor rozmístění, e-mail pro
+    chybové hlášky, přepínač více uživatelů.
 - **Úklid:** „moje databáze“ účtů se nemaže; kopie příkladů nepoužité N dní ano (časovač v aplikaci, `app/copies.py`).
-  Smazání účtu smaže jeho databázi i všechny kopie (`drop_sandbox`).
+  Smazání účtu smaže jeho databázi, všechny kopie i jeho roli v PostgreSQL (`drop_sandbox`).
 
 ## 9. Chybové hlášky
 
@@ -360,12 +399,21 @@ Hlášky databáze (např. `no such table`) zůstávají v jazyce databáze, ted
 
   Nikdy nepřepíše `config.toml`, `data/` ani `.venv`.
 - **Docker:**
-  - `python:3.12-slim`, `tzdata`;
-  - entrypoint nastaví vlastníka `data/` na `PUID:PGID` a spustí aplikaci bez roota (`setpriv`);
-  - healthcheck `GET /healthz`;
+  - `python:3.12-slim`, `tzdata`, `tini` (PID 1), `postgresql-client-19` z PGDG (jen `pg_dump` / `pg_restore`
+    pro `python -m app.backup`);
+  - **PostgreSQL v image** = stejný přibalený server jako na Windows (`app/db/bundled.py`): programy pro Linux
+    se stáhnou už při sestavení do `/app/runtime` (sticky 1777: přechod na novou hlavní verzi stahuje starou),
+    cluster v `data/postgres/`. `SQLTRAINER_DOCKER=1` (`config.in_docker`): bez zálohy na SQLite, v Nastavení
+    chybí volba SQLite a „Přístup z jiných počítačů“ (rozhoduje mapování portu), rozmístění diagramu do `data/`;
+  - entrypoint doplní uživatele `PUID` do `/etc/passwd` (initdb ho hledá), nastaví vlastníka `data/` na
+    `PUID:PGID` a spustí aplikaci bez roota (`setpriv`; PostgreSQL pod rootem neběží);
+  - healthcheck `GET /healthz` (běh nad výukovou DB); `stop_grace_period: 30s` pro čisté zastavení PostgreSQL;
   - `NICEGUI_STORAGE_PATH=/app/data/.nicegui`, takže přihlášení přežije restart.
-- **CI** (`.github/workflows/docker.yml`): při každém pushi do `master` proběhne pytest, pak se sestaví image
-  pro amd64 a arm64 a nahraje do `ghcr.io/darkkono/dbs_czu:latest` (+ `sha-…`, tagy `v*` → verze).
+  - `docker-compose.yml` = Docker pro sebe (jeden uživatel, port jen na 127.0.0.1, svazek);
+    `portainer-stack.yml` = NAS (`SQLTRAINER_MODE=web`, první administrátor z proměnných).
+- **CI** (`.github/workflows/docker.yml`): při každém pushi do `master` proběhne pytest, pak kouřový test image
+  (amd64: start s jedním i více uživateli, `/healthz`, záloha), pak se sestaví image pro amd64 a arm64 a nahraje
+  do `ghcr.io/darkkono/dbs_czu:latest` (+ `sha-…`, tagy `v*` → verze).
   Portainer stack (`portainer-stack.yml`) image jen stahuje.
 
 ## 11. Testy
