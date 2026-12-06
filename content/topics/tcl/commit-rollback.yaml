@@ -172,8 +172,8 @@ exercises:
     check_query: SELECT * FROM reservation WHERE name_m = 'Kristián' ORDER BY customer_n;
     hint: {en: "BEGIN; UPDATE …; INSERT …; COMMIT;", cs: "BEGIN; UPDATE …; INSERT …; COMMIT;"}
     note:
-      en: "The check runs on the original data and is always rolled back at the end, so your COMMIT changes nothing there. When you press **Run**, the COMMIT really stays in your own copy (**Reset data** undoes it)."
-      cs: "Kontrola běží nad původními daty a na konci se vždy vrátí zpět, takže tvůj COMMIT v ní nic nezmění. Když stiskneš **Spustit**, COMMIT ve tvé vlastní kopii opravdu zůstane (vrátí ho **Obnovit data**)."
+      en: "The check runs on the original data and is always rolled back at the end, so your COMMIT changes nothing there. When you press **Run**, the COMMIT really stays in your own copy (**Reset database** undoes it)."
+      cs: "Kontrola běží nad původními daty a na konci se vždy vrátí zpět, takže tvůj COMMIT v ní nic nezmění. Když stiskneš **Spustit**, COMMIT ve tvé vlastní kopii opravdu zůstane (vrátí ho **Reset databáze**)."
   - id: commit-rollback-ex-2
     doc_check: false
     task:

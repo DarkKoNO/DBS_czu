@@ -125,7 +125,8 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                     render_markdown(ctx.tr(ex.note))
 
         tools = CardTools(ctx, card, ex.solution, copy_key=exercise_key(ex.id) if ex.language != "ra" else None)
-        btns: dict = {"run": editor.run_btn, "translate": editor.translate_btn}
+        btns: dict = {"run": editor.run_btn, "reset": getattr(editor, "reset_btn", None),
+                      "translate": editor.translate_btn}
         with editor.buttons:
             btns["check"] = st_button(ctx.t("exercise.check"), "check_circle", do_check, kind="primary",
                                       disable=not runnable)

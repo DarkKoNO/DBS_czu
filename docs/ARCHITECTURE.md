@@ -171,7 +171,7 @@ create=True)`, `reset_copy(copy)`, `drop_copies(user_id)`, `copy_stats(user_id=N
 |---|---|---|
 | **výuková** (`engine.pristine()`) | šablona se všemi ukázkovými databázemi; stránky s výkladem | každé spuštění končí ROLLBACK (`run` vynutí `rollback` pro pristine) |
 | **moje databáze** (`ctx.my_db`) | sandbox uživatele (`local`, `u<id>`) | trvalý; „Vymazat a nahrát…“ = `load_datasets` |
-| **kopie příkladu / cvičení** (`ctx.example_copy(key)`) | Spustit v editoru příkladu a cvičení, konzole A/B | trvalá; vzniká líně při prvním Spustit; Obnovit data = `reset_copy`; maže ji úklid |
+| **kopie příkladu / cvičení** (`ctx.example_copy(key)`) | Spustit v editoru příkladu a cvičení, konzole A/B | trvalá; vzniká líně při prvním Spustit; Reset databáze = `reset_copy`; maže ji úklid |
 
 O tom, kterou databázi stránka používá, rozhoduje `ctx.db_choice` (`teaching` / `mine`). Obsahové stránky
 používají výukovou databázi, playground si ji nechá vybrat.
@@ -219,10 +219,10 @@ Engine nikdy nesahá mimo tato schémata.
 
 **Kopie příkladů a cvičení** (`docs/DB_PLAN.md`, fáze 1):
 - klíč: příklad `<id stránky>.<id příkladu>`, cvičení `exercise.<id cvičení>` (`app/copies.py`);
-- „Editovat příkaz“ → `SqlEditor(copy_key=…)`: Spustit běží v kopii (`ui/copies.get_copy`), pod editorem popisek
-  a **Obnovit data**. Výsledek v kartě příkladu se dál počítá nad výukovou DB;
+- „Editovat příkaz“ → `SqlEditor(copy_key=…)`: Spustit běží v kopii (`ui/copies.get_copy`), vedle Spustit tlačítko
+  **Reset databáze** (`reset_button`, vysvětlení kopie v tooltipu). Výsledek v kartě příkladu se dál počítá nad výukovou DB;
 - cvičení: Spustit v kopii, **Zkontrolovat** vždy nad výukovou DB (s ROLLBACKem);
-- konzole A/B: obě relace v kopii příkladu; Obnovit data nejdřív relace ukončí. Engine si pamatuje kopie otevřené
+- konzole A/B: obě relace v kopii příkladu; Reset databáze nejdřív relace ukončí. Engine si pamatuje kopie otevřené
   v živé relaci (`OpenLocations`) a úklid je přeskočí;
 - okna tabulek a datový model ukazují poslední použitou kopii na stránce (`ctx.view_db`, v záhlaví „tvoje kopie“);
   panel Tabulky v kartě ukáže kopii, pokud už existuje;

@@ -1,11 +1,10 @@
-"""Explanatory example: task -> (source table) -> SQL -> result, with Run and Edit and run."""
+"""Explanatory example: task -> (source table) -> SQL -> result, with Edit query (an editor running in the user's own copy)."""
 from __future__ import annotations
 
 import html
 
-from nicegui import run, ui
+from nicegui import ui
 
-from .. import tables
 from ..copies import example_key
 from ..content import markdown
 from ..content.model import TableSpec, Topic
@@ -118,15 +117,6 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
                 if ex.show_result:
                     _table(ctx, prep.result, res_caption, res_legend)
 
-        async def rerun() -> None:
-            tables.clear_cache()
-            fresh = await run.io_bound(tables.prepare_topic, ctx.engine, ctx.engine.pristine(),
-                                       Topic(id=topic.id, group=topic.group, title=topic.title, examples=[ex]))
-            result_holder.clear()
-            with result_holder:
-                _table(ctx, fresh[0].result, res_caption, res_legend)
-            ui.notify(ctx.t("example.rerun_done"), type="positive", position="bottom", timeout=1200)
-
         editor_holder = ui.column().classes("w-full gap-1")
         state = {"editor": None}
         btns: dict = {}
@@ -147,8 +137,6 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
                 state["editor"] = None
 
         with ui.row().classes("gap-2") as button_row:
-            if prep.runnable and ex.show_result:
-                btns["rerun"] = st_button(ctx.t("example.run"), "replay", rerun)
             if ex.engines != []:            # display-only examples (DCL …) cannot run anywhere on this site
                 btns["edit"] = st_button(ctx.t("example.edit"), "edit", edit)
             # Tables opens the editor too (a click in the list inserts a name into it)

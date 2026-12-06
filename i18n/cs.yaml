@@ -50,8 +50,6 @@ example.title: "Příklad {n}"
 example.source: Zdroj
 example.result: Výsledek
 example.error_result: Databáze odpoví chybou
-example.run: Spustit znovu
-example.rerun_done: Hotovo – stejný výsledek.
 example.edit: Editovat příkaz
 example.edit_close: Zavřít editaci
 example.edit_info: Tvoje vlastní kopie dotazu – uprav ji a stiskni Spustit.
@@ -511,16 +509,15 @@ er.zoom: "Zvětšit diagram (Esc zavře)"
 er.copy_positions: "Zkopírovat souřadnice entit (YAML) – jen pro autora obsahu"
 
 # example copies (each user has a lasting copy of the database for each example / exercise)
-copies.note: "Pracuješ ve vlastní kopii databáze – změny zůstávají i po dalším spuštění."
-copies.exercise_note: "Spustit pracuje ve tvé vlastní kopii databáze (změny zůstávají). Zkontrolovat vždy porovnává nad původními daty."
-copies.reset: Obnovit data
-copies.reset_hint: Smaže tvou kopii a vytvoří ji znovu z původních dat.
-copies.reset_done: Data obnovena.
+copies.note: "Pracuješ ve vlastní kopii databáze – změny zůstávají i po dalším spuštění. Reset databáze vrátí původní data."
+copies.exercise_note: "Spustit pracuje ve tvé vlastní kopii databáze (změny zůstávají), Reset databáze vrátí původní data. Zkontrolovat vždy porovnává nad původními daty."
+copies.reset: Reset databáze
+copies.reset_done: Databáze vrácena na původní data.
 copies.create_failed: "Nepodařilo se vytvořit tvou kopii databáze: {error}"
 copies.reset_failed: "Nepodařilo se obnovit data kopie: {error}"
 copies.locked: "Soubor databáze drží jiný program (např. OneDrive nebo antivir), ani po opakování ho nešlo přepsat: {error}. Aplikace běží nejspíš ve složce OneDrive; pro spolehlivý běh ji přesuňte jinam."
 copies.title: Kopie příkladů
-copies.info: "Při prvním spuštění příkladu nebo cvičení dostaneš vlastní kopii databáze; změny v ní zůstávají, dokud nestiskneš Obnovit data. Výsledek v kartě příkladu a Zkontrolovat pracují vždy nad původními daty."
+copies.info: "Při prvním spuštění příkladu nebo cvičení dostaneš vlastní kopii databáze; změny v ní zůstávají, dokud nestiskneš Reset databáze. Výsledek v kartě příkladu a Zkontrolovat pracují vždy nad původními daty."
 copies.mine: "Tvoje kopie: {n} ({size})"
 copies.stats_failed: "Počet kopií nelze zjistit: {error}"
 copies.drop_mine: Smazat všechny moje kopie příkladů

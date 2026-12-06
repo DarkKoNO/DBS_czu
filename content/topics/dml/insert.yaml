@@ -48,8 +48,8 @@ boxes:
   - type: tip
     title: {en: "Your own copy of the database", cs: "Tvoje vlastní kopie databáze"}
     text:
-      en: "The tables shown on this page are computed on an unchanged database. When you click **Edit query** and press **Run**, the command runs in your own copy of the database for this example – the changes stay there (so the same INSERT run a second time fails with a duplicate key). **Reset data** under the editor brings the original data back."
-      cs: "Tabulky na této stránce jsou spočítané nad nezměněnou databází. Když klikneš na **Editovat příkaz** a stiskneš **Spustit**, příkaz poběží ve tvé vlastní kopii databáze pro tento příklad – změny tam zůstanou (stejný INSERT podruhé tedy skončí chybou duplicitního klíče). Původní data vrátí tlačítko **Obnovit data** pod editorem."
+      en: "The tables shown on this page are computed on an unchanged database. When you click **Edit query** and press **Run**, the command runs in your own copy of the database for this example – the changes stay there (so the same INSERT run a second time fails with a duplicate key). **Reset database** next to **Run** brings the original data back."
+      cs: "Tabulky na této stránce jsou spočítané nad nezměněnou databází. Když klikneš na **Editovat příkaz** a stiskneš **Spustit**, příkaz poběží ve tvé vlastní kopii databáze pro tento příklad – změny tam zůstanou (stejný INSERT podruhé tedy skončí chybou duplicitního klíče). Původní data vrátí tlačítko **Reset databáze** vedle **Spustit**."
 
 examples:
   - id: insert-customer

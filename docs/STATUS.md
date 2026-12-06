@@ -1,4 +1,4 @@
-# Stav projektu (k 6. 12. 2026, verze 0.5.0)
+# Stav projektu (k 6. 12. 2026, verze 0.5.1)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
@@ -56,7 +56,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 - **kardinality:** odvozené z omezení;
 - **tlačítka u karet:** u každého příkladu a cvičení jsou tlačítka **Tabulky** (panel vlevo v kartě) a
   **Diagram** (plovoucí ERD); oranžově se zvýrazní tabulky aktivního editoru nebo karty. Vše v `app/ui/buttons.py`:
-  - pořadí jen na jednom místě: `EXAMPLE_ORDER` = Diagram, Tabulky, Spustit znovu, Editovat příkaz;
+  - pořadí jen na jednom místě: `EXAMPLE_ORDER` = Diagram, Tabulky, Editovat příkaz;
     `EXERCISE_ORDER` = Spustit, Zkontrolovat, Diagram, Tabulky, Přeložit do SQL, Nápověda, Řešení;
   - barvy: akce (Spustit, Zkontrolovat) plná modrá, ostatní bílé s modrým obrysem; přepínač s otevřeným panelem
     (Editovat příkaz, Tabulky, Nápověda, Řešení) je světle modrý, má text „Zavřít …“ a ikonu ✕ (`set_open`);
@@ -96,7 +96,7 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
   aktualizaci ukazuje jen počet souborů ke stažení (soubory ke smazání se mažou bez výpisu);
 - **kopie příkladů a cvičení** (6. 12. 2026, `docs/DB_PLAN.md` fáze 1): každý uživatel má pro každý příklad /
   cvičení vlastní trvalou kopii DB, vzniká líně při prvním Spustit (editor příkladu, Spustit u cvičení, konzole A/B);
-  Obnovit data; Zkontrolovat nad původními daty; okna tabulek ukazují kopii; úklid časovačem v aplikaci
+  tlačítko Reset databáze vedle Spustit (popis kopie v tooltipu, od 0.5.1); Zkontrolovat nad původními daty; okna tabulek ukazují kopii; úklid časovačem v aplikaci
   (Nastavení: dny, Uklidit teď, poslední úklid; uživatel: Smazat moje kopie); vše v `data/` (`%TEMP%` zrušen);
   varování při běhu z OneDrive; kódy E6001–E6007. Ověřeno na SQLite i na přibaleném PostgreSQL 19
   (celý `pytest` s `SQLTRAINER_TEST_PG_*`, 6. 12. 2026);

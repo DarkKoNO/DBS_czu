@@ -3,6 +3,13 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.1 – 6 Dec 2026
+
+- Next to **Run** there is a **Reset database** button (your copy gets the original data back); the note that you
+  work in your own copy appears when you hover over it.
+- The **Run again** button of examples is gone: it only ran the original query on unchanging data, so it showed
+  nothing new.
+
 ## 0.5.0 – 6 Dec 2026
 
 - **Examples are for PostgreSQL:** query plans show PostgreSQL `EXPLAIN` (highlighted Index Scan), the physical row

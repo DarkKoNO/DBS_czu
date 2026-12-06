@@ -10,7 +10,7 @@ from ..db.engine import LiveSession, SQLError, StatementResult, changes_data, fo
 from ..tables import StepResult
 from .buttons import st_button
 from .context import PageContext
-from .copies import copy_note, get_copy
+from .copies import get_copy, reset_button
 from .result_table import table_html
 from .sql_editor import show_results
 
@@ -152,8 +152,8 @@ class TwoSessionConsole:
             self.panes = [_SessionPane(self, "A", sql_a), _SessionPane(self, "B", sql_b)]
         with ui.row().classes("items-center gap-2"):
             st_button(ctx.t("tx.close"), "close", self.close_all)
-            # Reset data ends both sessions first (their transactions are rolled back)
-            copy_note(ctx, copy_key, before_reset=self.close_sessions)
+            # Reset database ends both sessions first (their transactions are rolled back)
+            reset_button(ctx, copy_key, before_reset=self.close_sessions)
         ui.context.client.on_disconnect(self.close_quietly)
 
     async def scratch(self):

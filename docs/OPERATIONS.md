@@ -143,7 +143,7 @@ a použijte ho jen na jednom místě. Test `tests/test_errors.py` to hlídá.
 | E4001 | Obsah: soubor stránky obsahuje chyby (zobrazí se na stránce) |
 | E5001 | Datový model: uložení výchozího rozmístění selhalo |
 | E6001 | Kopie příkladu: vytvoření kopie při Spustit selhalo |
-| E6002 | Kopie příkladu: Obnovit data selhalo |
+| E6002 | Kopie příkladu: Reset databáze selhal |
 | E6003 | Kopie příkladu: soubor databáze drží jiný program (OneDrive, antivir) i po opakování – přesunout aplikaci mimo OneDrive |
 | E6004 | Nastavení: smazání všech mých kopií selhalo |
 | E6005 | Nastavení: Uklidit teď (úklid kopií) selhal |

@@ -23,8 +23,8 @@ KINDS = {
 }
 
 # keys of the buttons, left to right; a card leaves out the buttons it does not have
-EXAMPLE_ORDER = ("erd", "tables", "rerun", "edit")
-EXERCISE_ORDER = ("run", "check", "erd", "tables", "translate", "hint", "solution")
+EXAMPLE_ORDER = ("erd", "tables", "edit")
+EXERCISE_ORDER = ("run", "reset", "check", "erd", "tables", "translate", "hint", "solution")
 
 CLOSE_ICON = "close"
 

@@ -10,7 +10,7 @@ from ..db.engine import SQLError, StatementResult, changes_data
 from ..tables import TableData, last_rows
 from .buttons import st_button
 from .context import PageContext
-from .copies import copy_note, get_copy
+from .copies import get_copy, reset_button
 from .result_table import error_html, table_html
 
 
@@ -19,7 +19,7 @@ class SqlEditor:
                  placeholder_key: str = "editor.placeholder", copy_key: str | None = None,
                  note_key: str = "copies.note") -> None:
         """copy_key: Run works in the user's own lasting copy of the example / exercise (on content pages,
-        where the page database is the read-only teaching one); a note with Reset data is shown."""
+        where the page database is the read-only teaching one); Reset database is shown next to Run."""
         self.ctx = ctx
         self.copy_key = copy_key if ctx.db_choice == "teaching" else None
         language = "PostgreSQL" if ctx.engine.name == "postgres" else "SQLite"
@@ -31,9 +31,9 @@ class SqlEditor:
         with self.buttons:
             self.run_btn = st_button(ctx.t("editor.run"), "play_arrow", self.run, kind="primary") \
                 .tooltip(ctx.t("editor.run_hint"))
+            self.reset_btn: ui.button | None = reset_button(ctx, self.copy_key, note_key) \
+                if self.copy_key else None
         self.translate_btn: ui.button | None = None          # only the RA editor has it
-        if self.copy_key:
-            copy_note(ctx, self.copy_key, note_key)
         self.output = ui.column().classes("w-full gap-1")
         self.after_run: Callable[[list[StatementResult] | None, SQLError | None], Awaitable[None] | None] | None = None
 

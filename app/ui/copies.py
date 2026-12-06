@@ -1,4 +1,4 @@
-"""The user's own lasting copy of an example / exercise in the UI: get it on Run, "Reset data", the note.
+"""The user's own lasting copy of an example / exercise in the UI: get it on Run, "Reset database".
 
 The copy is made lazily on the first Run (whoever only reads makes nothing) through the Engine interface
 (engine.example_copy). Errors are technical errors with their own codes (app/errors.py).
@@ -54,18 +54,12 @@ async def reset_copy(ctx: PageContext, key: str) -> bool:
     return True
 
 
-def copy_note(ctx: PageContext, key: str, text_key: str = "copies.note",
-              before_reset: Callable[[], None] | None = None) -> ui.row:
-    """Under an editor: "You work in your own copy – changes stay" + Reset data."""
-    row = ui.row().classes("items-center gap-2 copy-note")
-    with row:
-        ui.icon("sym_o_inventory_2").classes("text-base text-grey-7")
-        ui.label(ctx.t(text_key)).classes("text-xs text-grey-7")
+def reset_button(ctx: PageContext, key: str, hint_key: str = "copies.note",
+                 before_reset: Callable[[], None] | None = None) -> ui.button:
+    """Reset database next to Run; its tooltip says "You work in your own copy – changes stay"."""
+    async def do_reset() -> None:
+        if before_reset:
+            before_reset()
+        await reset_copy(ctx, key)
 
-        async def do_reset() -> None:
-            if before_reset:
-                before_reset()
-            await reset_copy(ctx, key)
-
-        st_button(ctx.t("copies.reset"), "restore", do_reset, kind="flat").tooltip(ctx.t("copies.reset_hint"))
-    return row
+    return st_button(ctx.t("copies.reset"), "restore", do_reset).tooltip(ctx.t(hint_key))

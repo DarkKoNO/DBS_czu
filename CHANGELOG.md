@@ -3,6 +3,13 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.5.1 – 6. 12. 2026
+
+- Vedle **Spustit** je tlačítko **Reset databáze** (vrátí tvou kopii na původní data); vysvětlení, že pracuješ ve
+  vlastní kopii, se ukáže po najetí myší.
+- U příkladů zmizelo tlačítko **Spustit znovu**: spouštělo jen původní příkaz nad neměnnými daty, takže nic nového
+  neukázalo.
+
 ## 0.5.0 – 6. 12. 2026
 
 - **Příklady platí pro PostgreSQL:** plány dotazů ukazují `EXPLAIN` PostgreSQL (zvýrazněný Index Scan), fyzická

@@ -36,7 +36,7 @@ Při každém spuštění se `start` podívá na GitHub, jestli je novější ve
   proč; v *Nastavení → Databáze* je *Zkusit znovu*. Tamtéž jde zvolit SQLite nebo externí PostgreSQL.
 - **Výuková databáze:** na ní se počítají výsledky v kartách příkladů a kontrola cvičení; je jen pro čtení.
 - **Vlastní kopie příkladů a cvičení:** *Editovat příkaz → Spustit* a *Spustit* u cvičení běží ve tvé kopii,
-  změny zůstávají; *Obnovit data* vrátí původní stav.
+  změny zůstávají; *Reset databáze* vrátí původní stav.
 - **Moje databáze:** vlastní databáze pro libovolné příkazy, v Playgroundu.
   *Vymazat a nahrát…* (Playground nebo Nastavení) ji kdykoliv vyprázdní a nahraje vybrané ukázkové databáze
   (jen strukturu, nebo strukturu i data).
