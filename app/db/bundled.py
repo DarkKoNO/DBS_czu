@@ -397,6 +397,7 @@ class BundledServer:
             if self._status(bin_dir, cluster):
                 if port and self._is_ours(port, cluster):
                     self.log(f"PostgreSQL is already running on port {port} (reused) / už běží, používám ho")
+                    self._watch(bin_dir, cluster)
                     return port
                 self._stop_cluster(bin_dir, cluster)             # ours but not answering: restart it
             if (cluster / "postmaster.pid").exists():
@@ -413,7 +414,17 @@ class BundledServer:
             reason = "bundled.reason_timeout" if code == -1 else "bundled.reason_start"
             raise BundledError("E7006", reason, self._log_tail(cluster / "server.log") or self._log_tail("pg_ctl.log"))
         self.port_file.write_text(str(port), encoding="ascii")
+        self._watch(bin_dir, cluster)
         return port
+
+    @staticmethod
+    def _watch(bin_dir: Path, cluster: Path) -> None:
+        """The server stops even when the application ends without its cleanup (console window closed,
+        killed): app/db/pg_watchdog.py. Not in Docker, where the container ends with the application."""
+        if os.environ.get("SQLTRAINER_DOCKER") == "1":
+            return
+        from . import pg_watchdog
+        pg_watchdog.spawn(Path(_exe(bin_dir, "pg_ctl")), cluster)
 
     def _stop_cluster(self, bin_dir: Path, cluster: Path) -> None:
         self._run([_exe(bin_dir, "pg_ctl"), "stop", "-D", str(cluster), "-m", "fast", "-w", "-t", "60"],

@@ -24,7 +24,7 @@ Při každém spuštění se `start` podívá na GitHub, jestli je novější ve
 - Složka z `git clone`: aktualizuje se přes `git` (fast-forward). Funguje i se soukromým repozitářem, když je na
   počítači uložené přihlášení ke GitHubu. Vlastní změny v souborech git nepřepíše (aktualizace pak nejde a napíše proč).
 - Složka ze ZIPu: porovnají se soubory s poslední verzí na GitHubu a stáhnou se jen změněné. Jen pro veřejný repozitář.
-- Nikdy se nemění `config.toml` (tvoje nastavení), `data/` (databáze, pokrok) ani `.venv`.
+- Nikdy se nemění `config.toml` (tvoje nastavení; vznikne při prvním spuštění ze vzoru `config.example.toml`), `data/` (databáze, pokrok) ani `.venv`.
 - `start.bat --update` aktualizuje bez ptaní, `start.bat --no-update` kontrolu přeskočí.
   Trvale: `[update]` v `config.toml` (`mode = "ask" | "auto" | "off"`).
 
@@ -113,7 +113,7 @@ uživateli** (`SQLTRAINER_MODE=web`, v aplikaci nejde vypnout).
    nepřevádějí (studenti si je znovu nahrají); soubory zůstanou v `DATA_PATH/sandboxes/` a lze je smazat.
 
 ### Konfigurace
-`config.toml`; každá hodnota jde přepsat proměnnou `SQLTRAINER_<SEKCE>_<KLÍČ>` (např. `SQLTRAINER_SERVER_PORT=9000`).
+`config.toml` (vznikne při prvním spuštění z `config.example.toml`); každá hodnota jde přepsat proměnnou `SQLTRAINER_<SEKCE>_<KLÍČ>` (např. `SQLTRAINER_SERVER_PORT=9000`).
 Heslo k PostgreSQL patří do `secrets.toml` nebo do `SQLTRAINER_PG_PASSWORD`, nikdy do `config.toml`.
 
 ### Úprava obsahu

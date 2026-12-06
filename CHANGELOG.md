@@ -3,6 +3,14 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.5.3 – 7. 12. 2026
+
+- **PostgreSQL se vždy zastaví** spolu s aplikací, i když zavřeš okno konzole nebo aplikaci ukončíš jinak. Dřív
+  mohl zůstat běžet na pozadí.
+- `config.toml` je tvoje vlastní nastavení: vznikne při prvním spuštění ze vzoru `config.example.toml` a aktualizace
+  ho nemění. Chybné nastavení z verzí 0.3.0–0.5.1 se samo opraví. Kdo má některou z těchto verzí, spustí jednou
+  `start.bat --update` (tyto verze samy aktualizace nehledají).
+
 ## 0.5.2 – 7. 12. 2026
 
 - Opraveno: po spuštění se zase **otevře okno prohlížeče**, aplikace běží na adrese `http://localhost:8080`

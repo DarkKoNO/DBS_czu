@@ -1,14 +1,24 @@
-"""config.toml: the shipped file has the defaults; Settings never writes values that come only from the environment."""
+"""config.toml: the user's own file made from config.example.toml (the defaults); Settings never writes values
+that come only from the environment."""
 from __future__ import annotations
 
+import sys
 import tomllib
 
-from app.config import CONFIG_PATH, DEFAULTS, load_config
+from app.config import DEFAULTS, ROOT, load_config
+
+EXAMPLE = ROOT / "config.example.toml"
+
+
+def _start():
+    sys.path.insert(0, str(ROOT))
+    import start
+    return start
 
 
 def test_shipped_config_has_defaults():
-    """The config.toml in the repository is what a clean install gets: browser opens, updates are checked."""
-    with CONFIG_PATH.open("rb") as f:
+    """config.example.toml is what a clean install gets: browser opens, updates are checked."""
+    with EXAMPLE.open("rb") as f:
         data = tomllib.load(f)
     assert data["mode"] == "local"
     assert data["server"]["port"] == DEFAULTS["server"]["port"]
@@ -44,3 +54,29 @@ def test_save_writes_a_value_changed_in_the_app(tmp_path):
     cfg.database["engine"] = "postgres"
     cfg.save()
     assert load_config(path, {}).database["engine"] == "postgres"
+
+
+def test_config_toml_is_not_in_git():
+    """config.toml holds the user's settings: ignored by git (only the template is shipped)."""
+    assert "config.toml" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+def test_first_start_makes_config_from_template(tmp_path):
+    start = _start()
+    (tmp_path / "config.example.toml").write_bytes(EXAMPLE.read_bytes())
+    start.ensure_config(tmp_path)
+    assert (tmp_path / "config.toml").read_bytes() == EXAMPLE.read_bytes()
+    (tmp_path / "config.toml").write_text('[server]\nport = 9000\n', encoding="utf-8")
+    start.ensure_config(tmp_path)                       # the user's own file stays
+    assert "9000" in (tmp_path / "config.toml").read_text(encoding="utf-8")
+
+
+def test_broken_config_of_old_versions_is_replaced(tmp_path):
+    """Versions 0.3.0-0.5.1 shipped a config.toml without the browser and the update check."""
+    start = _start()
+    (tmp_path / "config.example.toml").write_bytes(EXAMPLE.read_bytes())
+    (tmp_path / "config.toml").write_text(
+        '# SQL Trainer configuration (written by the Settings page).\nmode = "local"\n\n[server]\n'
+        'host = "127.0.0.1"\nport = 8091\nopen_browser = false\n\n[update]\ncheck = false\n', encoding="utf-8")
+    start.ensure_config(tmp_path)
+    assert (tmp_path / "config.toml").read_bytes() == EXAMPLE.read_bytes()

@@ -3,6 +3,14 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.3 – 7 Dec 2026
+
+- **PostgreSQL always stops** together with the application, also when you close the console window or end the
+  application in another way. Before, it could keep running in the background.
+- `config.toml` is your own settings: it is made on the first start from the template `config.example.toml` and
+  updates do not change it. The wrong settings of versions 0.3.0–0.5.1 are fixed automatically. With one of these
+  versions run `start.bat --update` once (they do not look for updates themselves).
+
 ## 0.5.2 – 7 Dec 2026
 
 - Fixed: the **browser window opens** again after the start, the application runs on `http://localhost:8080` and

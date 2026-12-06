@@ -9,7 +9,8 @@
   v `config.toml`). Přepínače `--update` / `--no-update`, proměnná `SQLTRAINER_SKIP_UPDATE=1`.
 - **Databáze:** přibalený PostgreSQL. První start ho stáhne z Maven Central (asi 25 MB, ověřený SHA-1),
   vytvoří databázi a spustí server (asi 20 s); další starty < 1 s. Při zavření aplikace se server zastaví
-  (`pg_ctl stop -m fast`, pár sekund); když se aplikace ukončí násilím, další start běžící server najde a použije.
+  (`pg_ctl stop -m fast`, pár sekund), i když se aplikace ukončí násilím (zavřené okno, Správce úloh): to zařídí
+  hlídač `app/db/pg_watchdog.py`. Po zavření aplikace tedy nemá běžet žádný `postgres.exe`.
   Bez internetu / při chybě běží aplikace na SQLite a napíše kód E70xx s důvodem.
 - **Prohlížeč:** otevře se `http://localhost:8080`.
 - **Vývoj:**
@@ -23,10 +24,16 @@
 `SQLTRAINER_<SEKCE>_<KLÍČ>` (např. `SQLTRAINER_SERVER_PORT=9000`, `SQLTRAINER_MODE=web`) → nastavení
 uložené v aplikaci (`data/site.json`).
 
+`config.toml` je **vlastní nastavení uživatele**: není v gitu (`.gitignore`) a aktualizace na něj nesahají. V gitu je
+jen vzor `config.example.toml` s výchozími hodnotami a komentáři; `start.py` (`ensure_config`) z něj při prvním
+startu `config.toml` vytvoří. Chybný `config.toml` z verzí 0.3.0–0.5.1 (bez prohlížeče, port 8091, bez kontroly
+aktualizací) při startu nahradí vzorem. Vzor musí mít výchozí hodnoty (`port = 8080`, `open_browser = true`,
+`[update] check = true`), hlídá to `tests/test_config.py`. Docker `config.toml` nepoužívá (jen výchozí hodnoty a
+proměnné prostředí).
+
 Stránka *Nastavení* přepisuje `config.toml` celý (bez komentářů). Hodnotu, která přišla jen z proměnné prostředí
 (např. port a vypnutý prohlížeč náhledu v `.claude/launch.json`), do souboru **nezapíše**; zapíše ji jen tehdy,
-když ji uživatel v aplikaci změnil. `config.toml` je v gitu a je to, co dostane čistá instalace: musí mít výchozí
-hodnoty (`port = 8080`, `open_browser = true`, `[update] check = true`), hlídá to `tests/test_config.py`.
+když ji uživatel v aplikaci změnil.
 
 | sekce / klíč | význam |
 |---|---|

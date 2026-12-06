@@ -1,6 +1,6 @@
 """Bootstrap for SQL Trainer (standard library only).
 
-1. checks the Python version,
+1. checks the Python version and makes config.toml from config.example.toml on the first start,
 2. checks GitHub for a newer version and offers to update (updater.py, [update] in config.toml),
 3. finds a working virtual environment or creates one,
 4. installs requirements.txt into it (if missing or changed),
@@ -83,6 +83,27 @@ def choose_venv() -> Path:
     local = local_venv()
     print(f"The environment {PROJECT_VENV} was created on another computer - using {local} instead.")
     return local
+
+
+def _broken_config(text: str) -> bool:
+    """The config.toml shipped by mistake in versions 0.3.0-0.5.1 (saved from a preview server): no browser,
+    port 8091, no update check. Replaced by the template once."""
+    return ("(written by the Settings page)" in text and "port = 8091" in text
+            and "open_browser = false" in text and "check = false" in text)
+
+
+def ensure_config(root: Path = ROOT) -> None:
+    """config.toml is the user's own file (not in git, never touched by updates): made from
+    config.example.toml on the first start."""
+    config, example = root / "config.toml", root / "config.example.toml"
+    if not example.exists():
+        return
+    try:
+        if config.exists() and not _broken_config(config.read_text(encoding="utf-8", errors="replace")):
+            return
+        shutil.copyfile(example, config)
+    except OSError as e:
+        print(f"config.toml could not be created / nejde vytvořit: {e}")
 
 
 def requirements_hash() -> str:
@@ -185,6 +206,7 @@ def main() -> None:
              "Download a current version from https://www.python.org/downloads/ "
              "(on Windows tick 'Add python.exe to PATH').")
     os.chdir(ROOT)
+    ensure_config()
     app_args = check_for_update(sys.argv[1:])
     global VENV
     VENV = choose_venv()

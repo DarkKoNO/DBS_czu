@@ -141,7 +141,11 @@ připojení) a vytvoří obyčejný `PostgresEngine` – přibalený i externí 
 start (`BundledError` s kódem E7001–E7010), `create_state` použije SQLite (`sqlite_fallback`), vypíše důvod do
 konzole a `AppState.bundled` si chybu nechá: `layout._bundled_notices` ji ukáže jednou za start a prohlížeč,
 Nastavení ukáže stav a **Zkusit znovu** (E7012). Server se zastaví v `app.on_shutdown` / `atexit`
-(`state.stop_bundled`); po pádu aplikace ho další start najde (`postmaster.pid` + stejný obsah přes
+(`state.stop_bundled`). Když aplikace skončí bez úklidu (zavřené okno konzole na Windows = tvrdé ukončení,
+Správce úloh, pád), zastaví ho **hlídač** `app/db/pg_watchdog.py`: po každém startu / převzetí serveru se spustí
+jako samostatný proces (přes mezikrok, aby nebyl potomkem aplikace a nezabilo ho ukončení stromu procesů), čeká na
+konec procesu aplikace a pak zavolá `pg_ctl stop -m fast`, jen když `postmaster.pid` pořád patří tomu serveru.
+V Dockeru se nespouští. Kdyby server přesto běžel, další start ho najde (`postmaster.pid` + stejný obsah přes
 `pg_read_binary_file`) a použije. Docker má `SQLTRAINER_DATABASE_ENGINE=bundled` a zálohu na SQLite nepoužívá
 (kap. 10).
 
