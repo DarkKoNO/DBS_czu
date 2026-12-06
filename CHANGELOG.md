@@ -3,6 +3,16 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.3.0 – 6. 12. 2026
+
+- **Aplikace teď běží na PostgreSQL**, stejně jako výuka a zkouška. PostgreSQL je přibalený: při prvním spuštění
+  se sám stáhne (asi 25 MB) a spouští se jen pro aplikaci, na tomto počítači. Nic se neinstaluje a vlastní
+  instalaci PostgreSQL to neovlivní. Hlášky databáze jsou anglicky.
+- Když se PostgreSQL nepodaří spustit (např. bez internetu při prvním startu), aplikace běží na SQLite a vždy
+  napíše proč (kód chyby). V *Nastavení → Databáze* je stav a tlačítko **Zkusit znovu**.
+- Nová verze PostgreSQL v budoucích aktualizacích převede tvoje data (Moje databáze, kopie příkladů) sama;
+  původní data zůstanou v záloze.
+
 ## 0.2.0 – 6. 12. 2026
 
 - **Vlastní kopie databáze pro každý příklad a cvičení:** co spustíš v editoru, zůstává i mezi spuštěními

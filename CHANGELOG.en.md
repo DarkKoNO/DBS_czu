@@ -3,6 +3,17 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.3.0 – 6 Dec 2026
+
+- **The application now runs on PostgreSQL**, like the course and the exam. PostgreSQL comes with the
+  application: it downloads itself on the first start (about 25 MB) and runs only for the application, on this
+  computer. Nothing is installed and your own PostgreSQL installation is not affected. Database messages are in
+  English.
+- When PostgreSQL cannot start (e.g. offline on the first start), the application runs on SQLite and always says
+  why (error code). *Settings → Database* shows the state and has a **Try again** button.
+- A new PostgreSQL version in a future update moves your data (My database, example copies) by itself; the
+  previous data stay as a backup.
+
 ## 0.2.0 – 6 Dec 2026
 
 - **Your own copy of the database for each example and exercise:** what you run in the editor stays between runs

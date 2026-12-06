@@ -127,8 +127,16 @@ settings.dark: Tmavý režim
 settings.database: Databáze
 settings.admin_only: Databázi může měnit jen administrátor.
 settings.db_current: "Právě se používá: {engine}"
-settings.db_sqlite: Lokální SQLite (výchozí)
-settings.db_postgres: Externí PostgreSQL
+settings.db_sqlite: "Lokální SQLite (záloha)"
+settings.db_postgres: "Externí PostgreSQL (pokročilé)"
+settings.db_bundled: "Přibalený PostgreSQL (doporučeno)"
+settings.bundled_running: "Běží PostgreSQL {version} na tomto počítači (port {port})."
+settings.bundled_data: "Data: {path} ({size})"
+settings.bundled_info: "PostgreSQL je přibalený k aplikaci: při prvním spuštění se stáhne (asi 25 MB) a spustí se jen pro tuto aplikaci, s vlastním heslem a jen na tomto počítači. Vlastní instalaci PostgreSQL to neovlivní. Hlášky databáze jsou anglicky, stejně jako ve výuce."
+settings.bundled_use: "Použít přibalený PostgreSQL"
+settings.bundled_retry: "Zkusit znovu"
+settings.bundled_starting: "Spouštím PostgreSQL – poprvé to trvá asi půl minuty …"
+settings.bundled_failed: "Přibalený PostgreSQL se nepodařilo spustit: {reason}"
 settings.db_failed: "Databázi se nepodařilo přepnout: {error}"
 settings.db_switched: "Databáze přepnuta: {engine}"
 settings.sqlite_path: Cesta k souboru SQLite
@@ -494,3 +502,21 @@ window.copy: tvoje kopie
 app.onedrive_warning: "Aplikace běží ve složce OneDrive; pro spolehlivý běh ji přesuňte jinam. (OneDrive na chvíli zamyká čerstvě zapsané soubory databáze.)"
 about.changelog: Seznam změn
 about.changelog_missing: Seznam změn není k dispozici.
+
+# bundled PostgreSQL (app/db/bundled.py)
+bundled.fallback: "Přibalený PostgreSQL se nepodařilo spustit, aplikace teď používá SQLite (některé příklady se tam chovají jinak). Důvod: {reason}. Při dalším spuštění aplikace se to zkusí znovu; v Nastavení je tlačítko Zkusit znovu."
+bundled.upgrade_failed: "Převod dat na PostgreSQL {new} se nepodařil. Aplikace dál běží na původní verzi, nic se nesmazalo. ({reason})"
+bundled.upgraded: "Databáze byla převedena na PostgreSQL {new}. Původní data zůstala ve složce data/postgres/{old}.zaloha; když je vše v pořádku, můžete ji smazat."
+bundled.reason_download: "nepodařilo se stáhnout PostgreSQL (jste připojeni k internetu?)"
+bundled.reason_checksum: "stažený soubor má jiný kontrolní součet, než má mít (byl smazán)"
+bundled.reason_disk: "na disku není dost místa pro programy PostgreSQL"
+bundled.reason_port: "všechny porty pro přibalený PostgreSQL jsou obsazené jinými programy"
+bundled.reason_initdb: "nepodařilo se vytvořit databázi (podrobnosti v data/postgres/initdb.log)"
+bundled.reason_start: "server PostgreSQL se nespustil (podrobnosti v data/postgres/<verze>/server.log; může ho blokovat antivir)"
+bundled.reason_timeout: "server PostgreSQL se nespustil včas (podrobnosti v data/postgres/<verze>/server.log)"
+bundled.reason_package: "stažený balíček PostgreSQL je poškozený"
+bundled.reason_no_package: "pro tento počítač není balíček PostgreSQL k dispozici"
+bundled.reason_newer: "data jsou z novější verze PostgreSQL, než má tato aplikace (aktualizujte aplikaci)"
+bundled.reason_unexpected: "neočekávaná chyba při spuštění"
+bundled.step_transfer: "kopírování dat do nové verze selhalo"
+bundled.step_verify: "po převodu nesedí počty řádků"

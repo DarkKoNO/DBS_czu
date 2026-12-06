@@ -33,10 +33,11 @@ class PostgresEngine:
     name = "postgres"
 
     def __init__(self, *, host: str, port: int, database: str, user: str, password: str,
-                 schema: str = "sql_trainer", timeout_s: float = 5, max_rows: int = 500):
+                 schema: str = "sql_trainer", timeout_s: float = 5, max_rows: int = 500, label: str = ""):
         if psycopg is None:
             raise RuntimeError("psycopg is not installed")
         self.params = dict(host=host, port=port, dbname=database, user=user, password=password)
+        self.label = label          # e.g. "PostgreSQL 19.0.0 (bundled, port 54329)" for describe()
         self.schema = _ident(schema.lower())
         self.timeout_s = timeout_s
         self.max_rows = max_rows
@@ -479,6 +480,8 @@ class PostgresEngine:
         return True
 
     def describe(self) -> str:
+        if self.label:
+            return self.label
         p = self.params
         return f"PostgreSQL {p['user']}@{p['host']}:{p['port']}/{p['dbname']} (schema {self.schema})"
 

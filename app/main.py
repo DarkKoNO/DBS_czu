@@ -6,6 +6,7 @@ Start with:  python start.py   (or .venv python -m app.main)
 """
 from __future__ import annotations
 
+import atexit
 import os
 import sys
 
@@ -190,6 +191,10 @@ def main() -> None:
         print("WARNING: the application runs in a OneDrive folder; for reliable operation move it elsewhere "
               "(OneDrive locks freshly written database files).", file=sys.stderr)
         state.extra["onedrive"] = os.urandom(4).hex()      # id of this start: the notice once per start
+    # the bundled PostgreSQL stops with the application; after a crash the next start finds it running
+    state.extra["start_id"] = os.urandom(4).hex()          # notices about the database: once per start
+    app.on_shutdown(state.stop_bundled)
+    atexit.register(state.stop_bundled)
     # deleting example copies not used for N days (Settings): a timer in the application, no cron
     app.on_startup(lambda: background_tasks.create(copies.periodic(get_state()), name="copies-cleanup"))
     theme.install(author=not cfg.is_web)

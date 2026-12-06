@@ -29,12 +29,17 @@ Při každém spuštění se `start` podívá na GitHub, jestli je novější ve
   Trvale: `[update]` v `config.toml` (`mode = "ask" | "auto" | "off"`).
 
 ### Databáze
-- **Výuková databáze** (`data/cinema.db`): na ní běží stránky s výkladem, příklady i cvičení. Je jen pro čtení:
-  každý příkaz (i INSERT nebo CREATE TABLE) proběhne zkušebně a hned se vrátí, takže se nedá rozbít a nepotřebuje reset.
-- **Moje databáze** (`data/sandboxes/<uživatel>.db`): vlastní databáze pro libovolné příkazy, v Playgroundu.
+- **PostgreSQL je přibalený** (jako ve výuce a u zkoušky): při prvním spuštění se sám stáhne (asi 25 MB) a pak
+  se spouští a zastavuje s aplikací, jen na tomto počítači (port 54329, vlastní heslo). Nic se neinstaluje;
+  vlastní instalace PostgreSQL zůstane beze změny. Data jsou v `data/postgres/`, programy v `runtime/`.
+  Když PostgreSQL nejde spustit (třeba bez internetu při prvním startu), aplikace běží na **SQLite** a napíše
+  proč; v *Nastavení → Databáze* je *Zkusit znovu*. Tamtéž jde zvolit SQLite nebo externí PostgreSQL.
+- **Výuková databáze:** na ní se počítají výsledky v kartách příkladů a kontrola cvičení; je jen pro čtení.
+- **Vlastní kopie příkladů a cvičení:** *Editovat příkaz → Spustit* a *Spustit* u cvičení běží ve tvé kopii,
+  změny zůstávají; *Obnovit data* vrátí původní stav.
+- **Moje databáze:** vlastní databáze pro libovolné příkazy, v Playgroundu.
   *Vymazat a nahrát…* (Playground nebo Nastavení) ji kdykoliv vyprázdní a nahraje vybrané ukázkové databáze
   (jen strukturu, nebo strukturu i data).
-- Stránky o transakcích mají pro dvě relace vlastní dočasnou kopii.
 - **Ukázkové databáze** jsou složky `app/db/datasets/<název>/` (`dataset.yaml` s názvem a popisem, `sqlite.sql`,
   `postgres.sql`, `data.sql`, `erd_layout.yaml`). Nová ukázková databáze = nová složka, bez programování.
 - **Datový model** kreslí prohlížeč (`app/static/erd.js`). Výchozí rozmístění tabulek nastavuje administrátor
@@ -111,7 +116,9 @@ Technická dokumentace a stav projektu jsou v `docs/`: `STATUS.md` (stav, otevř
 ### Run locally
 Clone the repository (or download the ZIP), then double-click `start.bat` (Windows) or run `./start.sh`.
 Python 3.11+ is needed; `start.bat` offers to install it with winget when none is found. The first start creates
-`.venv` and installs the packages; the browser opens at <http://localhost:8080>.
+`.venv` and installs the packages; the browser opens at <http://localhost:8080>. The database is a bundled
+PostgreSQL, downloaded on the first start (about 25 MB, SHA-1 checked) and run only for the application on
+127.0.0.1; if it cannot start, the application uses SQLite and says why (*Settings → Database → Try again*).
 Every start checks GitHub for a newer version and asks before updating (git clone: fast-forward; ZIP: changed
 files only). `config.toml`, `data/` and `.venv` are never touched. `--update` / `--no-update`, or `[update]` in `config.toml`.
 
@@ -132,7 +139,8 @@ import with generated passwords, database settings). Progress and the own databa
 ### Tests
 `.venv/bin/python -m pytest` – runs every example and exercise solution on SQLite and compares the results
 (including colours) with the study document. PostgreSQL tests run when `SQLTRAINER_TEST_PG_HOST` (and `_PORT`,
-`_DATABASE`, `_USER`, `_PASSWORD`) are set.
+`_DATABASE`, `_USER`, `_PASSWORD`) are set; `python tools/pg_server.py start` starts the bundled server and prints
+them. `SQLTRAINER_TEST_BUNDLED=1` also runs the tests with a real bundled server (downloads ~50 MB).
 
 ### Structure
 `app/db` – `Engine` interface, SQLite and PostgreSQL engines · `app/content` – YAML loader and Markdown ·

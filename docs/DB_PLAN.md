@@ -62,6 +62,14 @@ přibaleným serverem ve fázi 2). Chybové kódy E6001–E6007.
 
 ## 2. Fáze 2 – přibalený PostgreSQL lokálně
 
+**Stav: hotovo 6. 12. 2026** (verze 0.3.0, `app/db/bundled.py`, kódy E7001–E7012). Odchylky od návrhu níže,
+schválené vyučujícím: stahuje **aplikace** (ne `start.py`), kvůli Zkusit znovu v Nastavení a fázi 3; místo
+`-A trust` **vygenerované heslo** (`data/postgres/password`). Zjištěno: `initdb` selže, když jsou **programy**
+v cestě s diakritikou (`share/` se dostane do katalogu v kódování Windows), proto jsou programy v `runtime/`,
+jen když je cesta ASCII, jinak per počítač v `%LOCALAPPDATA%\SQLTrainer\runtime` (jako venv). Data
+s diakritikou a mezerami fungují. `SHOW data_directory` vrací cestu v cp1250, „náš server“ se proto pozná
+podle obsahu `postmaster.pid`. Log serveru je v clusteru (`data/postgres/<verze>/server.log`).
+
 Ověřeno pokusem 6. 12. 2026 (Windows 11, běžný uživatel, Python 3.14):
 - Balíček **zonky embedded-postgres-binaries** z Maven Central:
   `https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-windows-amd64/<verze>/embedded-postgres-binaries-windows-amd64-<verze>.jar`
@@ -106,6 +114,12 @@ Návrh:
   ani `CREATEROLE` nejsou potřeba.
 
 ## 3. Fáze 3 – přechod na novou verzi PostgreSQL (dělat spolu s fází 2)
+
+**Stav: hotovo 6. 12. 2026.** Balíček zonky **nemá `pg_dump` ani `pg_restore`**. Vyučující schválil kopii
+v Pythonu (`app/db/pg_transfer.py`): stará i nová verze běží současně na dvou portech, uživatelská schémata se
+přenesou přes dvě spojení (collation, sekvence, funkce, tabulky + COPY, klíče, indexy, cizí klíče, pohledy,
+triggery, hodnoty sekvencí). Nepodporované objekty převod zastaví před zápisem. Ověření: počty řádků **a** počty
+objektů. Test 18.7 → 19.0 v `tests/test_bundled.py`.
 
 - **Opravná verze** (19.0 → 19.x): data kompatibilní, jen vyměnit `runtime/`.
 - **Hlavní verze** (19 → 20), při startu, když `data/postgres/19` < přibalená 20:

@@ -58,7 +58,9 @@ app/
             relschema.py        textový zápis relačního schématu jako v testu: rel(#klíč, *povinný), r[a] ⊆ s[b]
   db/       engine.py           rozhraní Engine, Sandbox, výsledky, společné funkce
             sqlite_engine.py    SQLite (výchozí): šablona data/cinema.db, sandboxy = kopie souboru
-            postgres_engine.py  PostgreSQL (volitelné): schéma <pg_schema>, sandboxy <pg_schema>_sb_<user>
+            postgres_engine.py  PostgreSQL (přibalený i externí): schéma <pg_schema>, sandboxy <pg_schema>_sb_<user>
+            bundled.py          přibalený PostgreSQL: stažení (SHA-1), initdb, port, start / stop, přechod na novou verzi
+            pg_transfer.py      kopie uživatelských schémat mezi dvěma servery (přechod na novou hlavní verzi)
             datasets.py         ukázkové databáze jako složky
             datasets/<název>/   dataset.yaml, sqlite.sql, postgres.sql, data.sql, erd_layout.yaml
             collation.py        česká collation pro SQLite (chová se jako ICU cs-CZ v PostgreSQL)
@@ -89,7 +91,8 @@ app/
 content/  menu.yaml, topics/<skupina>/<id>.yaml
 i18n/     cs.yaml, en.yaml
 tests/    pytest; fixtures/ = kopie podkladů potřebné pro testy
-tools/    content_report.py  přehled pokrytí obsahu
+tools/    content_report.py  přehled pokrytí obsahu; pg_server.py  ruční start / stop přibaleného PostgreSQL
+runtime/  (není v gitu) programy přibaleného PostgreSQL (jako venv: dají se smazat, stáhnou se znovu)
 docs/     tato dokumentace
 Dockerfile, docker-entrypoint.sh, docker-compose.yml, portainer-stack.yml, .github/workflows/docker.yml
 data/     (není v gitu) databáze, účty, sandboxy, nastavení; v Dockeru je to volume
@@ -129,6 +132,31 @@ polohu oken, posuny tabulek v diagramu a oblíbené. Přihlášení je tam jako 
 ## 4. Databáze
 
 ### 4.1 Engine a sandboxy
+**Volba databáze** (`database.engine`): `bundled` (výchozí lokálně) = přibalený PostgreSQL, `sqlite`, `postgres`
+= externí server. `state.build_engine` u `bundled` spustí server (`BundledServer.start()` vrátí parametry
+připojení) a vytvoří obyčejný `PostgresEngine` – přibalený i externí PostgreSQL tak běží stejným kódem. Selže-li
+start (`BundledError` s kódem E7001–E7010), `create_state` použije SQLite (`sqlite_fallback`), vypíše důvod do
+konzole a `AppState.bundled` si chybu nechá: `layout._bundled_notices` ji ukáže jednou za start a prohlížeč,
+Nastavení ukáže stav a **Zkusit znovu** (E7012). Server se zastaví v `app.on_shutdown` / `atexit`
+(`state.stop_bundled`); po pádu aplikace ho další start najde (`postmaster.pid` + stejný obsah přes
+`pg_read_binary_file`) a použije. Docker má `SQLTRAINER_DATABASE_ENGINE=sqlite` (PostgreSQL pro NAS je fáze 4).
+
+**Přibalený PostgreSQL** (`db/bundled.py`, `docs/DB_PLAN.md` fáze 2 a 3):
+- balíček zonky `embedded-postgres-binaries-<platforma>` z Maven Central, SHA-1 **pevně v `PACKAGES`** a navíc
+  musí sedět zveřejněný `.jar.sha1`; stahuje se do prázdné `runtime/.download-<verze>/`, rozbaluje s
+  `tarfile` filtrem `data`; kontrola místa (250 MB);
+- programy v `runtime/postgres-<verze>/` (cesta s diakritikou → `%LOCALAPPDATA%\SQLTrainer\runtime`, initdb tam
+  jinak selže); cluster `data/postgres/<hlavní verze>/`, heslo `data/postgres/password`, port `port.txt`;
+- `initdb -U postgres -E UTF8 --no-locale -A scram-sha-256`, `listen_addresses = 127.0.0.1`, `lc_messages = C`,
+  `unix_socket_directories = ''`; start s `max_wal_size=128MB`; programy dostanou `LC_ALL=C` (anglické výpisy);
+- výstup `pg_ctl` / `initdb` jde do souborů v `data/postgres/` (nikdy do roury: server zdědí handle a roura se
+  nezavře), log serveru `data/postgres/<verze>/server.log` (dva servery při přechodu nesdílí soubor);
+- port 54329, obsazený jiným programem → 54330–54339; poslední použitý se zkouší první;
+- **nová opravná verze:** nový `runtime/`, starý se smaže (přejmenováním, takže běžící server se nesmaže napůl);
+- **nová hlavní verze:** spustí se stará i nová verze, `pg_transfer.transfer_schemas` zkopíruje schémata
+  `<pg_schema>_sb_*` a `<pg_schema>_meta` (výuková se vytvoří znovu), porovnají se počty řádků a objektů, starý
+  cluster → `<verze>.zaloha`. Při chybě se smaže jen nový neúplný cluster a běží stará verze (E7011).
+
 `Engine` (Protocol v `db/engine.py`) poskytuje `run(sql, session, rollback=…)`, `tables(session)`,
 `create_sandbox(user_id)`, `pristine()`, `load_datasets(session, selected, with_data)`, `drop_sandbox(user_id)`,
 `open_session()` (živé spojení pro TCL), `reset(...)` a `describe()`. Kopie příkladů: `example_copy(user_id, key,
@@ -353,7 +381,10 @@ Hlášky databáze (např. `no such table`) zůstávají v jazyce databáze, ted
 - **relační schéma** (`test_relschema.py`): parser, podtržení složeného klíče, chyby, diagram `relational`;
 - **chybové kódy, updater, bootstrap:** soubory se dají zkompilovat, CRLF ve `start.bat`, LF v entrypointu.
 
-PostgreSQL testy se spustí jen s `SQLTRAINER_TEST_PG_*`. **Před každým commitem musí `pytest` projít.**
+PostgreSQL testy se spustí jen s `SQLTRAINER_TEST_PG_*` (přibalený server: `python tools/pg_server.py start`
+vypíše proměnné). `tests/test_bundled.py`: chyby přibaleného serveru bez stahování vždy; skutečný server
+(stažení, start, opakované použití, převod 18 → 19, nepovedený převod) jen s `SQLTRAINER_TEST_BUNDLED=1`.
+**Před každým commitem musí `pytest` projít.**
 
 ## 12. Rozhodnutí a jejich důvody (stručně)
 
@@ -361,7 +392,9 @@ PostgreSQL testy se spustí jen s `SQLTRAINER_TEST_PG_*`. **Před každým commi
 |---|---|
 | NiceGUI místo SPA + API | jeden jazyk (Python), rychlý vývoj, WebSocket stav pro editory |
 | obsah v YAML, ne v Pythonu | obsah edituje vyučující; validace a testy hlídají chyby |
-| SQLite jako výchozí engine | funguje bez serveru na každém PC; PostgreSQL jen volitelně |
+| přibalený PostgreSQL jako výchozí lokálně, SQLite jako záloha | studenti píšou dialekt výuky a zkoušky; bez instalace; SQLite vždy funguje |
+| přibalený server = obyčejný `PostgresEngine` | jeden kód pro přibalený i externí PostgreSQL; `bundled.py` jen spravuje proces |
+| stahuje aplikace, ne `start.py` | Zkusit znovu v Nastavení a přechod na novou verzi potřebují stahování v aplikaci; záloha na SQLite s hláškou v aplikaci |
 | výuková DB jen pro čtení + vlastní DB | studenti nic nerozbijí; zapisovat se dá jen do vlastní DB |
 | datový model kreslený v prohlížeči | plynulé tažení tabulek; klikání vkládá do editoru |
 | Graphviz jen pro výchozí rozmístění, čáry vlastní | esíčka kolmá na tabulky i po ručním přesunu (neato je kreslí rovně) |

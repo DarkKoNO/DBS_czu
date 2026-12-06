@@ -127,8 +127,16 @@ settings.dark: Dark mode
 settings.database: Database
 settings.admin_only: Only the administrator can change the database.
 settings.db_current: "Now in use: {engine}"
-settings.db_sqlite: Local SQLite (default)
-settings.db_postgres: External PostgreSQL
+settings.db_sqlite: "Local SQLite (fallback)"
+settings.db_postgres: "External PostgreSQL (advanced)"
+settings.db_bundled: "Bundled PostgreSQL (recommended)"
+settings.bundled_running: "PostgreSQL {version} is running on this computer (port {port})."
+settings.bundled_data: "Data: {path} ({size})"
+settings.bundled_info: "PostgreSQL comes with the application: it is downloaded on the first start (about 25 MB) and runs only for this application, with its own password and only on this computer. Your own PostgreSQL installation is not affected. Database messages are in English, as in the course."
+settings.bundled_use: "Use the bundled PostgreSQL"
+settings.bundled_retry: "Try again"
+settings.bundled_starting: "Starting PostgreSQL – the first time takes about half a minute …"
+settings.bundled_failed: "The bundled PostgreSQL could not be started: {reason}"
 settings.db_failed: "Could not switch the database: {error}"
 settings.db_switched: "Database switched: {engine}"
 settings.sqlite_path: Path to the SQLite file
@@ -494,3 +502,21 @@ window.copy: your copy
 app.onedrive_warning: "The application runs in a OneDrive folder; for reliable operation move it elsewhere. (OneDrive locks freshly written database files for a moment.)"
 about.changelog: Changelog
 about.changelog_missing: The changelog is not available.
+
+# bundled PostgreSQL (app/db/bundled.py)
+bundled.fallback: "The bundled PostgreSQL could not be started, the application now uses SQLite (some examples behave differently there). Reason: {reason}. The next start of the application tries again; Settings has a Try again button."
+bundled.upgrade_failed: "Moving the data to PostgreSQL {new} failed. The application keeps running on the previous version, nothing was deleted. ({reason})"
+bundled.upgraded: "The database was moved to PostgreSQL {new}. The previous data stay in the folder data/postgres/{old}.zaloha; when everything is fine, you can delete it."
+bundled.reason_download: "PostgreSQL could not be downloaded (are you connected to the internet?)"
+bundled.reason_checksum: "the downloaded file has a different checksum than expected (it was deleted)"
+bundled.reason_disk: "not enough disk space for the PostgreSQL programs"
+bundled.reason_port: "all ports for the bundled PostgreSQL are taken by other programs"
+bundled.reason_initdb: "the database could not be created (details in data/postgres/initdb.log)"
+bundled.reason_start: "the PostgreSQL server did not start (details in data/postgres/<version>/server.log; an antivirus may block it)"
+bundled.reason_timeout: "the PostgreSQL server did not start in time (details in data/postgres/<version>/server.log)"
+bundled.reason_package: "the downloaded PostgreSQL package is broken"
+bundled.reason_no_package: "no PostgreSQL package is available for this computer"
+bundled.reason_newer: "the data come from a newer PostgreSQL than this application has (update the application)"
+bundled.reason_unexpected: "unexpected error while starting"
+bundled.step_transfer: "copying the data into the new version failed"
+bundled.step_verify: "the row counts do not match after the move"

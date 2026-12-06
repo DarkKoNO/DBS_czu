@@ -9,7 +9,7 @@ The message tells the user to contact the administrator (e-mail from the Setting
 and to quote the code and the text.
 
 Numbering: E1xxx database / My database, E2xxx settings, E3xxx accounts and users, E4xxx content,
-E5xxx data model, E6xxx example copies, E9xxx unexpected errors.
+E5xxx data model, E6xxx example copies, E7xxx bundled PostgreSQL, E9xxx unexpected errors.
 """
 from __future__ import annotations
 
@@ -36,6 +36,19 @@ CODES: dict[str, str] = {
     "E6005": "Settings: cleanup of example copies (Clean up now) failed (ui/settings_page.py clean_now)",
     "E6006": "Automatic cleanup of example copies failed; logged and shown in Settings (copies.py periodic)",
     "E6007": "Settings: saving the number of days for the cleanup of copies failed (ui/settings_page.py save_days)",
+    # bundled PostgreSQL (app/db/bundled.py): shown on start (ui/layout.py frame) and in Settings; SQLite is used
+    "E7001": "Bundled PostgreSQL: downloading the package failed (offline?) (db/bundled.py _download)",
+    "E7002": "Bundled PostgreSQL: the checksum (SHA-1) of the package does not match (db/bundled.py _download)",
+    "E7003": "Bundled PostgreSQL: not enough disk space for the programs (db/bundled.py ensure_runtime)",
+    "E7004": "Bundled PostgreSQL: no free port 54329-54339 (db/bundled.py _start_cluster)",
+    "E7005": "Bundled PostgreSQL: initdb failed (db/bundled.py initdb; data/postgres/initdb.log)",
+    "E7006": "Bundled PostgreSQL: the server did not start / timed out (db/bundled.py _start_cluster; server.log)",
+    "E7007": "Bundled PostgreSQL: the downloaded package is broken or unexpected (db/bundled.py ensure_runtime)",
+    "E7008": "Bundled PostgreSQL: no package for this version / computer (db/bundled.py _no_package)",
+    "E7009": "Bundled PostgreSQL: the data are from a newer PostgreSQL than this application (db/bundled.py _start)",
+    "E7010": "Bundled PostgreSQL: unexpected error while starting (db/bundled.py start)",
+    "E7011": "Bundled PostgreSQL: moving the data to the new major version failed, the old one runs (db/bundled.py _start)",
+    "E7012": "Settings: starting the bundled PostgreSQL (Use / Try again) failed (ui/settings_page.py use_bundled)",
     "E9001": "Unexpected error in a page event (main.py on_exception)",
 }
 

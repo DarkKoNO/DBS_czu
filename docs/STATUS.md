@@ -1,4 +1,4 @@
-# Stav projektu (k 6. 12. 2026, verze 0.2.0)
+# Stav projektu (k 6. 12. 2026, verze 0.3.0)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
@@ -35,10 +35,18 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 **Databáze:**
 - **výuková DB:** jen pro čtení, každý příkaz končí ROLLBACK;
 - **moje databáze:** trvalá; „Vymazat a nahrát…“ nahraje vybrané ukázkové databáze (strukturu, nebo i data);
-- **TCL:** konzole dvou relací na dočasné kopii;
+- **kopie příkladů a cvičení:** trvalé pro uživatele a příklad (viz níže);
 - **ukázkové databáze jako složky:** Kino (cinema), Nemocnice (hospital), Normalizace (normalization, tabulky `nf_`),
   Transakce (transactions, tabulky `tx_`), Fyzické uložení (physical, tabulky `ph_` s 5 000 / 10 001 řádky);
-- **SQLite** (výchozí) a **PostgreSQL** (volitelné).
+- **přibalený PostgreSQL** (výchozí lokálně, `database.engine = "bundled"`, 6. 12. 2026, `docs/DB_PLAN.md`
+  fáze 2 + 3): balíček zonky z Maven Central (SHA-1 pevně v kódu + zveřejněný `.sha1`), programy v `runtime/`
+  (v cestě s diakritikou per počítač v `%LOCALAPPDATA%\SQLTrainer\runtime`, viz kap. 4), data v
+  `data/postgres/<verze>/`, port 54329 (náhradní 54330–54339), jen 127.0.0.1, vygenerované heslo, hlášky
+  anglicky; při pádu aplikace další start najde běžící server; záloha na SQLite vždy s oznámením (konzole,
+  hláška jednou za start, Nastavení + Zkusit znovu), kódy E7001–E7012; přechod na novou hlavní verzi kopií
+  uživatelských schémat v Pythonu (`app/db/pg_transfer.py`, balíček nemá `pg_dump`), starý cluster jako
+  `<verze>.zaloha`; ruční start / stop `tools/pg_server.py`;
+- **SQLite** (záloha) a **externí PostgreSQL** (pokročilé, beze změny).
 
 **Datový model (ERD):**
 - **vykreslení:** v plovoucím okně, kreslí ho prohlížeč; tabulky jde přetahovat, čáry jsou esíčka
@@ -80,8 +88,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   cvičení vlastní trvalou kopii DB, vzniká líně při prvním Spustit (editor příkladu, Spustit u cvičení, konzole A/B);
   Obnovit data; Zkontrolovat nad původními daty; okna tabulek ukazují kopii; úklid časovačem v aplikaci
   (Nastavení: dny, Uklidit teď, poslední úklid; uživatel: Smazat moje kopie); vše v `data/` (`%TEMP%` zrušen);
-  varování při běhu z OneDrive; kódy E6001–E6007. Ověřeno na SQLite; **na PostgreSQL zatím neověřeno**
-  (testy `tests/test_copies.py` se bez serveru přeskočí);
+  varování při běhu z OneDrive; kódy E6001–E6007. Ověřeno na SQLite i na přibaleném PostgreSQL 19
+  (celý `pytest` s `SQLTRAINER_TEST_PG_*`, 6. 12. 2026);
 - Docker:
   - běží bez roota, healthcheck;
   - GitHub Actions sestaví image pro amd64 a arm64 do GHCR;
@@ -185,7 +193,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 3 | ~~konzole transakcí ve dvou záložkách jednoho uživatele sdílí kopii~~ | **záměr**: kopie je jedna pro uživatele a příklad (schváleno) |
 | 4 | diagram nečte UNIQUE (vztah 1:1 jen když je FK celý PK) | v ukázkových DB nevadí |
 | 5 | webová verze v Dockeru po posledních změnách neověřená | editor rozmístění (`data/erd_layouts`), karty s tlačítky, chybové kódy |
-| 6 | PostgreSQL: nahrávání datasetů do vlastní DB, mazání účtu | kód je, test chybí (není server) |
+| 6 | PostgreSQL: nahrávání datasetů do vlastní DB | mazání účtu ověřeno (`test_copies.py`); nahrávání datasetů na PG bez vlastního testu – fáze 6 |
 | 7 | mobil: panel tabulek v kartě na úzké obrazovce | CSS je, neověřené |
 | 8 | throttling podle IP za reverse proxy | limit 30 pokusů na IP by platil pro proxy; doplnit čtení skutečné adresy podle použité proxy |
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
@@ -195,7 +203,10 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 14 | stránka `er-model` na mobilu | diagramy se zmenší na šířku stránky (čitelné přes ⤢) |
 | 15 | obrázek relačního schématu (`notation: relational`) nemá zvětšení ⤢ | na mobilu malý; tabulky jde přetáhnout |
 | 16 | ~~`insert.yaml`: změny po „Editovat příkaz“ se vracely ROLLBACKem~~ | **vyřešeno fází 1**; upraveny i texty v „Jak používat tento web“, COMMIT/ROLLBACK a ACID |
-| 18 | kopie příkladů na PostgreSQL neověřené | kód je, `tests/test_copies.py` čeká na server (fáze 2 přibalí PostgreSQL) |
+| 18 | ~~kopie příkladů na PostgreSQL neověřené~~ | **vyřešeno 6. 12. 2026**: celý `pytest` na přibaleném PostgreSQL 19 prošel (kromě bodu 17) |
+| 19 | přibalený PostgreSQL: přechod na novou hlavní verzi kopíruje jen běžné objekty | tabulky, data, klíče, CHECK, indexy, pohledy (i materializované), sekvence, identity, funkce, triggery, collation; doménu, enum, pravidla, politiky, dědičnost, partitioning odmítne **před** zápisem (E7011, běží dál stará verze). Test 18 → 19 v `tests/test_bundled.py` (`SQLTRAINER_TEST_BUNDLED=1`) |
+| 20 | přibalený PostgreSQL neověřený na macOS / Linuxu, pod účtem administrátora a s antivirem jiným než Defender | balíčky a SHA-1 pro macOS / Linux jsou v kódu; Windows 11 (běžný uživatel, Defender) ověřen |
+| 21 | data přibaleného PostgreSQL ve složce OneDrive | v tomto projektu funguje (testy, aplikace); OneDrive synchronizuje cluster (stovky souborů, WAL omezený na 128 MB) – trvá doporučení přesunout aplikaci mimo OneDrive |
 | 17 | `test_postgres_examples` padá na transakčních scénářích (`prep.result` je `None`); scénáře `lock-immediate`, `sch-interleaved`, `tx-ddl` se na PostgreSQL chovají jinak | fáze 5 `docs/DB_PLAN.md` |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 

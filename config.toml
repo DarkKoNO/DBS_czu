@@ -1,44 +1,40 @@
-# SQL Trainer configuration.
-# Every value can be overridden by an environment variable SQLTRAINER_<SECTION>_<KEY>,
-# e.g. SQLTRAINER_SERVER_PORT=9000 or SQLTRAINER_MODE=web.
-
-mode = "local"            # "local" | "web"
+# SQL Trainer configuration (written by the Settings page).
+mode = "local"
 
 [server]
-host = "127.0.0.1"        # web: "0.0.0.0"
-port = 8080
-open_browser = true       # local only
-storage_secret = ""       # web: required (NiceGUI app.storage.user)
+host = "127.0.0.1"
+port = 8091
+open_browser = false
+storage_secret = ""
 
 [ui]
 default_language = "cs"
 font_scale = 1.0
 
 [database]
-engine = "sqlite"         # "sqlite" | "postgres"
+engine = "bundled"
 sqlite_path = "data/cinema.db"
+bundled_port = 54329
+bundled_start_timeout_s = 30
 pg_host = ""
 pg_port = 5432
 pg_database = ""
 pg_user = ""
 pg_schema = "sql_trainer"
-# password: env SQLTRAINER_PG_PASSWORD or secrets.toml ([database] pg_password = "...")
 
 [limits]
 query_timeout_s = 5
 max_rows = 500
-copies_cleanup_interval_h = 6  # how often unused example copies are deleted (the number of days: Settings)
+copies_cleanup_interval_h = 6
 
-[auth]                    # web mode always requires a login (accounts in data/app.db)
-# first administrator: env SQLTRAINER_ADMIN_USER + SQLTRAINER_ADMIN_PASSWORD on the first start,
-# otherwise 'admin' with a generated password printed to the log
+[auth]
 provider = "password"
 
-[support]                 # contact shown in error messages; the administrator can change it in Settings
-email = ""                # (saved in data/site.json, which wins over this value)
+[support]
+email = ""
 
-[update]                  # local mode: start.bat / start.sh check GitHub for a newer version
-check = true
-mode = "ask"              # "ask" (Y/n question) | "auto" (update without asking) | "off"
+[update]
+check = false
+mode = "ask"
 repo = "DarkKoNO/DBS_czu"
 branch = "master"

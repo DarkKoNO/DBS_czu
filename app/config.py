@@ -17,8 +17,10 @@ DEFAULTS: dict[str, Any] = {
     "server": {"host": "127.0.0.1", "port": 8080, "open_browser": True, "storage_secret": ""},
     "ui": {"default_language": "cs", "font_scale": 1.0},
     "database": {
-        "engine": "sqlite",
+        "engine": "bundled",          # "bundled" (PostgreSQL bundled with the app) | "sqlite" | "postgres" (external)
         "sqlite_path": "data/cinema.db",
+        "bundled_port": 54329,        # first port tried; then the next 10 (app/db/bundled.py)
+        "bundled_start_timeout_s": 30,
         "pg_host": "",
         "pg_port": 5432,
         "pg_database": "",

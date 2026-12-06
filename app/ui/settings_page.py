@@ -252,13 +252,19 @@ def _database_section(ctx, state: AppState) -> None:
     cfg = state.config
     db = cfg.database
     ui.label(ctx.t("settings.db_current", engine=ctx.engine.describe())).classes("text-sm")
-    choice = ui.radio({"sqlite": ctx.t("settings.db_sqlite"), "postgres": ctx.t("settings.db_postgres")},
-                      value=ctx.engine.name).props("inline")
+    choice = ui.radio({"bundled": ctx.t("settings.db_bundled"), "sqlite": ctx.t("settings.db_sqlite"),
+                       "postgres": ctx.t("settings.db_postgres")},
+                      value=db["engine"] if db["engine"] in ("bundled", "sqlite", "postgres") else ctx.engine.name
+                      ).props("inline")
 
+    bundled_box = ui.column().classes("w-full gap-2")
     sqlite_box = ui.column().classes("w-full gap-2")
     pg_box = ui.column().classes("w-full gap-2")
-    choice.on_value_change(lambda e: (sqlite_box.set_visibility(e.value == "sqlite"),
-                                      pg_box.set_visibility(e.value == "postgres")))
+    boxes = {"bundled": bundled_box, "sqlite": sqlite_box, "postgres": pg_box}
+    choice.on_value_change(lambda e: [box.set_visibility(e.value == key) for key, box in boxes.items()])
+
+    with bundled_box:
+        _bundled_section(ctx, state)
 
     with sqlite_box:
         path_in = ui.input(ctx.t("settings.sqlite_path"), value=db["sqlite_path"]).props("outlined dense").classes("w-96")
@@ -275,6 +281,7 @@ def _database_section(ctx, state: AppState) -> None:
             except Exception as e:
                 notify_error(ctx, "E2001", "settings.db_failed", error=str(e))
                 return
+            await run.io_bound(state.stop_bundled)
             state.switch_engine(engine)
             cfg.save()
             ui.notify(ctx.t("settings.db_switched", engine=engine.describe()), type="positive")
@@ -353,6 +360,7 @@ def _database_section(ctx, state: AppState) -> None:
             db["engine"] = "postgres"
             cfg.save_password(password.value)
             cfg.save()
+            await run.io_bound(state.stop_bundled)
             state.switch_engine(engine)
             tables.clear_cache()
             ui.notify(ctx.t("settings.db_switched", engine=engine.describe()), type="positive")
@@ -363,5 +371,66 @@ def _database_section(ctx, state: AppState) -> None:
             ui.button(ctx.t("settings.pg_init"), icon="database", on_click=initialize).props("outline no-caps")
             ui.button(ctx.t("settings.pg_use"), icon="check", on_click=use_pg).props("no-caps")
 
-    sqlite_box.set_visibility(choice.value == "sqlite")
-    pg_box.set_visibility(choice.value == "postgres")
+    for key, box in boxes.items():
+        box.set_visibility(choice.value == key)
+
+
+def _bundled_section(ctx, state: AppState) -> None:
+    """Bundled PostgreSQL: its state (running / SQLite fallback and why), Use / Try again."""
+    from ..db.bundled import BundledError
+    from ..state import make_bundled
+    from .layout import bundled_error_text
+    cfg = state.config
+    db = cfg.database
+    server = state.bundled
+    active = db["engine"] == "bundled" and ctx.engine.name == "postgres" and server is not None and server.info
+    if active:
+        info = server.info
+        ui.label("✓ " + ctx.t("settings.bundled_running", version=info.version, port=info.port)
+                 ).classes("text-sm text-positive")
+        size_label = ui.label().classes("text-xs text-grey-7")
+
+        async def show_size() -> None:
+            size = await run.io_bound(server.size)
+            size_label.text = ctx.t("settings.bundled_data", path=str(server.data_dir),
+                                    size=copies.format_size(size))
+        ui.timer(0.1, show_size, once=True)
+    elif server is not None and server.error is not None:
+        ui.label(error_message(ctx.t, server.error.code, ctx.t("bundled.fallback",
+                                                               reason=bundled_error_text(ctx, server.error)),
+                               ctx.support_email)).classes("text-sm text-negative whitespace-pre-line")
+    if server is not None and server.warning is not None:
+        ui.label(error_message(ctx.t, server.warning.code, ctx.t("bundled.upgrade_failed", new=server.major,
+                                                                 reason=bundled_error_text(ctx, server.warning)),
+                               ctx.support_email)).classes("text-sm text-warning whitespace-pre-line")
+    ui.label(ctx.t("settings.bundled_info")).classes("text-xs text-grey-7")
+    if active:
+        return
+    busy = ui.label(ctx.t("settings.bundled_starting")).classes("text-sm")
+    busy.set_visibility(False)
+
+    async def use_bundled() -> None:
+        busy.set_visibility(True)
+        button.disable()
+        old = db["engine"]
+        db["engine"] = "bundled"
+        new_server = state.bundled or make_bundled(cfg)
+        try:
+            engine = await run.io_bound(build_engine, cfg, new_server)
+        except Exception as e:
+            db["engine"] = old
+            state.bundled = new_server
+            busy.set_visibility(False)
+            button.enable()
+            reason = bundled_error_text(ctx, e) if isinstance(e, BundledError) else str(e)
+            notify_error(ctx, "E7012", "settings.bundled_failed", reason=reason)
+            return
+        state.bundled = new_server
+        state.switch_engine(engine)
+        cfg.save()
+        ui.notify(ctx.t("settings.db_switched", engine=engine.describe()), type="positive")
+        ui.navigate.reload()
+
+    retry = db["engine"] == "bundled"
+    button = ui.button(ctx.t("settings.bundled_retry" if retry else "settings.bundled_use"),
+                       icon="refresh" if retry else "check", on_click=use_bundled).props("no-caps")

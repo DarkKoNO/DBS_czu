@@ -141,6 +141,31 @@ def _fav_args(args) -> tuple[str, bool]:
     return str(a.get("id") or ""), bool(a.get("on"))
 
 
+def bundled_error_text(ctx: PageContext, err) -> str:
+    """The reason of a BundledError in the user's language (+ the technical detail, in English)."""
+    reason = ctx.t(err.key)
+    return f"{reason} ({err.detail})" if err.detail else reason
+
+
+def _bundled_notices(ctx: PageContext, state: AppState) -> None:
+    """Bundled PostgreSQL: fallback to SQLite, a failed / done move to a new version – once per start and browser."""
+    server = state.bundled
+    start_id = state.extra.get("start_id")
+    if server is None or not start_id or ctx.storage.get("db_notice") == start_id:
+        return
+    ctx.storage["db_notice"] = start_id
+    if server.error is not None and state.engine.name == "sqlite":
+        notify_error(ctx, server.error.code, "bundled.fallback", warning=True,
+                     reason=bundled_error_text(ctx, server.error))
+    if server.warning is not None:
+        notify_error(ctx, server.warning.code, "bundled.upgrade_failed", warning=True,
+                     new=server.major, reason=bundled_error_text(ctx, server.warning))
+    if server.notice is not None:
+        old, new = server.notice
+        ui.notify(ctx.t("bundled.upgraded", old=old, new=new), type="positive", multi_line=True, timeout=0,
+                  close_button=ctx.t("common.close"))
+
+
 @contextmanager
 def frame(state: AppState, active: str | None = None, crumbs: list[str] | None = None,
           title: str | None = None, title_key: str | None = None) -> Iterator[PageContext]:
@@ -200,6 +225,7 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
                                                       (e.args[0] if e.args else "")))
     if state.engine_error:
         notify_error(ctx, "E1002", "db.fallback", warning=True, error=state.engine_error)
+    _bundled_notices(ctx, state)
     start_id = state.extra.get("onedrive")
     if start_id and ctx.storage.get("onedrive_warned") != start_id:
         ctx.storage["onedrive_warned"] = start_id
