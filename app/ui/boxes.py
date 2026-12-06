@@ -34,19 +34,29 @@ def render_boxes(ctx: PageContext, boxes: list[Box]) -> None:
         render_box(ctx, b)
 
 
+def sqlite_diff_kind(engine_name: str, item) -> str | None:
+    """"frame" (red, running on SQLite), "note" (PostgreSQL, the item runs only on SQLite) or None."""
+    v = getattr(item, "sqlite", None)
+    if v is None or not v.diff:
+        return None
+    if engine_name == "sqlite":
+        return "frame"
+    return "note" if item.engines == ["sqlite"] else None
+
+
 def render_sqlite_diff(ctx: PageContext, item) -> None:
     """Red frame on SQLite: what differs from PostgreSQL (field `sqlite.diff` of an example / exercise).
 
     On PostgreSQL the frame is not shown; an item that runs only on SQLite gets a neutral note instead."""
-    v = getattr(item, "sqlite", None)
-    if v is None or not v.diff:
+    kind = sqlite_diff_kind(ctx.engine.name, item)
+    if kind is None:
         return
-    body = markdown.render(ctx.tr(v.diff))
-    if ctx.engine.name == "sqlite":
+    body = markdown.render(ctx.tr(item.sqlite.diff))
+    if kind == "frame":
         ui.html(f'<div class="sqlite-diff" role="note"><div class="sqlite-diff-title">⚠ '
                 f'{html.escape(ctx.t("sqlite_diff.title"))}</div><div class="st-md">{body}</div>'
                 f'<div class="sqlite-diff-why">{html.escape(ctx.t("sqlite_diff.why"))}</div></div>',
                 sanitize=False).classes("w-full")
-    elif item.engines == ["sqlite"]:
+    else:
         ui.html(f'<div class="engine-only"><b>{html.escape(ctx.t("sqlite_diff.only_sqlite"))}</b>'
                 f'<div class="st-md">{body}</div></div>', sanitize=False).classes("w-full")

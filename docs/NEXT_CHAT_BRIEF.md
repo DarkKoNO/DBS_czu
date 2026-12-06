@@ -1,66 +1,52 @@
 # Zadání pro další chat
 
-**Stav (6. 12. 2026, verze 0.4.0):** fáze 1–4 z `docs/DB_PLAN.md` jsou hotové.
-- Lokálně i v Dockeru běží **přibalený PostgreSQL 19**. V Dockeru je to jediná databáze (programy jsou v image,
-  bez SQLite). Image je ověřený lokálně v Docker Desktop, na NAS zatím nenasazený.
-- **Více uživatelů** se zapíná přepínačem v Nastavení. Kdo ho zapne, stane se administrátorem. Na NAS je vynucené
-  přes `mode = web`.
-- Účet má e-mail, roli student / učitel / admin a přiřazeného učitele. Učitel vidí menu **Moji studenti**.
-- **Oddělení uživatelů v PostgreSQL:** každý uživatel má vlastní přihlašovací roli.
+**Stav (6. 12. 2026, verze 0.5.0):** fáze 1–6 z `docs/DB_PLAN.md` jsou hotové (fáze 6 v automatické části).
+- **PostgreSQL je hlavní databáze.** Příklady, scénáře transakcí a plány dotazů platí pro PostgreSQL. Na SQLite
+  (záloha) má každý rozdílný příklad / cvičení **červený rámeček** (blok `sqlite:` v YAML, `docs/CONTENT.md`).
+- Scénáře A/B na PostgreSQL opravdu čekají na zámek (časová osa: „čekal, dokončeno po kroku n“), konzole A/B
+  čeká až 30 s.
+- Testy běží na **SQLite, přibaleném i externím PostgreSQL** (`any_engine` v `tests/conftest.py`,
+  `tests/test_engines.py`).
 
-Předchozí zadání: `docs/history/2026-12-06-brief-db-phase-4.md`.
+Předchozí zadání: `docs/history/2026-12-06-brief-db-phase-5.md`.
 
 Nejdřív přečti:
 - `CLAUDE.md`;
-- `docs/DB_PLAN.md`, kap. 5 a 6;
-- `docs/STATUS.md`, kap. 3, body 17, 19, 22–25;
-- `docs/ARCHITECTURE.md`, kap. 4.1: oddělení rolí. Příklady na PG běží pod rolí uživatele, ne jako administrátor.
+- `docs/STATUS.md`, kap. 2 (poslední dvě položky) a kap. 3;
+- `docs/DB_PLAN.md`, kap. 6.
 
-## Úkol: fáze 5 z `docs/DB_PLAN.md` – obsah pro PostgreSQL
+## Úkol: podle výsledku závěrečného testování vyučujícího
 
-- `tests/test_examples.py::test_postgres_examples` dnes padá na transakčních scénářích (`prep.result` je `None`).
-  Scénáře (`ex.steps` → `prep.timeline`) přeskoč nebo ověř zvlášť.
-- Scénáře, které se na PG chovají jinak:
-  - `lock-immediate`: `BEGIN IMMEDIATE` je jen v SQLite;
-  - `sch-interleaved`: PG zamyká řádky, SQLite celou DB;
-  - `tx-ddl`: DDL se v PG vrací ROLLBACKem.
-
-  Doplň variantu pro PG, nebo použij `engines` a uprav text.
-- Projdi příklady `[sqlite]` (EXPLAIN QUERY PLAN, ROWID…) a tam, kde to dává smysl, doplň variantu pro PG. Projdi
-  i příklady `[postgres]`.
-- **Červený rámeček na SQLite:** příklad nebo cvičení, které se na SQLite chová jinak než na PostgreSQL, dostane
-  výrazné upozornění, co se liší. Upozornění je dvojjazyčné, v novém poli YAML. Test hlídá, že každý příklad
-  omezený na jeden engine má rozdíl popsaný.
-- Pozor na oddělení rolí: příklady DCL (`users-roles`, `grant-revoke`, `dcl-setup`) a `catalog` běží na PG pod
-  rolí bez CREATEROLE. Ověř, co v kopii projde, a podle toho uprav text nebo `engines`.
-- Před začátkem krátce shrň návrh (formát pole v YAML, vzhled rámečku, seznam dotčených stránek) a nech ho schválit.
+Vyučující sám nasadí aplikaci na NAS (Portainer, `portainer-stack.yml`) a projde ji. Další chat zpracuje jeho
+nálezy. Co ještě nikdo neověřil:
+- **externí PostgreSQL v prohlížeči** (Nastavení → Databáze → externí PostgreSQL → Otestovat, Inicializovat,
+  Použít; pak zpět na přibalený). Automaticky pokryto v `test_engines.py`;
+- **NAS:** start image, přihlášení, více uživatelů, učitel a studenti, záloha (`python -m app.backup`), konzole
+  A/B s čekáním na zámek přes síť (reverse proxy nesmí websocket utnout dřív než za 30 s);
+- otevřené body v `docs/STATUS.md`, kap. 3: 7 (mobil), 8 (IP za proxy), 22 (`pg_transfer` jako superuser),
+  26 (rozpoznání čekajícího kroku podle času).
 
 ## Rozhodnutí už schválená (neotevírat znovu)
-- **Kopie příkladů:**
-  - trvalé pro uživatele a příklad, vznikají líně při prvním Spustit;
-  - „Zkontrolovat“ běží nad původními daty;
-  - úklid časovačem; výchozí počet dní je 7 s více uživateli a 0 s jedním.
-- **PostgreSQL je hlavní databáze:**
-  - hlášky PostgreSQL jsou anglicky;
-  - přibalený server lokálně i v Dockeru;
-  - SQLite jen jako záloha na Windows, vždy s oznámením;
-  - externí PostgreSQL je „pokročilé“.
-- **Jeden uživatel je výchozí, více uživatelů přepínačem:**
-  - e-mail je povinný;
-  - učitel zakládá své studenty;
-  - Docker pro sebe = jeden uživatel, port jen na 127.0.0.1.
-- Na konci fáze 6 vše znovu ověřit na SQLite, přibaleném i „externím“ PostgreSQL.
+- Kopie příkladů trvalé pro uživatele a příklad; „Zkontrolovat“ nad původními daty; úklid časovačem.
+- PostgreSQL je hlavní databáze, přibalený lokálně i v Dockeru; SQLite jen záloha na Windows, vždy s oznámením
+  a červenými rámečky; externí PostgreSQL je „pokročilé“.
+- Jeden uživatel výchozí, více uživatelů přepínačem; učitel zakládá své studenty.
+
+## Rozhodnutí z fáze 5 udělaná bez předchozího schválení (vyučující je může změnit)
+- formát bloku `sqlite:` (`diff` povinné, jinak volitelné náhrady SQL / kroků / řešení / textů);
+- vzhled: červený rámeček jen na SQLite, na PostgreSQL neutrální poznámka u příkladů „jen SQLite“;
+- scénáře: hlavní kroky jsou PostgreSQL, kroky SQLite v `sqlite.steps`; skutečné čekání na zámek;
+- `ANALYZE` po nahrání dat (stabilní plány) a `SET enable_seqscan = off` ve dvou ukázkách indexů (malá tabulka).
 
 ## Pomůcky
-- `python tools/pg_server.py start | stop | env`: ruční start a stop přibaleného serveru. `env` vypíše
-  `SQLTRAINER_TEST_PG_*` pro testy.
-- `pytest` s `SQLTRAINER_TEST_PG_*` spustí testy i na PostgreSQL, včetně `tests/test_pg_isolation.py`.
-- `docker compose up -d --build`: lokální test image (Docker Desktop).
+- `python tools/pg_server.py start | stop | env`: přibalený server; `env` vypíše `SQLTRAINER_TEST_PG_*`.
+- `pytest` s `SQLTRAINER_TEST_PG_*` = všechny tři databáze (asi 5 minut), bez nich jen SQLite.
+- Náhledy v `.claude/launch.json`: `sql-trainer` (přibalený PG, 8090), `sql-trainer-web` (8092),
+  `sql-trainer-sqlite` (SQLite, 8093 – červené rámečky).
 
 ## Postup
-1. Spusť `pytest` na SQLite i na PG, a to před commitem.
-2. Zkontroluj aplikaci v prohlížeči.
-3. Aktualizuj `docs/STATUS.md`.
-4. Mění-li se něco, co uživatel uvidí: nová verze (`app/__init__.py` + `CHANGELOG.md`, `CHANGELOG.en.md`).
-5. Commit a push na `origin master`.
-6. Na konci napiš zadání pro fázi 6 do tohoto souboru a staré přesuň do `docs/history/`.
+1. `pytest` na SQLite i na PG, a to před commitem.
+2. Kontrola v prohlížeči (světlý i tmavý režim, > 1440 px).
+3. Aktualizuj `docs/STATUS.md`; při viditelné změně nová verze + `CHANGELOG.md`, `CHANGELOG.en.md`.
+4. Commit a push na `origin master`.
+5. Na konci napiš další zadání sem a toto přesuň do `docs/history/`.

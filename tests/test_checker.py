@@ -1,7 +1,20 @@
 from __future__ import annotations
 
+import pytest
+
 from app import checker
 from app.content.model import Exercise
+
+
+# the same tests on SQLite, the bundled and an external PostgreSQL (conftest.any_engine)
+@pytest.fixture()
+def engine(any_engine):
+    return any_engine
+
+
+@pytest.fixture()
+def sandbox(any_sandbox):
+    return any_sandbox
 
 
 def ex(solution, check="unordered", check_query=None):

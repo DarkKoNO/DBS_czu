@@ -159,6 +159,8 @@ Přepracováno a schváleno vyučujícím 6. 12. 2026 (původně „služba `pos
 
 ## 5. Fáze 5 – obsah pro PostgreSQL
 
+**Hotovo 6. 12. 2026 (verze 0.5.0)**, popis v `docs/STATUS.md`, kap. 2.
+
 - Oprava testu `tests/test_examples.py::test_postgres_examples`: přeskočit / zvlášť ověřit scénáře
   (`ex.steps` → `prep.timeline`, `prep.result` je `None`).
 - Scénáře, které se na PG 19 chovají jinak (z pokusu):
@@ -177,6 +179,8 @@ Přepracováno a schváleno vyučujícím 6. 12. 2026 (původně „služba `pos
   rozdíl popisuje.
 
 ## 6. Fáze 6 – závěrečné ověření na všech databázích (doplněno 6. 12. 2026 na přání vyučujícího)
+
+**Automatická část hotová 6. 12. 2026** (`any_engine`, `tests/test_engines.py`); ruční průchod externího PostgreSQL v prohlížeči zbývá na závěrečné testování vyučujícím.
 
 - Znovu projít **všechny testy** a **všechny příklady a cvičení** na: (a) SQLite, (b) přibaleném PostgreSQL,
   (c) PostgreSQL připojeném **jako externí** (Nastavení → externí PostgreSQL; pro test se použije přibalený

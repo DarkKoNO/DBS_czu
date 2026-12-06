@@ -215,8 +215,16 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
   - **Katalog:** `information_schema` / `pg_indexes` s `current_schema()`, verze pro SQLite v `sqlite.sql`.
   - **DCL:** box „proč“ – uživatel v kopii nemá CREATEROLE, CREATE ROLE / USER skončí chybou oprávnění (záměr).
   - Porovnání všech příkladů SQLite × PG: kromě omezených příkladů se liší jen pořadí řádků u dotazů bez ORDER BY.
-- **Další krok:** fáze 6 `docs/DB_PLAN.md` (závěrečné ověření na SQLite, přibaleném a externím PostgreSQL),
-  zadání v `docs/NEXT_CHAT_BRIEF.md`.
+- **Ověření na všech databázích** (fáze 6 `docs/DB_PLAN.md`, 6. 12. 2026): automatická část hotová.
+  - testy příkladů, scénářů, cvičení, kontroly řešení a transakcí běží na **SQLite, přibaleném i externím
+    PostgreSQL** (`any_engine`, asi 4 000 testů jen v `test_examples.py`); všechny prošly;
+  - nové testy: přepnutí na externí PostgreSQL a zpět, nedostupný externí server → SQLite s oznámením (E1002),
+    záloha při selhání přibaleného serveru (už dřív), červené rámečky jen na SQLite;
+  - v prohlížeči ověřeno: SQLite (rámečky, světlý i tmavý režim, 1600 px), přibalený PostgreSQL (časová osa
+    s čekáním, uváznutí, konzole A/B, zvýraznění plánu). **Externí PostgreSQL v prohlížeči neověřen**
+    (přepnutí by změnilo místní `config.toml`); pokrývá ho `test_engines.py` – zbývá ručně při závěrečném
+    testování vyučujícím, spolu s nasazením na NAS.
+- **Další krok:** závěrečné ruční testování a nasazení na NAS (vyučující), zadání v `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -227,7 +235,7 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
 | 3 | ~~konzole transakcí ve dvou záložkách jednoho uživatele sdílí kopii~~ | **záměr**: kopie je jedna pro uživatele a příklad (schváleno) |
 | 4 | diagram nečte UNIQUE (vztah 1:1 jen když je FK celý PK) | v ukázkových DB nevadí |
 | 5 | ~~webová verze v Dockeru po posledních změnách neověřená~~ | **fáze 4**: image s PostgreSQL ověřený lokálně (start, přihlášení, záloha); UI v Dockeru projít při nasazení na NAS |
-| 6 | PostgreSQL: nahrávání datasetů do vlastní DB | mazání účtu ověřeno (`test_copies.py`); nahrávání datasetů na PG bez vlastního testu – fáze 6 |
+| 6 | ~~PostgreSQL: nahrávání datasetů do vlastní DB~~ | **ověřeno fází 6**: `test_engines.py::test_load_datasets_into_own_database` na všech třech databázích; mazání účtu `test_copies.py` |
 | 7 | mobil: panel tabulek v kartě na úzké obrazovce | CSS je, neověřené |
 | 8 | throttling podle IP za reverse proxy | limit 30 pokusů na IP by platil pro proxy; doplnit čtení skutečné adresy podle použité proxy |
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |

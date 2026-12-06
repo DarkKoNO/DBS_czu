@@ -8,6 +8,17 @@ from app.content.model import Step
 from app.db.engine import SQLError, TclEmulator
 
 
+# the same tests on SQLite, the bundled and an external PostgreSQL (conftest.any_engine)
+@pytest.fixture()
+def engine(any_engine):
+    return any_engine
+
+
+@pytest.fixture()
+def sandbox(any_sandbox):
+    return any_sandbox
+
+
 def _count(engine, sandbox, table="reservation"):
     return tables.last_rows(engine.run(f"SELECT COUNT(*) FROM {table}", sandbox)).rows[0][0]
 
@@ -48,6 +59,8 @@ def test_live_sessions_keep_transaction_between_runs(engine, sandbox):
         assert a.in_transaction
         assert tables.last_rows(a.run("SELECT COUNT(*) FROM reservation")).rows[0][0] == 0
         assert tables.last_rows(b.run("SELECT COUNT(*) FROM reservation")).rows[0][0] == 6
+        if engine.name == "postgres":       # PostgreSQL would wait for the row lock (30 s): give up sooner
+            b.run("SET lock_timeout = '300ms'")
         with pytest.raises(SQLError) as e:
             b.run("DELETE FROM reservation WHERE customer_n = 101")
         assert e.value.locked

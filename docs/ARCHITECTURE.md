@@ -436,7 +436,7 @@ Hlášky databáze (např. `no such table`) zůstávají v jazyce databáze, ted
 ## 11. Testy
 
 `pytest` (konfigurace v `pytest.ini`) testuje:
-- **obsah:** validaci, menu podle SPEC a všechny příklady a řešení na SQLite. Výsledky se porovnávají se
+- **obsah:** validaci, menu podle SPEC a všechny příklady a řešení (na všech třech databázích, viz níže). Výsledky se porovnávají se
   studijním dokumentem, pokud příklad nemá `doc_check: false`;
 - **RA:** parser, překlad, round trip a převod SQL → RA;
 - **engine:** sandboxy, read-only výuková DB, datasety, kolace, limity;
@@ -446,8 +446,17 @@ Hlášky databáze (např. `no such table`) zůstávají v jazyce databáze, ted
 - **relační schéma** (`test_relschema.py`): parser, podtržení složeného klíče, chyby, diagram `relational`;
 - **chybové kódy, updater, bootstrap:** soubory se dají zkompilovat, CRLF ve `start.bat`, LF v entrypointu.
 
-PostgreSQL testy se spustí jen s `SQLTRAINER_TEST_PG_*` (přibalený server: `python tools/pg_server.py start`
-vypíše proměnné). `tests/test_bundled.py`: chyby přibaleného serveru bez stahování vždy; skutečný server
+**Tři databáze** (`docs/DB_PLAN.md`, fáze 6): fixture `any_engine` (`tests/conftest.py`) pustí stejný test na
+`sqlite`, `pg_bundled` (engine sestavený `build_engine` cestou přibaleného serveru, `FakeBundled` vrátí údaje
+testovacího serveru) a `pg_external` (engine z nastavení externího serveru). Oba PostgreSQL běží na serveru
+z `SQLTRAINER_TEST_PG_*`, každý ve vlastním schématu (`sql_trainer_t_bundled`, `sql_trainer_t_external`); bez
+proměnných se přeskočí. Takto běží `test_examples.py` (všechny příklady, scénáře a řešení cvičení),
+`test_checker.py` a `test_transactions.py` (modul přepíše fixtures `engine` / `sandbox`). Testy jen pro SQLite
+dál používají `engine` (= `sqlite_engine`). `test_engines.py`: přepnutí na externí PostgreSQL a zpět,
+nedostupný externí server → SQLite s chybou, červené rámečky jen na SQLite (`boxes.sqlite_diff_kind`).
+
+PostgreSQL testy se spustí jen s `SQLTRAINER_TEST_PG_*` (přibalený server: `python tools/pg_server.py env`
+vypíše proměnné ve tvaru pro PowerShell). Celý běh na třech databázích trvá asi 5 minut. `tests/test_bundled.py`: chyby přibaleného serveru bez stahování vždy; skutečný server
 (stažení, start, opakované použití, převod 18 → 19, nepovedený převod) jen s `SQLTRAINER_TEST_BUNDLED=1`.
 **Před každým commitem musí `pytest` projít.**
 
