@@ -137,13 +137,23 @@ examples:
       en: "Show the row addresses of the copies of title 2 (Lecture 11, slide 8 shows the same with Oracle's ROWID)."
       cs: "Zobraz adresy řádků kopií titulu 2 (Lecture 11, slide 8 ukazuje totéž s ROWID v Oracle)."
     sql: |
-      SELECT rowid, title_id, copy_id, acquired
+      SELECT ctid, title_id, copy_id, acquired
       FROM ph_copy
       WHERE title_id = 2;
-    engines: [sqlite]
     after:
-      en: "In SQLite the rowid is a number; in Oracle a string encoding the file, block and row. Both are the physical address the indexes point to."
-      cs: "V SQLite je rowid číslo; v Oracle řetězec, který kóduje soubor, blok a řádek. Obojí je fyzická adresa, na kterou ukazují indexy."
+      en: "In PostgreSQL the address `ctid` is (number of the block, position of the row in the block): the copies of title 2 lie in different blocks – a heap stores rows as they come. In Oracle the ROWID is a string encoding the file, block and row. Both are the physical address the indexes point to. Careful: `ctid` changes with every UPDATE (a new version of the row is written) – never use it as a lasting identifier."
+      cs: "V PostgreSQL je adresa `ctid` dvojice (číslo bloku, pořadí řádku v bloku): kopie titulu 2 leží v různých blocích – halda ukládá řádky, jak přicházejí. V Oracle je ROWID řetězec, který kóduje soubor, blok a řádek. Obojí je fyzická adresa, na kterou ukazují indexy. Pozor: `ctid` se mění při každém UPDATE (zapíše se nová verze řádku) – jako trvalý identifikátor ho nikdy nepoužívej."
+    sqlite:
+      diff:
+        cs: "SQLite nemá `ctid`; adresou řádku je skrytý sloupec `rowid` – číslo, podle kterého je tabulka uložená v B-stromu."
+        en: "SQLite has no `ctid`; the address of a row is the hidden column `rowid` – a number by which the table is stored in a B-tree."
+      sql: |
+        SELECT rowid, title_id, copy_id, acquired
+        FROM ph_copy
+        WHERE title_id = 2;
+      after:
+        en: "In SQLite the rowid is a number; in Oracle a string encoding the file, block and row. Both are the physical address the indexes point to."
+        cs: "V SQLite je rowid číslo; v Oracle řetězec, který kóduje soubor, blok a řádek. Obojí je fyzická adresa, na kterou ukazují indexy."
 
   - id: phys-associative
     doc_check: false
@@ -152,35 +162,62 @@ examples:
       en: "The plan of a search by name – there is no index on name."
       cs: "Plán hledání podle názvu – na sloupci name není index."
     sql: |
-      EXPLAIN QUERY PLAN
+      EXPLAIN (COSTS OFF)
       SELECT * FROM ph_title WHERE name = 'Titul 2';
-    engines: [sqlite]
     result:
       highlight:
-        - {cells: {column: detail, color: red}}
+        - {cells: {column: "QUERY PLAN", contains: "Seq Scan", color: red}}
       legend:
-        en: "Red: `SCAN ph_title` – all 5000 rows (all blocks of the table) are read."
-        cs: "Červeně: `SCAN ph_title` – přečte se všech 5000 řádků (všechny bloky tabulky)."
+        en: "Red: `Seq Scan on ph_title` – all 5000 rows (all blocks of the table) are read, the condition (`Filter`) is checked on each of them."
+        cs: "Červeně: `Seq Scan on ph_title` – přečte se všech 5000 řádků (všechny bloky tabulky), u každého se kontroluje podmínka (`Filter`)."
+    sqlite:
+      diff:
+        cs: "V SQLite se plán čte příkazem `EXPLAIN QUERY PLAN`: `SCAN ph_title`."
+        en: "In SQLite the plan is read with `EXPLAIN QUERY PLAN`: `SCAN ph_title`."
+      sql: |
+        EXPLAIN QUERY PLAN
+        SELECT * FROM ph_title WHERE name = 'Titul 2';
+      result:
+        highlight:
+          - {cells: {column: detail, color: red}}
+        legend:
+          en: "Red: `SCAN ph_title` – all 5000 rows (all blocks of the table) are read."
+          cs: "Červeně: `SCAN ph_title` – přečte se všech 5000 řádků (všechny bloky tabulky)."
 
   - id: phys-by-address
     doc_check: false
     title: {en: "Selection by address", cs: "Výběr podle adresy"}
     task:
-      en: "The plan of a search by title_id, which is the rowid (the address) in SQLite."
-      cs: "Plán hledání podle title_id, které je v SQLite přímo rowid (adresa)."
+      en: "The plan of a search by the address of the row (`ctid`)."
+      cs: "Plán hledání podle adresy řádku (`ctid`)."
     sql: |
-      EXPLAIN QUERY PLAN
-      SELECT * FROM ph_title WHERE title_id = 2;
-    engines: [sqlite]
+      EXPLAIN (COSTS OFF)
+      SELECT * FROM ph_title WHERE ctid = '(0,2)';
     result:
       highlight:
-        - {cells: {column: detail, color: green}}
+        - {cells: {column: "QUERY PLAN", contains: "Tid Scan", color: green}}
       legend:
-        en: "Green: `SEARCH … USING INTEGER PRIMARY KEY (rowid=?)` – the database goes straight to the row."
-        cs: "Zeleně: `SEARCH … USING INTEGER PRIMARY KEY (rowid=?)` – databáze jde rovnou na řádek."
+        en: "Green: `Tid Scan` – the database goes straight to block 0, row 2."
+        cs: "Zeleně: `Tid Scan` – databáze jde rovnou do bloku 0 na řádek 2."
     after:
       en: "Oracle: `SELECT * FROM titul WHERE ROWID = 'AAAsaTAAHAAA656AAB'` – the slide calls it a *surreal feature*: fast, but nobody knows the address in advance. In practice the address comes from an index."
       cs: "Oracle: `SELECT * FROM titul WHERE ROWID = 'AAAsaTAAHAAA656AAB'` – slide to nazývá *surreal feature*: rychlé, ale adresu nikdo předem nezná. V praxi adresu dodá index."
+    sqlite:
+      diff:
+        cs: "V SQLite je `title_id` (`INTEGER PRIMARY KEY`) přímo `rowid`, tedy adresa řádku – hledání podle `title_id` je výběr podle adresy: `SEARCH … USING INTEGER PRIMARY KEY (rowid=?)`. V PostgreSQL by hledání podle `title_id` šlo přes index primárního klíče."
+        en: "In SQLite `title_id` (`INTEGER PRIMARY KEY`) is the `rowid` itself, i.e. the address of the row – a search by `title_id` is a selection by address: `SEARCH … USING INTEGER PRIMARY KEY (rowid=?)`. In PostgreSQL a search by `title_id` would go through the index of the primary key."
+      task:
+        en: "The plan of a search by title_id, which is the rowid (the address) in SQLite."
+        cs: "Plán hledání podle title_id, které je v SQLite přímo rowid (adresa)."
+      sql: |
+        EXPLAIN QUERY PLAN
+        SELECT * FROM ph_title WHERE title_id = 2;
+      result:
+        highlight:
+          - {cells: {column: detail, color: green}}
+        legend:
+          en: "Green: `SEARCH … USING INTEGER PRIMARY KEY (rowid=?)` – the database goes straight to the row."
+          cs: "Zeleně: `SEARCH … USING INTEGER PRIMARY KEY (rowid=?)` – databáze jde rovnou na řádek."
 
   - id: phys-iot
     doc_check: false
@@ -202,6 +239,10 @@ examples:
     after:
       en: "The IOT has no rowid – the row lives directly in the leaf of the primary key's B-tree, so there is no separate address. Oracle: `CREATE TABLE … (…) ORGANIZATION INDEX;`."
       cs: "IOT nemá rowid – řádek bydlí přímo v listu B-stromu primárního klíče, žádná samostatná adresa tedy není. Oracle: `CREATE TABLE … (…) ORGANIZATION INDEX;`."
+    sqlite:
+      diff:
+        cs: "PostgreSQL tabulky organizované indexem nemá – jeho tabulky jsou vždy haldy; příkaz `CLUSTER` tabulku jen jednorázově seřadí podle indexu. Tento příklad proto běží jen v SQLite."
+        en: "PostgreSQL has no index-organized tables – its tables are always heaps; the command `CLUSTER` only sorts a table by an index once. That is why this example runs only in SQLite."
 
 exercises:
   - id: phys-ex-count-blocks

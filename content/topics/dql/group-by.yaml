@@ -87,12 +87,10 @@ examples:
     engines: [postgres]
     stored_result:
       error: 'ERROR:  column "movie_cast.actor_n" must appear in the GROUP BY clause or be used in an aggregate function'
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite accepts this query and returns `actor_n` of some row of each group. PostgreSQL and Oracle report the error shown above."
-          cs: "SQLite tento dotaz přijme a vrátí `actor_n` některého řádku každé skupiny. PostgreSQL i Oracle hlásí chybu uvedenou výše."
+    sqlite:
+      diff:
+        en: "SQLite accepts this query and returns `actor_n` of some row of each group. PostgreSQL and Oracle report the error shown above."
+        cs: "SQLite tento dotaz přijme a vrátí `actor_n` některého řádku každé skupiny. PostgreSQL i Oracle hlásí chybu uvedenou výše."
 
   - id: group-two-columns
     title: {en: "Grouping by more columns", cs: "Seskupení podle více sloupců"}

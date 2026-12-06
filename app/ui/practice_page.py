@@ -17,6 +17,7 @@ TEST_SIZES = (5, 10, 15, 20)
 
 
 def _checkable(ctx: PageContext, ex: Exercise) -> bool:
+    ex = ex.for_engine(ctx.engine.name)
     return ex.engines is None or ctx.engine.name in ex.engines
 
 

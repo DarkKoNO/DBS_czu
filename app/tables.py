@@ -6,6 +6,7 @@ database never change, so they are cached.
 from __future__ import annotations
 
 import threading
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 
 from . import highlight
@@ -32,7 +33,8 @@ class StepResult:
     data: TableData | None = None      # table returned by the step (SELECT)
     rowcount: int | None = None        # statement without a table: affected rows (-1 = unknown / OK)
     error: str | None = None
-    locked: bool = False               # the step waited for a lock of the other session
+    locked: bool = False               # the step gave up waiting for a lock of the other session
+    waited_until: int | None = None    # PostgreSQL: the step waited for a lock and finished after this step (1-based)
 
 
 @dataclass
@@ -105,8 +107,31 @@ _scenario_lock = threading.Lock()
 SCENARIO_SANDBOX = "_scenario"
 
 
+# a step that has not finished after this long waits for a lock of the other session (PostgreSQL waits
+# for real, SQLite gives up after 0.3 s): the scenario goes on with the other session meanwhile
+STEP_PROBE_S = 0.5
+STEP_SETTLE_S = 0.4         # after each step: time for waiting steps to finish (e.g. right after a COMMIT)
+STEP_MAX_S = 30.0           # a step never waits longer than this (then the scenario reports it)
+
+
+def _step_result(res: StepResult, fut: Future) -> None:
+    try:
+        results = fut.result()
+        last = results[-1] if results else None
+        if last is not None and last.returns_rows:
+            res.data = TableData(last.columns or [], last.rows, highlight.Styling.empty(len(last.rows)))
+        elif last is not None:
+            res.rowcount = last.rowcount
+    except SQLError as e:
+        res.error, res.locked = e.message, getattr(e, "locked", False)
+
+
 def run_scenario(engine: Engine, steps: list[Step]) -> list[StepResult]:
-    """Run the steps with two real connections (sessions A and B) on a fresh copy of the sample data."""
+    """Run the steps with two real connections (sessions A and B) on a fresh copy of the sample data.
+
+    Each step runs in a worker thread. A step that blocks (PostgreSQL: a row locked by the other session)
+    keeps waiting while the scenario continues with the other session; when it finishes (after a COMMIT /
+    ROLLBACK of the other session, or with "deadlock detected"), `waited_until` says after which step."""
     key = (id(engine), tuple((st.session, st.sql) for st in steps))
     if key in _scenario_cache:
         return _scenario_cache[key]
@@ -115,19 +140,38 @@ def run_scenario(engine: Engine, steps: list[Step]) -> list[StepResult]:
         engine.reset(sandbox, ResetKind.ALL)
         sessions = {"A": engine.open_session(sandbox), "B": engine.open_session(sandbox)}
         out: list[StepResult] = []
+        pending: dict[str, tuple[Future, StepResult]] = {}      # session -> its step still waiting
+
+        def settle(after: int, timeout: float) -> None:
+            if not pending:
+                return
+            wait([f for f, _ in pending.values()], timeout=timeout)
+            for name, (f, r) in list(pending.items()):
+                if f.done():
+                    _step_result(r, f)
+                    r.waited_until = after
+                    del pending[name]
+
         try:
-            for st in steps:
-                res = StepResult(st)
-                try:
-                    results = sessions[st.session].run(strip_marks(st.sql))
-                    last = results[-1] if results else None
-                    if last is not None and last.returns_rows:
-                        res.data = TableData(last.columns or [], last.rows, highlight.Styling.empty(len(last.rows)))
-                    elif last is not None:
-                        res.rowcount = last.rowcount
-                except SQLError as e:
-                    res.error, res.locked = e.message, getattr(e, "locked", False)
-                out.append(res)
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="scenario") as pool:
+                for n, st in enumerate(steps, 1):
+                    if st.session in pending:      # the session is blocked: its next command waits for it
+                        settle(n - 1, STEP_MAX_S)
+                        if st.session in pending:
+                            break
+                    res = StepResult(st)
+                    out.append(res)
+                    fut = pool.submit(sessions[st.session].run, strip_marks(st.sql))
+                    wait([fut], timeout=STEP_PROBE_S)
+                    if fut.done():
+                        _step_result(res, fut)
+                        settle(n, STEP_SETTLE_S)
+                    else:
+                        pending[st.session] = (fut, res)
+                        settle(n, 0)
+                settle(len(steps), STEP_MAX_S)
+                for f, r in pending.values():          # still blocked at the end (the lock timeout ends it)
+                    r.error, r.locked = "(still waiting for a lock at the end of the scenario)", True
         finally:
             for sess in sessions.values():
                 sess.close()
@@ -141,6 +185,7 @@ def prepare_topic(engine: Engine, sandbox: Sandbox, topic: Topic) -> list[Prepar
     gc = highlight.GroupColors()
     raw: list[tuple[PreparedExample, list[tuple[str, TableSpec, str, tuple | None]]]] = []
     for ex in topic.examples:
+        ex = ex.for_engine(engine.name)          # SQLite may have its own version (sqlite.sql / steps)
         runnable = ex.engines is None or engine.name in ex.engines
         prep = PreparedExample(ex, runnable)
         parts = []

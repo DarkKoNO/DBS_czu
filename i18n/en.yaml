@@ -21,6 +21,9 @@ box.tip: Tip
 box.idea: In plain words
 box.why: Why?
 box.engine: "In {engine}"
+sqlite_diff.title: "On SQLite this differs from PostgreSQL"
+sqlite_diff.why: "The application now runs on the fallback database SQLite. In the course and in the exam you work in PostgreSQL."
+sqlite_diff.only_sqlite: "SQLite only – it does not run in PostgreSQL."
 
 erd.title: Data model (ERD)
 erd.hint: "Click a table or column name to insert it into the editor where your cursor was (Shift+click: table.column). ▦ in the header shows the data. Drag tables with the mouse, ↺ restores the default layout."
@@ -185,7 +188,10 @@ tx.command: Command
 tx.result: Result
 tx.note: Explanation
 tx.locked: "waits for a lock of the other session"
-tx.locked_hint: "The other session holds a lock (it has not done COMMIT or ROLLBACK yet). PostgreSQL would wait until the other session ends its transaction; here we give up after a moment. End the transaction of the other session and run the command again."
+tx.waited: "waited for a lock of the other session, finished after step {n}"
+tx.waited_short: "waited for a lock of the other session for a moment"
+tx.waiting: "The command waits for a lock of the other session. End its transaction (COMMIT or ROLLBACK) – the command then finishes by itself."
+tx.locked_hint: "The other session holds a lock (it has not done COMMIT or ROLLBACK yet). SQLite locks the whole database and does not wait; PostgreSQL would wait until the other session ends its transaction. End the transaction of the other session and run the command again."
 tx.try: Try it in two sessions
 tx.try_info: "The editors are prefilled with the first steps of the scenario; type the next commands (e.g. COMMIT) yourself. Two separate connections to your copy of the database for this example – like two pgAdmin windows. Committed changes (COMMIT) stay in the copy. The transaction stays open between runs until you write COMMIT or ROLLBACK. When you leave the page, unfinished transactions are rolled back."
 tx.in_tx: in a transaction

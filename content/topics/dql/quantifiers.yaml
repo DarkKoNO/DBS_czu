@@ -112,11 +112,6 @@ examples:
                         WHERE E.address LIKE 'Praha%');
         ```
     boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite does not know `ANY`, `SOME` and `ALL`. The result above comes from PostgreSQL; in SQLite use the version with `MAX` / `MIN`."
-          cs: "SQLite nezná `ANY`, `SOME` ani `ALL`. Výsledek výše pochází z PostgreSQL; v SQLite použij verzi s `MAX` / `MIN`."
       - type: warning
         title: {en: "> ALL and > MAX are not always the same", cs: "> ALL a > MAX nejsou vždy totéž"}
         text:
@@ -126,6 +121,10 @@ examples:
           cs: |
             - Když je poddotaz **prázdný** (např. v Plzni nikdo nebydlí): `salary > ALL (prázdná)` je **TRUE** pro každého zaměstnance („větší než všichni z nikoho“ platí), ale `MAX` prázdné množiny je NULL, takže `salary > NULL` nevrátí nic.
             - Když poddotaz obsahuje **NULL**, `> ALL` nemůže být TRUE (neznámá hodnota může být větší), kdežto `MAX` hodnotu NULL prostě ignoruje.
+    sqlite:
+      diff:
+        en: "SQLite does not know `ANY`, `SOME` and `ALL`. The result above comes from PostgreSQL; in SQLite use the version with `MAX` / `MIN`."
+        cs: "SQLite nezná `ANY`, `SOME` ani `ALL`. Výsledek výše pochází z PostgreSQL; v SQLite použij verzi s `MAX` / `MIN`."
 
   - id: quant-exists
     title: {en: "EXISTS", cs: "EXISTS"}

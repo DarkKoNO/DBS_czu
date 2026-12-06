@@ -58,7 +58,8 @@ Box bez smysluplného obsahu do stránky nedávej (validace hlídá prázdný te
 | `result` | tabulka výsledku: `{caption, highlight, legend}` |
 | `layout` | `stacked` (výchozí) nebo `side-by-side` |
 | `after`, `boxes` | text a boxy za výsledkem |
-| `engines` | např. `[postgres]`: jen pro daný engine. Pro SQLite pak musí mít `stored_result` |
+| `engines` | např. `[postgres]`: jen pro daný engine. Pro SQLite pak musí mít `stored_result` nebo `sqlite.sql`, vždy `sqlite.diff` |
+| `sqlite` | jak se příklad liší na SQLite (viz níže) |
 | `stored_result` | uložený výsledek `{columns, rows, error?, message?}` pro engine, kde dotaz nejde |
 | `expect_error` | příklad má skončit chybou (ukázka chybné syntaxe) |
 | `show_result` | `false` = bez výsledku (např. DCL, které na webu nejde spustit) |
@@ -71,9 +72,37 @@ Box bez smysluplného obsahu do stránky nedávej (validace hlídá prázdný te
 **Zvýraznění** (`highlight`), viz `app/highlight.py` a SPEC 7.3:
 - `{rows: "<SQL podmínka>", color: green, else: removed}`: obarví řádky splňující podmínku, ostatní přeškrtne;
 - `{groups: [sloupce], only_duplicates: true}`: skupiny se stejnými hodnotami mají stejnou barvu;
-- `{cells: {column, where, color}}`: jednotlivé buňky.
+- `{cells: {column, where, color}}`: jednotlivé buňky;
+- `{cells: {column, contains: "Index Scan", color}}`: buňky, jejichž text obsahuje řetězec (nebo některý ze
+  seznamu); hodí se pro výstup `EXPLAIN`, kde SQL podmínka nad výsledkem nejde.
 
 **Každá barva musí mít `legend`**, tedy vysvětlení, co je vyznačené a proč. Validace to vynucuje.
+
+**Rozdíl na SQLite** (`sqlite:`, příklad i cvičení). Hlavní databáze je PostgreSQL: `sql`, `steps`, texty a
+výsledky platí pro něj. Když se příklad na SQLite chová jinak, dostane blok `sqlite`:
+
+```yaml
+sqlite:
+  diff: {cs: "SQLite nemá EXPLAIN (…), ukazuje EXPLAIN QUERY PLAN.", en: "…"}   # povinné, červený rámeček
+  sql: EXPLAIN QUERY PLAN SELECT …        # příklad: SQL místo `sql` (výsledek bez zvýraznění, pokud chybí result)
+  result: {highlight: […], legend: …}     # zvýraznění pro SQL na SQLite
+  steps: […]                              # scénář: kroky na SQLite
+  title / task / intro / after: {…}       # texty na SQLite
+  solution / check_query / hint / note    # cvičení: řešení a texty na SQLite
+```
+
+- `diff` se ukáže v **červeném rámečku** jen při běhu na SQLite; na PostgreSQL ho nikdo nevidí.
+- Má-li blok `sql`, `steps` nebo `solution`, příklad na SQLite běží s nimi (`doc_check` se pro SQLite vypne,
+  `engines: [postgres]` přestane platit). Bez nich je to jen upozornění.
+- Příklad `engines: [sqlite]` (jen SQLite, např. `WITHOUT ROWID`) má také `sqlite.diff`; na PostgreSQL se ukáže
+  neutrální poznámka „jen SQLite“.
+- Test (`test_engine_limited_items_describe_the_difference`) hlídá, že každý příklad / cvičení omezené na jeden
+  engine má `sqlite.diff`.
+- Box `type: engine` zůstává pro obecné poznámky o rozdílech mezi databázemi, které výsledek příkladu nemění.
+
+**Scénáře** (`steps`) běží ve dvou skutečných relacích. Na PostgreSQL krok, který čeká na zámek, opravdu čeká;
+časová osa u něj ukáže, po kterém kroku skončil (typicky po COMMIT druhé relace). Krok s `expect_error: true`
+musí skončit chybou (např. `deadlock detected`).
 
 ## 4. Cvičení (`exercises[]`)
 
@@ -83,7 +112,8 @@ Box bez smysluplného obsahu do stránky nedávej (validace hlídá prázdný te
 | `check` | `unordered` (výchozí) / `ordered` (záleží na pořadí řádků) |
 | `hint`, `note` | nápověda (tlačítko se ukáže jen když existuje), poznámka po vyřešení |
 | `check_query` | DML: dotaz, jehož výsledek se po provedení řešení porovná |
-| `engines` | omezení na engine |
+| `engines` | omezení na engine (pak `sqlite.diff` povinné) |
+| `sqlite` | rozdíl na SQLite: `diff`, případně `solution`, `check_query`, `task`, `hint`, `note` pro SQLite |
 | `doc_check` | jako u příkladu |
 | `language` | `ra` pro cvičení v relační algebře |
 

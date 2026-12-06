@@ -47,6 +47,22 @@
         "SQLTRAINER_UPDATE_CHECK": "false"
       },
       "port": 8092
+    },
+    {
+      "name": "sql-trainer-sqlite",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "start.py"
+      ],
+      "env": {
+        "SQLTRAINER_SERVER_OPEN_BROWSER": "false",
+        "SQLTRAINER_SERVER_PORT": "8093",
+        "PYTHONIOENCODING": "utf-8",
+        "SQLTRAINER_UPDATE_CHECK": "false",
+        "SQLTRAINER_DATABASE_ENGINE": "sqlite"
+      },
+      "port": 8093
     }
   ]
 }

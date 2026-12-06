@@ -92,6 +92,14 @@ def _doc_colored(table):
     return out
 
 
+def _check_timeline(prep) -> None:
+    """A transaction scenario: every step ran, only the steps marked expect_error failed."""
+    steps = prep.example.steps                 # the steps for this engine (sqlite.steps on SQLite)
+    assert prep.timeline is not None and len(prep.timeline) == len(steps), prep.example.id
+    for r in prep.timeline:
+        assert (r.error is not None) == r.step.expect_error, (prep.example.id, r.step.sql, r.error)
+
+
 # ------------------------------------------------------------------ examples run
 @pytest.mark.parametrize("topic,example", EXAMPLES, ids=[ex.id for _, ex in EXAMPLES])
 def test_example_runs(engine, topic, example):
@@ -100,11 +108,8 @@ def test_example_runs(engine, topic, example):
     if not prep.runnable:
         assert example.stored_result is not None or example.steps or not example.show_result
         return
-    if example.steps:
-        # a transaction scenario: only the steps marked expect_error may fail
-        assert prep.timeline is not None and len(prep.timeline) == len(example.steps)
-        for r in prep.timeline:
-            assert (r.error is not None) == r.step.expect_error, (r.step.sql, r.error)
+    if prep.example.steps:
+        _check_timeline(prep)
         return
     if example.source:
         assert prep.source.error is None, prep.source.error
@@ -121,6 +126,8 @@ def test_example_matches_document(engine, topic, example):
         pytest.skip("content.json of the study document not available")
     if not example.doc_check or example.language == "ra":
         pytest.skip("not in the study document (doc_check: false / relational algebra)")
+    if not example.for_engine(engine.name).doc_check:
+        pytest.skip("this engine runs its own version (sqlite.sql)")
     entry = DOC.get(_key(example.sql))
     assert entry is not None, f"SQL of {example.id} not found in the study document – set doc_check: false?"
     prep = tables.prepare_topic(engine, engine.pristine(), type(topic)(id=topic.id, group=topic.group,
@@ -138,6 +145,7 @@ def test_example_matches_document(engine, topic, example):
 # ------------------------------------------------------------------ exercises
 @pytest.mark.parametrize("topic,exercise", EXERCISES, ids=[ex.id for _, ex in EXERCISES])
 def test_solution_runs_and_checks(engine, sandbox, topic, exercise):
+    exercise = exercise.for_engine(engine.name)
     if exercise.engines is not None and engine.name not in exercise.engines:
         pytest.skip(f"exercise limited to {exercise.engines}")
     res = checker.check(engine, sandbox, exercise, exercise.solution)
@@ -159,6 +167,7 @@ def test_solution_matches_document(engine, sandbox, topic, exercise):
 @pytest.mark.parametrize("topic,exercise", EXERCISES, ids=[ex.id for _, ex in EXERCISES])
 def test_wrong_answer_is_rejected(engine, sandbox, topic, exercise):
     """A query that returns a different table must not pass."""
+    exercise = exercise.for_engine(engine.name)
     if exercise.engines is not None and engine.name not in exercise.engines:
         pytest.skip(f"exercise limited to {exercise.engines}")
     wrong = "SELECT 'surely wrong' AS x"
@@ -176,19 +185,42 @@ def test_document_ordering_matches_czech_collation(engine):
 
 
 def test_postgres_examples(pg_engine):
-    """All examples and solutions also run on PostgreSQL (only when configured)."""
+    """All examples (scenarios included) and solutions also run on PostgreSQL (only when configured)."""
     sb = pg_engine.create_sandbox("pytest")
     for topic, ex in EXAMPLES:
         if ex.engines is not None and "postgres" not in ex.engines:
             continue
         prep = tables.prepare_topic(pg_engine, pg_engine.pristine(), type(topic)(
             id=topic.id, group=topic.group, title=topic.title, examples=[ex]))[0]
-        if not ex.expect_error and ex.show_result:
+        if ex.steps:
+            _check_timeline(prep)
+        elif ex.expect_error:
+            assert prep.result.error and "expected an error" not in prep.result.error, ex.id
+        elif ex.show_result:
             assert prep.result.error is None, (ex.id, prep.result.error)
     for topic, ex in EXERCISES:
         if ex.engines is not None and "postgres" not in ex.engines:
             continue
-        assert checker.check(pg_engine, sb, ex, ex.solution).ok, ex.id
+        res = checker.check(pg_engine, sb, ex, ex.solution)
+        assert res.ok, (ex.id, res.code, res.error)
+
+
+def test_postgres_scenario_waits_for_lock(pg_engine):
+    """PostgreSQL: a step blocked by the other session waits and finishes after that session's COMMIT."""
+    tx_lock = next(ex for _, ex in EXAMPLES if ex.id == "tx-lock")
+    timeline = tables.run_scenario(pg_engine, tx_lock.steps)
+    blocked = timeline[2]
+    assert blocked.error is None and blocked.waited_until == 4      # after step 4: COMMIT of A
+    assert timeline[-1].data.rows[0][0] == 90
+
+
+def test_engine_limited_items_describe_the_difference():
+    """PostgreSQL is the main database: an example / exercise limited to one engine, or with its own SQLite
+    version, says in `sqlite.diff` (cs + en) what differs - shown in a red frame on SQLite."""
+    items = [ex for _, ex in EXAMPLES] + [ex for _, ex in EXERCISES]
+    for ex in items:
+        if ex.engines in (["postgres"], ["sqlite"]) or (ex.sqlite and ex.sqlite.replaces):
+            assert ex.sqlite is not None and {"cs", "en"} <= set(ex.sqlite.diff), ex.id
 
 
 def test_mark_syntax_is_balanced():

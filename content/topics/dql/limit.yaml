@@ -65,12 +65,10 @@ examples:
         - [Rozina sebranec, 1945]
         - [Městečko na dlani, 1942]
         - [Noční motýl, 1941]
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite does not know `FETCH FIRST`; use `LIMIT`. PostgreSQL understands both forms, Oracle 12c+ only `FETCH FIRST`."
-          cs: "SQLite `FETCH FIRST` nezná; použij `LIMIT`. PostgreSQL rozumí oběma zápisům, Oracle 12c+ jen `FETCH FIRST`."
+    sqlite:
+      diff:
+        en: "SQLite does not know `FETCH FIRST`; use `LIMIT`. PostgreSQL understands both forms, Oracle 12c+ only `FETCH FIRST`."
+        cs: "SQLite `FETCH FIRST` nezná; použij `LIMIT`. PostgreSQL rozumí oběma zápisům, Oracle 12c+ jen `FETCH FIRST`."
 
   - id: limit-offset
     doc_check: false

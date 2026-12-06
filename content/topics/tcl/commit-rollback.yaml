@@ -119,27 +119,42 @@ examples:
         note: {en: "A locks the row (until the end of its transaction)", cs: "A řádek zamkne (do konce své transakce)"}
       - session: B
         sql: UPDATE rental SET price = 90 WHERE copy_n = 2;
-        expect_error: true
-        note: {en: "B must **wait** for A", cs: "B musí **čekat** na A"}
+        note: {en: "B must **wait** for A – its command does not finish yet", cs: "B musí **čekat** na A – její příkaz zatím nedoběhne"}
       - session: A
         sql: COMMIT;
-        note: {en: "A finishes – the lock is released", cs: "A skončí – zámek se uvolní"}
-      - session: B
-        sql: UPDATE rental SET price = 90 WHERE copy_n = 2;
-        note: {en: "now B can change the row", cs: "teď už B řádek změnit může"}
+        note: {en: "A finishes – the lock is released and the waiting UPDATE of B goes through", cs: "A skončí – zámek se uvolní a čekající UPDATE relace B doběhne"}
       - session: B
         sql: SELECT price FROM rental WHERE copy_n = 2;
-        note: {en: "the last committed change wins", cs: "vyhraje poslední potvrzená změna"}
+        note: {en: "90 – the last committed change wins", cs: "90 – vyhraje poslední potvrzená změna"}
     boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "PostgreSQL locks only the changed **row** and B really waits until A ends (other rows can be changed meanwhile). SQLite locks the **whole database** for writing; here B gives up after a moment instead of waiting, so step 3 shows *waits for a lock*."
-          cs: "PostgreSQL zamyká jen měněný **řádek** a B opravdu čeká, než A skončí (jiné řádky lze mezitím měnit). SQLite zamyká pro zápis **celou databázi**; B tu místo čekání po chvíli to vzdá, proto krok 3 ukazuje *čeká na zámek*."
       - type: tip
         text:
           en: "Transactions are covered systematically (ACID properties, isolation levels, locking) in a later lecture."
           cs: "Transakce se systematicky probírají (vlastnosti ACID, úrovně izolace, zamykání) v pozdější přednášce."
+    sqlite:
+      diff:
+        cs: "SQLite zamyká pro zápis **celou databázi** a nečeká: B dostane v kroku 3 hned *database is locked* a po COMMIT relace A musí příkaz zopakovat (krok 5). PostgreSQL zamyká jen měněný **řádek** a B opravdu čeká, dokud A transakci neukončí (jiné řádky lze mezitím měnit)."
+        en: "SQLite locks the **whole database** for writing and does not wait: B gets *database is locked* at once in step 3 and has to repeat the command after A's COMMIT (step 5). PostgreSQL locks only the changed **row** and B really waits until A ends its transaction (other rows can be changed meanwhile)."
+      steps:
+        - session: A
+          sql: BEGIN;
+          note: {en: "A starts a transaction", cs: "A zahájí transakci"}
+        - session: A
+          sql: UPDATE rental SET price = 100 WHERE copy_n = 2;
+          note: {en: "A locks the row (until the end of its transaction)", cs: "A řádek zamkne (do konce své transakce)"}
+        - session: B
+          sql: UPDATE rental SET price = 90 WHERE copy_n = 2;
+          expect_error: true
+          note: {en: "B must **wait** for A", cs: "B musí **čekat** na A"}
+        - session: A
+          sql: COMMIT;
+          note: {en: "A finishes – the lock is released", cs: "A skončí – zámek se uvolní"}
+        - session: B
+          sql: UPDATE rental SET price = 90 WHERE copy_n = 2;
+          note: {en: "now B can change the row", cs: "teď už B řádek změnit může"}
+        - session: B
+          sql: SELECT price FROM rental WHERE copy_n = 2;
+          note: {en: "the last committed change wins", cs: "vyhraje poslední potvrzená změna"}
 
 exercises:
   - id: commit-rollback-ex-1

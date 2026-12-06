@@ -3,6 +3,15 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.5.0 – 6. 12. 2026
+
+- **Příklady platí pro PostgreSQL:** plány dotazů ukazují `EXPLAIN` PostgreSQL (zvýrazněný Index Scan), fyzická
+  adresa řádku je `ctid`, systémový katalog se čte přes `information_schema` a `pg_indexes`.
+- **Transakce jako v PostgreSQL:** v časové ose i v konzoli A/B příkaz opravdu **čeká na zámek** druhé relace a
+  doběhne po jejím COMMIT. Nové ukázky: skutečné uváznutí, `SELECT … FOR UPDATE`, READ COMMITTED × REPEATABLE READ.
+- **Červený rámeček na SQLite:** když aplikace běží na záložní SQLite, každý příklad nebo cvičení, které se tam
+  chová jinak, upozorní, co přesně se liší.
+
 ## 0.4.0 – 6. 12. 2026
 
 - **Více uživatelů:** v *Nastavení → Více uživatelů* může správce zapnout přihlašování. Kdo ho zapne, stane se

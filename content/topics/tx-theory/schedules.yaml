@@ -217,17 +217,13 @@ examples:
         note: {en: "T₂ starts at the same time", cs: "T₂ začíná současně"}
       - session: A
         sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK100';
-        note: {en: "T₁ writes 75 (and holds a lock)", cs: "T₁ zapíše 75 (a drží zámek)"}
+        note: {en: "T₁ writes 75 (and holds a lock of the row)", cs: "T₁ zapíše 75 (a drží zámek řádku)"}
       - session: B
         sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
-        expect_error: true
         note: {en: "T₂ must wait – the scheduler does not allow the conflicting write now", cs: "T₂ musí čekat – plánovač konfliktní zápis teď nepovolí"}
       - session: A
         sql: COMMIT;
-        note: {en: "T₁ ends, the lock is released", cs: "T₁ skončí, zámek se uvolní"}
-      - session: B
-        sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
-        note: {en: "T₂ repeats its command and reads the committed 75", cs: "T₂ zopakuje příkaz a přečte potvrzených 75"}
+        note: {en: "T₁ ends, the lock is released – the waiting UPDATE of T₂ goes on and reads the committed 75", cs: "T₁ skončí, zámek se uvolní – čekající UPDATE transakce T₂ pokračuje a přečte potvrzených 75"}
       - session: B
         sql: COMMIT;
         note: {en: "T₂ ends", cs: "T₂ končí"}
@@ -237,12 +233,36 @@ examples:
     after:
       en: "The database turned the dangerous interleaving into a serializable one: the conflicting write of T₂ had to wait until T₁ ended. How exactly it does that is on the page [Locking](/topic/locking)."
       cs: "Databáze z nebezpečného prokládání udělala uspořádatelné: konfliktní zápis T₂ musel počkat, než T₁ skončí. Jak přesně to dělá, je na stránce [Zamykání](/topic/locking)."
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "PostgreSQL would let B **wait** at step 4 and continue automatically after A's COMMIT. SQLite does not wait here – it reports *database is locked* at once and B repeats the command. The result is the same."
-          cs: "PostgreSQL by nechal B v kroku 4 **čekat** a po COMMIT relace A by automaticky pokračoval. SQLite tu nečeká – hned ohlásí *database is locked* a B příkaz zopakuje. Výsledek je stejný."
+    sqlite:
+      diff:
+        cs: "SQLite nečeká: v kroku 4 hned ohlásí *database is locked* a B příkaz po COMMIT relace A zopakuje. PostgreSQL nechá B čekat a po COMMIT relace A pokračuje sám. Výsledek je stejný."
+        en: "SQLite does not wait: in step 4 it reports *database is locked* at once and B repeats the command after A's COMMIT. PostgreSQL lets B wait and continues by itself after A's COMMIT. The result is the same."
+      steps:
+        - session: A
+          sql: BEGIN;
+          note: {en: "T₁ starts", cs: "T₁ začíná"}
+        - session: B
+          sql: BEGIN;
+          note: {en: "T₂ starts at the same time", cs: "T₂ začíná současně"}
+        - session: A
+          sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK100';
+          note: {en: "T₁ writes 75 (and holds a lock)", cs: "T₁ zapíše 75 (a drží zámek)"}
+        - session: B
+          sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
+          expect_error: true
+          note: {en: "T₂ must wait – the scheduler does not allow the conflicting write now", cs: "T₂ musí čekat – plánovač konfliktní zápis teď nepovolí"}
+        - session: A
+          sql: COMMIT;
+          note: {en: "T₁ ends, the lock is released", cs: "T₁ skončí, zámek se uvolní"}
+        - session: B
+          sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
+          note: {en: "T₂ repeats its command and reads the committed 75", cs: "T₂ zopakuje příkaz a přečte potvrzených 75"}
+        - session: B
+          sql: COMMIT;
+          note: {en: "T₂ ends", cs: "T₂ končí"}
+        - session: A
+          sql: SELECT flight_no, free_seats FROM tx_flight WHERE flight_no = 'OK100';
+          note: {en: "79 – the same as the serial schedule T₁, T₂", cs: "79 – stejně jako sériový rozvrh T₁, T₂"}
 
 exercises:
   - id: sch-ex-booking

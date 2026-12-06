@@ -55,15 +55,14 @@ examples:
       en: "The table `performance` refers to `cinema` with a foreign key, so the table cannot simply disappear."
       cs: "Tabulka `performance` se na `cinema` odkazuje cizím klíčem, takže tabulka nemůže jen tak zmizet."
     boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "PostgreSQL reports *cannot drop table cinema because other objects depend on it* and offers `DROP TABLE cinema CASCADE`. SQLite has no `CASCADE` for DROP; it tries to delete the rows first and the foreign keys of `performance` stop it."
-          cs: "PostgreSQL hlásí *cannot drop table cinema because other objects depend on it* a nabídne `DROP TABLE cinema CASCADE`. SQLite `CASCADE` u DROP nemá; nejdřív se pokusí smazat řádky a zastaví ho cizí klíče tabulky `performance`."
       - type: oracle
         text:
           en: "In Oracle: `DROP TABLE cinema CASCADE CONSTRAINTS;` (drops the foreign keys pointing to the table). Oracle also moves dropped tables to a recycle bin; `DROP TABLE … PURGE` deletes them for good."
           cs: "V Oracle: `DROP TABLE cinema CASCADE CONSTRAINTS;` (smaže cizí klíče odkazující na tabulku). Oracle také přesouvá smazané tabulky do koše; `DROP TABLE … PURGE` je smaže definitivně."
+    sqlite:
+      diff:
+        en: "PostgreSQL reports *cannot drop table cinema because other objects depend on it* and offers `DROP TABLE cinema CASCADE`. SQLite has no `CASCADE` for DROP; it tries to delete the rows first and the foreign keys of `performance` stop it."
+        cs: "PostgreSQL hlásí *cannot drop table cinema because other objects depend on it* a nabídne `DROP TABLE cinema CASCADE`. SQLite `CASCADE` u DROP nemá; nejdřív se pokusí smazat řádky a zastaví ho cizí klíče tabulky `performance`."
 
   - id: drop-movie-cast
     doc_check: false
@@ -101,12 +100,10 @@ examples:
     engines: [postgres]
     stored_result:
       message: "TRUNCATE TABLE"
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite has no `TRUNCATE`; `DELETE FROM reservation;` (without WHERE) does the same – SQLite even optimises it into a fast \"truncate\"."
-          cs: "SQLite `TRUNCATE` nemá; `DELETE FROM reservation;` (bez WHERE) udělá totéž – SQLite ho dokonce interně urychlí na rychlé „truncate“."
+    sqlite:
+      diff:
+        en: "SQLite has no `TRUNCATE`; `DELETE FROM reservation;` (without WHERE) does the same – SQLite even optimises it into a fast \"truncate\"."
+        cs: "SQLite `TRUNCATE` nemá; `DELETE FROM reservation;` (bez WHERE) udělá totéž – SQLite ho dokonce interně urychlí na rychlé „truncate“."
 
 exercises:
   - id: drop-ex-1

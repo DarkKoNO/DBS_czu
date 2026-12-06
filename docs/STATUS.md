@@ -1,4 +1,4 @@
-# Stav projektu (k 6. 12. 2026, verze 0.4.0)
+# Stav projektu (k 6. 12. 2026, verze 0.5.0)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
@@ -195,7 +195,27 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
   mezery mezi řádky a pozadí u každého řádku; v tmavém režimu byla zvýrazněná čísla v tabulkách výsledků
   (`td.num.hl-*`) bílá na světlém pozadí (týkalo se všech stránek). 13 nových nálezů ve slidech (Lecture 10: 7, Lecture 11: 6)
   je v `docs/CONTENT_PLAN.md`, kap. 5.
-- **Další krok:** `docs/DB_PLAN.md` (kopie DB pro příklady, přibalený PostgreSQL, NAS na PostgreSQL),
+- **Obsah pro PostgreSQL** (fáze 5 `docs/DB_PLAN.md`, 6. 12. 2026, verze 0.5.0): PostgreSQL je hlavní databáze,
+  texty i výsledky příkladů platí pro něj.
+  - **Červený rámeček na SQLite:** nový blok `sqlite:` v YAML (příklad i cvičení): `diff` (cs + en, povinné)
+    popisuje rozdíl; volitelně vlastní SQL / kroky / řešení / texty pro SQLite. Rámeček se ukáže jen při běhu na
+    SQLite; na PostgreSQL mají příklady jen pro SQLite neutrální poznámku. Test hlídá, že každý příklad / cvičení
+    omezené na jeden engine má `sqlite.diff`. Převedeno 13 boxů `type: engine` (alias ve WHERE, ALTER TYPE,
+    odložené IO, DROP, TRUNCATE, aktualizovatelný pohled, CHECK OPTION, MERGE, agregace, CAST, GROUP BY, FETCH FIRST,
+    ALL).
+  - **Scénáře transakcí:** kroky běží každý ve vlastním vlákně; na PostgreSQL krok **opravdu čeká** na zámek a
+    časová osa ukáže „⏳ čekal na zámek, dokončeno po kroku n“. Hlavní kroky jsou chování PostgreSQL (zámky řádků),
+    původní kroky SQLite jsou v `sqlite.steps` s popisem rozdílu: `tx-lock`, `sch-interleaved`, `lock-deadlock`
+    (skutečné uváznutí, oběť A), `lock-immediate` (`SELECT … FOR UPDATE`), `iso-repeatable`, `iso-phantom`
+    (READ COMMITTED → REPEATABLE READ). Konzole A/B na PG čeká až 30 s (hlídač prodlužuje časový limit, dokud relace
+    čeká na zámek) a ukáže „⏳ čeká…“.
+  - **Fyzická vrstva a indexy:** `EXPLAIN (COSTS OFF)` místo `EXPLAIN QUERY PLAN` (SQLite verze v `sqlite.sql`),
+    zvýraznění řádku plánu (`contains`), `ctid` místo ROWID, `SET enable_seqscan = off` tam, kde malá tabulka
+    vede k Seq Scan; po nahrání dat běží `ANALYZE` (stabilní plány). IOT (`WITHOUT ROWID`) zůstává jen SQLite.
+  - **Katalog:** `information_schema` / `pg_indexes` s `current_schema()`, verze pro SQLite v `sqlite.sql`.
+  - **DCL:** box „proč“ – uživatel v kopii nemá CREATEROLE, CREATE ROLE / USER skončí chybou oprávnění (záměr).
+  - Porovnání všech příkladů SQLite × PG: kromě omezených příkladů se liší jen pořadí řádků u dotazů bez ORDER BY.
+- **Další krok:** fáze 6 `docs/DB_PLAN.md` (závěrečné ověření na SQLite, přibaleném a externím PostgreSQL),
   zadání v `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
@@ -221,7 +241,8 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
 | 19 | přibalený PostgreSQL: přechod na novou hlavní verzi kopíruje jen běžné objekty | tabulky, data, klíče, CHECK, indexy, pohledy (i materializované), sekvence, identity, funkce, triggery, collation; doménu, enum, pravidla, politiky, dědičnost, partitioning odmítne **před** zápisem (E7011, běží dál stará verze). Test 18 → 19 v `tests/test_bundled.py` (`SQLTRAINER_TEST_BUNDLED=1`) |
 | 20 | přibalený PostgreSQL neověřený na macOS / Linuxu, pod účtem administrátora a s antivirem jiným než Defender | balíčky a SHA-1 pro macOS / Linux jsou v kódu; Windows 11 (běžný uživatel, Defender) ověřen |
 | 21 | data přibaleného PostgreSQL ve složce OneDrive | v tomto projektu funguje (testy, aplikace); OneDrive synchronizuje cluster (stovky souborů, WAL omezený na 128 MB) – trvá doporučení přesunout aplikaci mimo OneDrive |
-| 17 | `test_postgres_examples` padá na transakčních scénářích (`prep.result` je `None`); scénáře `lock-immediate`, `sch-interleaved`, `tx-ddl` se na PostgreSQL chovají jinak | fáze 5 `docs/DB_PLAN.md` |
+| 17 | ~~`test_postgres_examples` padá na transakčních scénářích; scénáře se na PostgreSQL chovají jinak~~ | **vyřešeno fází 5**: test ověřuje i scénáře (časovou osu, `expect_error`); scénáře mají verzi PG i SQLite; `tx-ddl` se chová stejně (DDL se vrací ROLLBACKem v obou) |
+| 26 | scénáře na PG: krok, který čeká na zámek, se pozná po 0,5 s | při velmi pomalém serveru by se pomalý (nečekající) krok mohl označit jako „čekal“; na přibaleném PG nenastává |
 | 22 | přechod na novou hlavní verzi PG (`pg_transfer`) běží jako superuser | při kopírování dat by se mohly vyhodnotit funkce uživatele v CHECK / generovaných sloupcích; riziko jen při upgradu, opravit (kopírovat pod rolí uživatele) |
 | 23 | PostgreSQL: běh v kopii otevírá 2 spojení (SCRAM), asi 70 ms | stačí; při zátěži pool spojení per role |
 | 24 | v Dockeru se `config.toml` nepřenáší (není ve svazku) | nastavení přes proměnné prostředí a `data/site.json`; zatím nevadí |

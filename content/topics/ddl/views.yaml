@@ -121,12 +121,10 @@ examples:
     after:
       en: "`UPDATE customer_rentals SET rentals_count = 5;` would fail – that view uses GROUP BY, so a row of the view does not correspond to one row of a table."
       cs: "`UPDATE customer_rentals SET rentals_count = 5;` by selhal – tento pohled používá GROUP BY, takže řádek pohledu neodpovídá jednomu řádku tabulky."
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "In SQLite all views are read-only: *cannot modify prague_customers because it is a view*. Changes through views need INSTEAD OF triggers there."
-          cs: "V SQLite jsou všechny pohledy jen pro čtení: *cannot modify prague_customers because it is a view*. Změny přes pohledy tam vyžadují triggery INSTEAD OF."
+    sqlite:
+      diff:
+        en: "In SQLite all views are read-only: *cannot modify prague_customers because it is a view*. Changes through views need INSTEAD OF triggers there."
+        cs: "V SQLite jsou všechny pohledy jen pro čtení: *cannot modify prague_customers because it is a view*. Změny přes pohledy tam vyžadují triggery INSTEAD OF."
 
   - id: views-check-option
     doc_check: false
@@ -157,6 +155,10 @@ examples:
         text:
           en: "A normal view does not store results, so it is not faster than its query. Stored (pre-computed) results are offered by a **materialized view**: `CREATE MATERIALIZED VIEW … AS SELECT …;`, refreshed with `REFRESH MATERIALIZED VIEW name;`. Its data is only as fresh as its last refresh (PostgreSQL, Oracle; not SQLite)."
           cs: "Běžný pohled neukládá výsledky, takže není rychlejší než jeho dotaz. Uložené (předpočítané) výsledky nabízí **materializovaný pohled**: `CREATE MATERIALIZED VIEW … AS SELECT …;`, obnovuje se příkazem `REFRESH MATERIALIZED VIEW název;`. Jeho data jsou jen tak čerstvá jako poslední obnovení (PostgreSQL, Oracle; ne SQLite)."
+    sqlite:
+      diff:
+        en: "SQLite knows neither `WITH CHECK OPTION` nor changes through a view (all its views are read-only), so the example does not run here. The error above comes from PostgreSQL."
+        cs: "SQLite nezná `WITH CHECK OPTION` ani změny přes pohled (všechny jeho pohledy jsou jen pro čtení), proto se příklad tady nespouští. Chyba výše pochází z PostgreSQL."
 
 exercises:
   - id: views-ex-1

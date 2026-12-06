@@ -167,12 +167,10 @@ examples:
       columns: [christmas, year_text, week_later]
       rows:
         - ["2026-12-24", "1939", "2026-12-31"]
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite has no DATE type – dates are stored as text, and `CAST('2026-12-24' AS DATE)` returns the number 2026. It also does not know `::`. Use date functions instead: `date('2026-12-24', '+7 days')`. The result above comes from PostgreSQL."
-          cs: "SQLite nemá typ DATE – data ukládá jako text a `CAST('2026-12-24' AS DATE)` vrátí číslo 2026. Nezná ani `::`. Použij místo toho datové funkce: `date('2026-12-24', '+7 days')`. Výsledek výše pochází z PostgreSQL."
+    sqlite:
+      diff:
+        en: "SQLite has no DATE type – dates are stored as text, and `CAST('2026-12-24' AS DATE)` returns the number 2026. It also does not know `::`. Use date functions instead: `date('2026-12-24', '+7 days')`. The result above comes from PostgreSQL."
+        cs: "SQLite nemá typ DATE – data ukládá jako text a `CAST('2026-12-24' AS DATE)` vrátí číslo 2026. Nezná ani `::`. Použij místo toho datové funkce: `date('2026-12-24', '+7 days')`. Výsledek výše pochází z PostgreSQL."
 
   - id: expr-row-compare
     title: {en: "Row value expressions", cs: "Řádkové hodnoty"}

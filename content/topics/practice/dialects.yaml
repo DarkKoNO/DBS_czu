@@ -6,7 +6,7 @@ lecture: "Study material, Appendix B; boxes Oracle on the topic pages"
 
 theory:
   en: |
-    The lectures use **PostgreSQL** and mention **Oracle**; this site runs by default on **SQLite**. The core of SQL (SELECT, JOIN, GROUP BY, INSERT, UPDATE, DELETE, CREATE TABLE) is the same everywhere. The table lists the differences you are most likely to meet.
+    The lectures use **PostgreSQL** and mention **Oracle**; this site runs on **PostgreSQL** too (**SQLite** only as a fallback when PostgreSQL is not available). The core of SQL (SELECT, JOIN, GROUP BY, INSERT, UPDATE, DELETE, CREATE TABLE) is the same everywhere. The table lists the differences you are most likely to meet.
 
     | Topic | PostgreSQL | Oracle | SQLite |
     |---|---|---|---|
@@ -31,9 +31,9 @@ theory:
     | locking when writing | the changed rows | the changed rows | the whole database |
     | sorting NULL with ASC | NULL last | NULL last | NULL first |
 
-    The topic pages point out each difference where it matters – in the boxes **Oracle** and **SQLite**.
+    The topic pages point out each difference where it matters – in the boxes **Oracle** and – when the application runs on SQLite – in the boxes **SQLite** and the red frames at the examples.
   cs: |
-    Přednášky používají **PostgreSQL** a zmiňují **Oracle**; tento web ve výchozím stavu běží na **SQLite**. Jádro SQL (SELECT, JOIN, GROUP BY, INSERT, UPDATE, DELETE, CREATE TABLE) je všude stejné. Tabulka shrnuje rozdíly, na které nejspíš narazíš.
+    Přednášky používají **PostgreSQL** a zmiňují **Oracle**; tento web běží také na **PostgreSQL** (**SQLite** jen jako záloha, když PostgreSQL není k dispozici). Jádro SQL (SELECT, JOIN, GROUP BY, INSERT, UPDATE, DELETE, CREATE TABLE) je všude stejné. Tabulka shrnuje rozdíly, na které nejspíš narazíš.
 
     | Téma | PostgreSQL | Oracle | SQLite |
     |---|---|---|---|
@@ -58,4 +58,4 @@ theory:
     | zamykání při zápisu | měněné řádky | měněné řádky | celá databáze |
     | řazení NULL při ASC | NULL na konci | NULL na konci | NULL na začátku |
 
-    Stránky jednotlivých témat upozorňují na každý rozdíl tam, kde na něm záleží – v rámečcích **Oracle** a **SQLite**.
+    Stránky jednotlivých témat upozorňují na každý rozdíl tam, kde na něm záleží – v rámečcích **Oracle** a – když aplikace běží na SQLite – v rámečcích **SQLite** a červených rámečcích u příkladů.

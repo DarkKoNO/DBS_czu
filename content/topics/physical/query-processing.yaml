@@ -117,8 +117,8 @@ boxes:
       cs: "`\"SELECT … WHERE name = '\" + vstup + \"'\"` – vstup `' OR '1'='1` změní význam dotazu (SQL injection) a každé volání je pro parser nový příkaz. Používej vázané proměnné."
   - type: tip
     text:
-      en: "Before adding an index, look at the plan: is the slow step a `SCAN` of a big table filtered by a selective condition? Then an index on that column helps. A `SCAN` of a small table is fine."
-      cs: "Než přidáš index, podívej se na plán: je pomalý krok `SCAN` velké tabulky filtrované selektivní podmínkou? Pak pomůže index na tom sloupci. `SCAN` malé tabulky je v pořádku."
+      en: "Before adding an index, look at the plan: is the slow step a `Seq Scan` (SQLite: `SCAN`) of a big table filtered by a selective condition? Then an index on that column helps. A `Seq Scan` of a small table is fine."
+      cs: "Než přidáš index, podívej se na plán: je pomalý krok `Seq Scan` (SQLite: `SCAN`) velké tabulky filtrované selektivní podmínkou? Pak pomůže index na tom sloupci. `Seq Scan` malé tabulky je v pořádku."
 
 examples:
   - id: qp-join-plan
@@ -128,15 +128,33 @@ examples:
       en: "Show the plan of a query that finds the copies of 'Titul 7'."
       cs: "Zobraz plán dotazu, který najde kopie titulu 'Titul 7'."
     sql: |
-      EXPLAIN QUERY PLAN
+      EXPLAIN (COSTS OFF)
       SELECT t.name, c.copy_id
       FROM ph_title t
       JOIN ph_copy c ON c.title_id = t.title_id
       WHERE t.name = 'Titul 7';
-    engines: [sqlite]
+    result:
+      highlight:
+        - {cells: {column: "QUERY PLAN", contains: "Seq Scan", color: red}}
+      legend:
+        en: "Red: the outer input of the join reads all 5000 titles."
+        cs: "Červeně: vnější vstup spojení čte všech 5000 titulů."
     after:
-      en: "Row 1 `SCAN t`: the outer loop reads all 5000 titles to find the name. Row 2 `SEARCH c USING … INDEX`: for each found title the copies are found through the index of the primary key (title_id, copy_id) – a nested-loop join."
-      cs: "Řádek 1 `SCAN t`: vnější smyčka čte všech 5000 titulů, aby našla název. Řádek 2 `SEARCH c USING … INDEX`: pro každý nalezený titul se kopie najdou přes index primárního klíče (title_id, copy_id) – spojení vnořenými cykly (nested loops)."
+      en: "The plan is a tree; the indented nodes under `->` are the inputs of the node above. `Nested Loop` = a nested-loop join: the outer input `Seq Scan on ph_title t` reads all 5000 titles to find the name; for each found title the inner input finds its copies through the index of the primary key `ph_copy_pkey` (title_id, copy_id) – `Bitmap Index Scan` collects the addresses in the index, `Bitmap Heap Scan` then reads the blocks of the table."
+      cs: "Plán je strom; odsazené uzly pod `->` jsou vstupy uzlu nad nimi. `Nested Loop` = spojení vnořenými cykly: vnější vstup `Seq Scan on ph_title t` čte všech 5000 titulů, aby našel název; pro každý nalezený titul najde vnitřní vstup jeho kopie přes index primárního klíče `ph_copy_pkey` (title_id, copy_id) – `Bitmap Index Scan` posbírá adresy v indexu, `Bitmap Heap Scan` pak přečte bloky tabulky."
+    sqlite:
+      diff:
+        cs: "V SQLite se plán čte příkazem `EXPLAIN QUERY PLAN` a má jen dva řádky: `SCAN t` (vnější smyčka přes všechny tituly) a `SEARCH c USING … INDEX` (kopie přes index primárního klíče)."
+        en: "In SQLite the plan is read with `EXPLAIN QUERY PLAN` and has only two rows: `SCAN t` (the outer loop over all titles) and `SEARCH c USING … INDEX` (the copies through the index of the primary key)."
+      sql: |
+        EXPLAIN QUERY PLAN
+        SELECT t.name, c.copy_id
+        FROM ph_title t
+        JOIN ph_copy c ON c.title_id = t.title_id
+        WHERE t.name = 'Titul 7';
+      after:
+        en: "Row 1 `SCAN t`: the outer loop reads all 5000 titles to find the name. Row 2 `SEARCH c USING … INDEX`: for each found title the copies are found through the index of the primary key (title_id, copy_id) – a nested-loop join."
+        cs: "Řádek 1 `SCAN t`: vnější smyčka čte všech 5000 titulů, aby našla název. Řádek 2 `SEARCH c USING … INDEX`: pro každý nalezený titul se kopie najdou přes index primárního klíče (title_id, copy_id) – spojení vnořenými cykly (nested loops)."
 
   - id: qp-join-plan-index
     doc_check: false
@@ -147,21 +165,38 @@ examples:
     sql: |
       CREATE INDEX ph_title_name_ix ON ph_title (name);
 
-      EXPLAIN QUERY PLAN
+      EXPLAIN (COSTS OFF)
       SELECT t.name, c.copy_id
       FROM ph_title t
       JOIN ph_copy c ON c.title_id = t.title_id
       WHERE t.name = 'Titul 7';
-    engines: [sqlite]
     result:
       highlight:
-        - {cells: {column: detail, color: green}}
+        - {cells: {column: "QUERY PLAN", contains: "Index Scan", color: green}}
       legend:
-        en: "Green: both steps are now index searches – a few block reads instead of 5000 rows."
-        cs: "Zeleně: oba kroky jsou teď hledání v indexu – pár čtení bloků místo 5000 řádků."
+        en: "Green: both inputs of the join are now index searches – a few block reads instead of 5000 rows."
+        cs: "Zeleně: oba vstupy spojení jsou teď hledání v indexu – pár čtení bloků místo 5000 řádků."
     after:
       en: "The query text did not change at all – only the physical level. That is the physical data independence."
       cs: "Text dotazu se vůbec nezměnil – jen fyzická úroveň. To je fyzická datová nezávislost."
+    sqlite:
+      diff:
+        cs: "V SQLite se plán čte příkazem `EXPLAIN QUERY PLAN`: `SEARCH t USING INDEX ph_title_name_ix (name=?)` a `SEARCH c USING … INDEX`."
+        en: "In SQLite the plan is read with `EXPLAIN QUERY PLAN`: `SEARCH t USING INDEX ph_title_name_ix (name=?)` and `SEARCH c USING … INDEX`."
+      sql: |
+        CREATE INDEX ph_title_name_ix ON ph_title (name);
+
+        EXPLAIN QUERY PLAN
+        SELECT t.name, c.copy_id
+        FROM ph_title t
+        JOIN ph_copy c ON c.title_id = t.title_id
+        WHERE t.name = 'Titul 7';
+      result:
+        highlight:
+          - {cells: {column: detail, color: green}}
+        legend:
+          en: "Green: both steps are now index searches – a few block reads instead of 5000 rows."
+          cs: "Zeleně: oba kroky jsou teď hledání v indexu – pár čtení bloků místo 5000 řádků."
 
   - id: qp-materialized
     doc_check: false
@@ -185,17 +220,30 @@ examples:
 exercises:
   - id: qp-ex-plan
     doc_check: false
-    engines: [sqlite]
     task:
-      en: "Show the plan (EXPLAIN QUERY PLAN) of the query that counts titles per year: `SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made`."
-      cs: "Zobraz plán (EXPLAIN QUERY PLAN) dotazu, který počítá tituly po letech: `SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made`."
+      en: "Show the plan (EXPLAIN) of the query that counts titles per year: `SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made`."
+      cs: "Zobraz plán (EXPLAIN) dotazu, který počítá tituly po letech: `SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made`."
     solution: |
-      EXPLAIN QUERY PLAN
+      EXPLAIN
       SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made;
-    hint: {en: "Write EXPLAIN QUERY PLAN in front of the query.", cs: "Napiš EXPLAIN QUERY PLAN před dotaz."}
+    hint: {en: "Write EXPLAIN in front of the query (without options).", cs: "Napiš EXPLAIN před dotaz (bez dalších voleb)."}
     note:
-      en: "`USE TEMP B-TREE FOR GROUP BY` – without an index on year_made SQLite builds a temporary B-tree to group the rows. With an index the rows would already come sorted."
-      cs: "`USE TEMP B-TREE FOR GROUP BY` – bez indexu na year_made si SQLite pro seskupení postaví dočasný B-strom. S indexem by řádky přišly už seřazené."
+      en: "`HashAggregate` – without an index on year_made PostgreSQL reads the whole table (`Seq Scan`) and groups the rows in a hash table in memory. With an index the rows could come already sorted (`GroupAggregate`)."
+      cs: "`HashAggregate` – bez indexu na year_made PostgreSQL přečte celou tabulku (`Seq Scan`) a řádky seskupí v hašovací tabulce v paměti. S indexem by řádky mohly přijít už seřazené (`GroupAggregate`)."
+    sqlite:
+      diff:
+        cs: "V SQLite se plán zobrazí příkazem `EXPLAIN QUERY PLAN` (samotné `EXPLAIN` vypíše instrukce virtuálního stroje)."
+        en: "In SQLite the plan is shown with `EXPLAIN QUERY PLAN` (a plain `EXPLAIN` lists the instructions of the virtual machine)."
+      task:
+        en: "Show the plan (EXPLAIN QUERY PLAN) of the query that counts titles per year: `SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made`."
+        cs: "Zobraz plán (EXPLAIN QUERY PLAN) dotazu, který počítá tituly po letech: `SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made`."
+      solution: |
+        EXPLAIN QUERY PLAN
+        SELECT year_made, COUNT(*) FROM ph_title GROUP BY year_made;
+      hint: {en: "Write EXPLAIN QUERY PLAN in front of the query.", cs: "Napiš EXPLAIN QUERY PLAN před dotaz."}
+      note:
+        en: "`USE TEMP B-TREE FOR GROUP BY` – without an index on year_made SQLite builds a temporary B-tree to group the rows. With an index the rows would already come sorted."
+        cs: "`USE TEMP B-TREE FOR GROUP BY` – bez indexu na year_made si SQLite pro seskupení postaví dočasný B-strom. S indexem by řádky přišly už seřazené."
 
   - id: qp-quiz-phases
     type: quiz

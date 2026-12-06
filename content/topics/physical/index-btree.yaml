@@ -140,36 +140,66 @@ examples:
     sql: |
       CREATE INDEX ph_title_name_ix ON ph_title (name);
 
-      EXPLAIN QUERY PLAN
+      EXPLAIN (COSTS OFF)
       SELECT * FROM ph_title WHERE name = 'Titul 2';
-    engines: [sqlite]
     result:
       highlight:
-        - {cells: {column: detail, color: green}}
+        - {cells: {column: "QUERY PLAN", contains: "Index Scan", color: green}}
       legend:
-        en: "Green: `SEARCH … USING INDEX` – the index finds the rowid, then the row is read by its address. Without the index the plan was `SCAN` (page *Physical storage*)."
-        cs: "Zeleně: `SEARCH … USING INDEX` – index najde rowid, pak se řádek přečte podle adresy. Bez indexu byl plán `SCAN` (stránka *Fyzické uložení*)."
+        en: "Green: `Index Scan` – the index finds the address of the row (`ctid`), then the row is read from the table by its address. Without the index the plan was `Seq Scan` (page *Physical storage*)."
+        cs: "Zeleně: `Index Scan` – index najde adresu řádku (`ctid`), pak se řádek přečte z tabulky podle adresy. Bez indexu byl plán `Seq Scan` (stránka *Fyzické uložení*)."
+    sqlite:
+      diff:
+        cs: "V SQLite se plán čte příkazem `EXPLAIN QUERY PLAN`: `SEARCH ph_title USING INDEX ph_title_name_ix (name=?)`; adresa řádku je tam `rowid`."
+        en: "In SQLite the plan is read with `EXPLAIN QUERY PLAN`: `SEARCH ph_title USING INDEX ph_title_name_ix (name=?)`; the address of the row is the `rowid` there."
+      sql: |
+        CREATE INDEX ph_title_name_ix ON ph_title (name);
+
+        EXPLAIN QUERY PLAN
+        SELECT * FROM ph_title WHERE name = 'Titul 2';
+      result:
+        highlight:
+          - {cells: {column: detail, color: green}}
+        legend:
+          en: "Green: `SEARCH … USING INDEX` – the index finds the rowid, then the row is read by its address. Without the index the plan was `SCAN` (page *Physical storage*)."
+          cs: "Zeleně: `SEARCH … USING INDEX` – index najde rowid, pak se řádek přečte podle adresy. Bez indexu byl plán `SCAN` (stránka *Fyzické uložení*)."
 
   - id: btree-range
     doc_check: false
     title: {en: "Range and sorting: walking the leaves", cs: "Rozsah a řazení: procházení listů"}
     task:
-      en: "With the index on name, find the names between 'Titul 10' and 'Titul 11', sorted."
-      cs: "S indexem na name najdi názvy mezi 'Titul 10' a 'Titul 11', seřazené."
+      en: "With the index on name, find the names between 'Titul 100' and 'Titul 101' (12 titles), sorted."
+      cs: "S indexem na name najdi názvy mezi 'Titul 100' a 'Titul 101' (12 titulů), seřazené."
     sql: |
       CREATE INDEX ph_title_name_ix ON ph_title (name);
 
-      EXPLAIN QUERY PLAN
+      EXPLAIN (COSTS OFF)
       SELECT name FROM ph_title
-      WHERE name BETWEEN 'Titul 10' AND 'Titul 11'
+      WHERE name BETWEEN 'Titul 100' AND 'Titul 101'
       ORDER BY name;
-    engines: [sqlite]
     result:
       highlight:
-        - {cells: {column: detail, color: green}}
+        - {cells: {column: "QUERY PLAN", contains: "Index Only Scan", color: green}}
       legend:
-        en: "Green: a range search in the index; no extra sorting step (the leaves are sorted). `COVERING INDEX` = the query needs only name, which is in the index – the table is not read at all."
-        cs: "Zeleně: hledání rozsahu v indexu; žádný krok řazení navíc (listy jsou seřazené). `COVERING INDEX` = dotaz potřebuje jen name, které je v indexu – tabulka se vůbec nečte."
+        en: "Green: a range search in the index; no `Sort` step (the leaves are sorted). `Index Only Scan` = the query needs only name, which is in the index – the table is not read at all."
+        cs: "Zeleně: hledání rozsahu v indexu; žádný krok `Sort` (listy jsou seřazené). `Index Only Scan` = dotaz potřebuje jen name, které je v indexu – tabulka se vůbec nečte."
+    sqlite:
+      diff:
+        cs: "SQLite totéž hlásí jako `SEARCH ph_title USING COVERING INDEX ph_title_name_ix (name>? AND name<?)` (příkaz `EXPLAIN QUERY PLAN`)."
+        en: "SQLite reports the same as `SEARCH ph_title USING COVERING INDEX ph_title_name_ix (name>? AND name<?)` (command `EXPLAIN QUERY PLAN`)."
+      sql: |
+        CREATE INDEX ph_title_name_ix ON ph_title (name);
+
+        EXPLAIN QUERY PLAN
+        SELECT name FROM ph_title
+        WHERE name BETWEEN 'Titul 100' AND 'Titul 101'
+        ORDER BY name;
+      result:
+        highlight:
+          - {cells: {column: detail, color: green}}
+        legend:
+          en: "Green: a range search in the index; no extra sorting step (the leaves are sorted). `COVERING INDEX` = the query needs only name, which is in the index – the table is not read at all."
+          cs: "Zeleně: hledání rozsahu v indexu; žádný krok řazení navíc (listy jsou seřazené). `COVERING INDEX` = dotaz potřebuje jen name, které je v indexu – tabulka se vůbec nečte."
 
   - id: btree-function
     doc_check: false
@@ -180,18 +210,32 @@ examples:
     sql: |
       CREATE INDEX ph_title_name_ix ON ph_title (name);
 
-      EXPLAIN QUERY PLAN
+      EXPLAIN (COSTS OFF)
       SELECT * FROM ph_title WHERE upper(name) = 'TITUL 2';
-    engines: [sqlite]
     result:
       highlight:
-        - {cells: {column: detail, color: red}}
+        - {cells: {column: "QUERY PLAN", contains: "Seq Scan", color: red}}
       legend:
-        en: "Red: `SCAN` – the index is sorted by name, not by upper(name), so it cannot be used."
-        cs: "Červeně: `SCAN` – index je seřazený podle name, ne podle upper(name), takže ho nejde použít."
+        en: "Red: `Seq Scan` – the index is sorted by name, not by upper(name), so it cannot be used."
+        cs: "Červeně: `Seq Scan` – index je seřazený podle name, ne podle upper(name), takže ho nejde použít."
     after:
-      en: "Fix: compare the column itself (`name = 'Titul 2'`), or create a function index `CREATE INDEX … ON ph_title (upper(name))` (SQLite, PostgreSQL and Oracle support it)."
-      cs: "Řešení: porovnávej samotný sloupec (`name = 'Titul 2'`), nebo vytvoř funkční index `CREATE INDEX … ON ph_title (upper(name))` (umí ho SQLite, PostgreSQL i Oracle)."
+      en: "Fix: compare the column itself (`name = 'Titul 2'`), or create a function index `CREATE INDEX … ON ph_title (upper(name))` (PostgreSQL, Oracle and SQLite support it)."
+      cs: "Řešení: porovnávej samotný sloupec (`name = 'Titul 2'`), nebo vytvoř funkční index `CREATE INDEX … ON ph_title (upper(name))` (umí ho PostgreSQL, Oracle i SQLite)."
+    sqlite:
+      diff:
+        cs: "V SQLite se plán čte příkazem `EXPLAIN QUERY PLAN`: `SCAN ph_title` – celá tabulka."
+        en: "In SQLite the plan is read with `EXPLAIN QUERY PLAN`: `SCAN ph_title` – the whole table."
+      sql: |
+        CREATE INDEX ph_title_name_ix ON ph_title (name);
+
+        EXPLAIN QUERY PLAN
+        SELECT * FROM ph_title WHERE upper(name) = 'TITUL 2';
+      result:
+        highlight:
+          - {cells: {column: detail, color: red}}
+        legend:
+          en: "Red: `SCAN` – the index is sorted by name, not by upper(name), so it cannot be used."
+          cs: "Červeně: `SCAN` – index je seřazený podle name, ne podle upper(name), takže ho nejde použít."
 
   - id: btree-composite
     doc_check: false
@@ -202,18 +246,35 @@ examples:
     sql: |
       CREATE INDEX ph_title_year_genre_ix ON ph_title (year_made, genre);
 
-      EXPLAIN QUERY PLAN
+      EXPLAIN (COSTS OFF)
       SELECT * FROM ph_title WHERE genre = 'drama';
-    engines: [sqlite]
     result:
       highlight:
-        - {cells: {column: detail, color: red}}
+        - {cells: {column: "QUERY PLAN", contains: "Index Scan", color: orange}}
       legend:
-        en: "Red: `SCAN` – the index is sorted by year_made first; genre alone is scattered all over it."
-        cs: "Červeně: `SCAN` – index je seřazený nejdřív podle year_made; samotný žánr je rozházený po celém indexu."
+        en: "Orange: the index is used although the condition is not on its first column – see the text below."
+        cs: "Oranžově: index se použil, přestože podmínka není na jeho prvním sloupci – viz text pod tabulkou."
     after:
-      en: "With `WHERE year_made = 2003 AND genre = 'drama'` the same index gives `SEARCH … (year_made=? AND genre=?)`. Put the column that is always in the condition first."
-      cs: "S podmínkou `WHERE year_made = 2003 AND genre = 'drama'` dá stejný index `SEARCH … (year_made=? AND genre=?)`. Na první místo dej sloupec, který je v podmínce vždy."
+      en: "The index is sorted by year_made first; genre alone is scattered all over it, so one descent is not enough. PostgreSQL still uses it here: the index is smaller than the table and since version 18 it can **skip** through the index value by value of year_made (*skip scan*) – there are only a few different years. With many different values of the first column the index would not help. Put the column that is always in the condition first: with `WHERE year_made = 2003 AND genre = 'drama'` the index finds the rows with one descent."
+      cs: "Index je seřazený nejdřív podle year_made; samotný žánr je rozházený po celém indexu, takže jeden sestup nestačí. PostgreSQL ho tu přesto použije: index je menší než tabulka a od verze 18 umí indexem **přeskakovat** po jednotlivých hodnotách year_made (*skip scan*) – různých roků je jen pár. S mnoha různými hodnotami prvního sloupce by index nepomohl. Na první místo dej sloupec, který je v podmínce vždy: s podmínkou `WHERE year_made = 2003 AND genre = 'drama'` najde index řádky jedním sestupem."
+    sqlite:
+      diff:
+        cs: "SQLite složený index pro podmínku jen na druhém sloupci nepoužije: `EXPLAIN QUERY PLAN` ukáže `SCAN ph_title` (celá tabulka). PostgreSQL 18+ umí *skip scan*, proto jeho plán index obsahuje."
+        en: "SQLite does not use a composite index for a condition on its second column only: `EXPLAIN QUERY PLAN` shows `SCAN ph_title` (the whole table). PostgreSQL 18+ can do a *skip scan*, so its plan contains the index."
+      sql: |
+        CREATE INDEX ph_title_year_genre_ix ON ph_title (year_made, genre);
+
+        EXPLAIN QUERY PLAN
+        SELECT * FROM ph_title WHERE genre = 'drama';
+      result:
+        highlight:
+          - {cells: {column: detail, color: red}}
+        legend:
+          en: "Red: `SCAN` – the index is sorted by year_made first; genre alone is scattered all over it."
+          cs: "Červeně: `SCAN` – index je seřazený nejdřív podle year_made; samotný žánr je rozházený po celém indexu."
+      after:
+        en: "With `WHERE year_made = 2003 AND genre = 'drama'` the same index gives `SEARCH … (year_made=? AND genre=?)`. Put the column that is always in the condition first."
+        cs: "S podmínkou `WHERE year_made = 2003 AND genre = 'drama'` dá stejný index `SEARCH … (year_made=? AND genre=?)`. Na první místo dej sloupec, který je v podmínce vždy."
 
 exercises:
   - id: btree-ex-selectivity
@@ -233,15 +294,21 @@ exercises:
 
   - id: btree-ex-create
     doc_check: false
-    engines: [sqlite]
     task:
       en: "Copies are often searched by the date they were acquired. Create an index ph_copy_acquired_ix on the column acquired of the table ph_copy."
       cs: "Kopie se často hledají podle data pořízení. Vytvoř index ph_copy_acquired_ix na sloupci acquired tabulky ph_copy."
     solution: |
       CREATE INDEX ph_copy_acquired_ix ON ph_copy (acquired);
     check_query: |
-      SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name = 'ph_copy_acquired_ix';
+      SELECT indexname, tablename FROM pg_indexes
+      WHERE schemaname = current_schema() AND indexname = 'ph_copy_acquired_ix';
     hint: {en: "`CREATE INDEX name ON table (column);`", cs: "`CREATE INDEX název ON tabulka (sloupec);`"}
+    sqlite:
+      diff:
+        cs: "V SQLite se kontrola dívá do katalogu `sqlite_master` místo do pohledu `pg_indexes`."
+        en: "In SQLite the check looks into the catalog `sqlite_master` instead of the view `pg_indexes`."
+      check_query: |
+        SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name = 'ph_copy_acquired_ix';
 
   - id: btree-quiz-height
     type: quiz

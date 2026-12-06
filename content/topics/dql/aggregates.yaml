@@ -210,12 +210,10 @@ examples:
     after:
       en: "Why the error? `MAX(price)` produces **one** value for the whole table, but `copy_n` has **seven** different values. The database does not know which `copy_n` to put next to the maximum."
       cs: "Proč chyba? `MAX(price)` dá **jednu** hodnotu za celou tabulku, ale `copy_n` má **sedm** různých hodnot. Databáze neví, které `copy_n` má k maximu napsat."
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite does **not** report an error here – it returns the maximum together with `copy_n` of one (random) row with that maximum. PostgreSQL and Oracle refuse the query. Do not rely on this behaviour."
-          cs: "SQLite tady chybu **nehlásí** – vrátí maximum spolu s `copy_n` jednoho (náhodného) řádku s tímto maximem. PostgreSQL i Oracle dotaz odmítnou. Na toto chování nespoléhej."
+    sqlite:
+      diff:
+        en: "SQLite does **not** report an error here – it returns the maximum together with `copy_n` of one (random) row with that maximum. PostgreSQL and Oracle refuse the query. Do not rely on this behaviour."
+        cs: "SQLite tady chybu **nehlásí** – vrátí maximum spolu s `copy_n` jednoho (náhodného) řádku s tímto maximem. PostgreSQL i Oracle dotaz odmítnou. Na toto chování nespoléhej."
 
   - id: agg-max-subquery
     task:

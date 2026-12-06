@@ -153,8 +153,8 @@ boxes:
   - type: engine
     engine: sqlite
     text:
-      en: "Where the database used by this site (SQLite) works differently from PostgreSQL, which is used in the lectures."
-      cs: "Kde se databáze, kterou tento web používá (SQLite), chová jinak než PostgreSQL z přednášek."
+      en: "Where the fallback database SQLite works differently from PostgreSQL, which is used in the lectures and on this site. Shown only when the application runs on SQLite; an example or exercise that behaves differently there gets a **red frame** saying what differs."
+      cs: "Kde se záložní databáze SQLite chová jinak než PostgreSQL, který se používá v přednáškách i na tomto webu. Zobrazuje se, jen když aplikace běží na SQLite; příklad nebo cvičení, které se tam chová jinak, dostane **červený rámeček** s popisem rozdílu."
 
 examples:
   - id: how-to-use-colours

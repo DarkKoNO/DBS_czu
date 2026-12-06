@@ -12,7 +12,7 @@ from ..content.model import TableSpec, Topic
 from ..db.engine import strip_marks
 from ..tables import PreparedExample, TableData
 from .buttons import EXAMPLE_ORDER, arrange, set_open, st_button
-from .boxes import render_boxes, render_markdown
+from .boxes import render_boxes, render_markdown, render_sqlite_diff
 from .card_tools import CardTools
 from .erd import erd_tables_attr
 from .context import PageContext
@@ -78,6 +78,7 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
             card_head(badge, _inline(ctx.tr(ex.task)))
             if ex.intro:
                 render_markdown(ctx.tr(ex.intro))
+        render_sqlite_diff(ctx, ex)
         if ex.steps:
             _render_scenario(ctx, topic, prep)
             return
@@ -104,7 +105,7 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
         if prep.ra_steps:
             ui.label(ctx.t("ra.steps_title")).classes("text-xs text-grey-7")
             step_tables(ctx, prep.ra_steps)
-        if not prep.runnable:
+        if not prep.runnable and ex.engines != ["sqlite"]:      # SQLite only: render_sqlite_diff says it
             ui.label(not_runnable_text(ctx, ex.engines)).classes("text-sm text-purple-8")
         result_box = ui.row().classes("w-full items-start gap-6") if side else ui.column().classes("w-full gap-1")
         with result_box:

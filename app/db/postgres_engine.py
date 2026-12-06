@@ -22,6 +22,7 @@ import hmac
 import re
 import secrets
 import threading
+import time
 from contextlib import contextmanager, suppress
 from typing import Any, Callable, Iterator
 
@@ -45,23 +46,48 @@ def _ident(name: str) -> str:
 class _Watchdog:
     """Cancels the running statement from the client side when it runs too long.
 
-    statement_timeout alone is not enough: the user's SQL can switch it off (SET statement_timeout = 0)."""
+    statement_timeout alone is not enough: the user's SQL can switch it off (SET statement_timeout = 0).
+    `waiting` (live sessions A / B): a statement that waits for a lock of the other session is not
+    working, it may wait up to `max_wait_s` (as in a real PostgreSQL client) - checked when the time is up."""
 
-    def __init__(self, conn: Any, seconds: float) -> None:
+    RECHECK_S = 1.0
+
+    def __init__(self, conn: Any, seconds: float, waiting: Callable[[], bool] | None = None,
+                 max_wait_s: float = 0) -> None:
         self.conn = conn
-        self.timer = threading.Timer(seconds, self._fire)
-        self.timer.daemon = True
+        self.waiting = waiting
+        self.deadline = 0.0
+        self.max_wait_s = max_wait_s
+        self.timer = self._timer(seconds)
+        self.lock = threading.Lock()
+        self.done = False
+
+    def _timer(self, seconds: float) -> threading.Timer:
+        t = threading.Timer(seconds, self._fire)
+        t.daemon = True
+        return t
 
     def _fire(self) -> None:
+        if self.waiting is not None and time.monotonic() < self.deadline:
+            with suppress(Exception):
+                if self.waiting():
+                    with self.lock:
+                        if not self.done:
+                            self.timer = self._timer(self.RECHECK_S)
+                            self.timer.start()
+                    return
         with suppress(Exception):
             self.conn.cancel_safe(timeout=3)
 
     def __enter__(self) -> "_Watchdog":
+        self.deadline = time.monotonic() + self.max_wait_s
         self.timer.start()
         return self
 
     def __exit__(self, *exc: Any) -> None:
-        self.timer.cancel()
+        with self.lock:
+            self.done = True
+            self.timer.cancel()
 
 
 class PostgresEngine:
@@ -337,6 +363,17 @@ class PostgresEngine:
         if with_data:
             for stmt in split_sql(datasets.data_script(selected)):
                 conn.execute(stmt)
+            self._analyze(conn, schema)
+
+    @staticmethod
+    def _analyze(conn: Any, schema: str) -> None:
+        """Statistics for the optimizer right away (not when autovacuum gets to it): the plans shown by
+        EXPLAIN on the physical pages must not depend on when the copy was made (~50 ms for all tables)."""
+        names = [r[0] for r in conn.execute(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = %s AND c.relkind = 'r'", (schema,)).fetchall()]
+        for name in names:
+            conn.execute(pgsql.SQL("ANALYZE {}").format(pgsql.Identifier(schema, name)))
 
     def initialize(self) -> None:
         """(Re)create the pristine schema with the sample data. Drops only that schema."""
@@ -714,6 +751,7 @@ class PostgresEngine:
                     self._create_tables_only(conn, schema, missing)
                 for stmt in split_sql(self.data_sql()):
                     conn.execute(stmt)
+                self._analyze(conn, schema)
             elif what is ResetKind.STRUCTURE:
                 for t in SAMPLE_TABLES:
                     if t in existing:
@@ -752,7 +790,8 @@ class PostgresEngine:
 class PostgresLiveSession:
     """An open connection in autocommit mode; BEGIN … COMMIT / ROLLBACK typed by the user span several runs."""
 
-    LOCK_WAIT_MS = 2000      # a row locked by the other session: wait a moment, then report it
+    LOCK_WAIT_MS = 30000     # a row locked by the other session: wait as PostgreSQL does (the other session
+                             # can end its transaction meanwhile), at most this long; deadlocks end sooner
 
     def __init__(self, engine: PostgresEngine, session: Sandbox) -> None:
         self.engine = engine
@@ -762,8 +801,10 @@ class PostgresLiveSession:
                                                          "password": engine._role_password(role)}
             self.conn = psycopg.connect(**params, connect_timeout=5, autocommit=True)
             self.conn.execute(pgsql.SQL("SET search_path TO {}").format(pgsql.Identifier(_ident(session.location))))
-            self.conn.execute(f"SET statement_timeout = {int(engine.timeout_s * 1000)}")
+            # the server-side limit covers the lock wait; the watchdog stops real work after timeout_s
+            self.conn.execute(f"SET statement_timeout = {max(int(engine.timeout_s * 1000), self.LOCK_WAIT_MS + 2000)}")
             self.conn.execute(f"SET lock_timeout = {self.LOCK_WAIT_MS}")
+            self.pid = self.conn.info.backend_pid
         except psycopg.Error as e:
             raise SQLError(engine._message(e)) from None
         self.session = session
@@ -780,7 +821,8 @@ class PostgresLiveSession:
         index, stmt = 0, ""
         try:
             for index, stmt in enumerate(split_sql(sql)):
-                with _Watchdog(self.conn, self.engine.timeout_s + self.engine.WATCHDOG_EXTRA_S):
+                with _Watchdog(self.conn, self.engine.timeout_s + self.engine.WATCHDOG_EXTRA_S,
+                               waiting=self._waits_for_lock, max_wait_s=self.LOCK_WAIT_MS / 1000):
                     cur = self.conn.execute(stmt)
                     if cur.description is not None:
                         rows = cur.fetchmany(self.engine.max_rows + 1)
@@ -797,6 +839,12 @@ class PostgresLiveSession:
                    else self.engine._message(e))
             raise SQLError(msg, stmt, index, results, timeout=timeout, locked=locked) from None
         return results
+
+    def _waits_for_lock(self) -> bool:
+        """Is the statement of this session waiting for a lock (not working)? Asked on the application's connection."""
+        with self.engine._conn() as conn:
+            row = conn.execute("SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s", (self.pid,)).fetchone()
+        return bool(row) and row[0] == "Lock"
 
     def close(self) -> None:
         if self.closed:

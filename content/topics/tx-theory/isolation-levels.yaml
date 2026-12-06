@@ -153,66 +153,134 @@ examples:
 
   - id: iso-repeatable
     doc_check: false
-    title: {en: "Non-repeatable read: SQLite prevents it", cs: "Neopakovatelné čtení: SQLite mu zabrání"}
+    title: {en: "Non-repeatable read: READ COMMITTED and REPEATABLE READ", cs: "Neopakovatelné čtení: READ COMMITTED a REPEATABLE READ"}
     task:
-      en: "Session A reads the free seats of OK100 twice in one transaction. Between the reads, session B wants to change them."
-      cs: "Relace A přečte volná místa letu OK100 dvakrát v jedné transakci. Mezi čteními je chce relace B změnit."
+      en: "Session A reads the free seats of OK100 twice in one transaction. Between the reads, session B changes them and commits (autocommit). Then the same at the level REPEATABLE READ."
+      cs: "Relace A přečte volná místa letu OK100 dvakrát v jedné transakci. Mezi čteními je relace B změní a potvrdí (autocommit). Pak totéž na úrovni REPEATABLE READ."
     steps:
       - session: A
         sql: BEGIN;
-        note: {en: "T₁ starts", cs: "T₁ začíná"}
+        note: {en: "T₁ starts (default level READ COMMITTED)", cs: "T₁ začíná (výchozí úroveň READ COMMITTED)"}
       - session: A
         sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
         note: {en: "r₁(x) = 80", cs: "r₁(x) = 80"}
       - session: B
         sql: UPDATE tx_flight SET free_seats = 70 WHERE flight_no = 'OK100';
-        expect_error: true
-        note: {en: "B must wait: A still holds its shared (read) lock", cs: "B musí čekat: A stále drží sdílený (čtecí) zámek"}
+        note: {en: "B changes and commits at once – readers do not block writers", cs: "B změní a hned potvrdí – čtenáři neblokují zapisující"}
       - session: A
         sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
-        note: {en: "r₁(x) = 80 again – the read is repeatable", cs: "r₁(x) = 80 znovu – čtení je opakovatelné"}
+        note: {en: "r₁(x) = 70 – a **non-repeatable read**: the same query in the same transaction returned another value", cs: "r₁(x) = 70 – **neopakovatelné čtení**: stejný dotaz ve stejné transakci vrátil jinou hodnotu"}
       - session: A
         sql: COMMIT;
-        note: {en: "T₁ ends and releases its lock", cs: "T₁ skončí a uvolní zámek"}
+        note: {en: "T₁ ends", cs: "T₁ končí"}
+      - session: A
+        sql: BEGIN ISOLATION LEVEL REPEATABLE READ;
+        note: {en: "the same again at REPEATABLE READ", cs: "totéž znovu na úrovni REPEATABLE READ"}
+      - session: A
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "70 – the first query takes the snapshot of the transaction", cs: "70 – první dotaz pořídí snímek dat transakce"}
       - session: B
-        sql: UPDATE tx_flight SET free_seats = 70 WHERE flight_no = 'OK100';
-        note: {en: "now B's change goes through", cs: "teď změna B projde"}
-    boxes:
-      - type: engine
-        engine: postgres
-        text:
-          en: "PostgreSQL at READ COMMITTED: step 3 goes through at once (readers do not block writers) and if B commits, A's second SELECT returns **70** – a non-repeatable read. At REPEATABLE READ A would see 80 both times (its snapshot from the first query)."
-          cs: "PostgreSQL na úrovni READ COMMITTED: krok 3 projde hned (čtenáři neblokují zapisující), a když B potvrdí, druhý SELECT relace A vrátí **70** – neopakovatelné čtení. Na úrovni REPEATABLE READ by A viděla obakrát 80 (svůj snímek z prvního dotazu)."
+        sql: UPDATE tx_flight SET free_seats = 60 WHERE flight_no = 'OK100';
+        note: {en: "B changes and commits again", cs: "B znovu změní a potvrdí"}
+      - session: A
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "still 70 – A reads its snapshot, the read is repeatable", cs: "stále 70 – A čte svůj snímek, čtení je opakovatelné"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "T₁ ends", cs: "T₁ končí"}
+      - session: A
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+        note: {en: "60 – a new transaction sees B's committed change", cs: "60 – nová transakce vidí potvrzenou změnu B"}
+    sqlite:
+      diff:
+        cs: "SQLite úrovně izolace nemá, je vždy serializovatelné. Místo anomálie proto uvidíš, že B musí čekat (*database is locked*): A drží čtecí zámek až do konce své transakce. PostgreSQL na výchozí úrovni READ COMMITTED změnu B pustí hned a druhé čtení A vrátí jinou hodnotu."
+        en: "SQLite has no isolation levels, it is always serializable. Instead of the anomaly you therefore see that B has to wait (*database is locked*): A holds its read lock until the end of its transaction. PostgreSQL at the default READ COMMITTED lets B's change through at once and A's second read returns another value."
+      title: {en: "Non-repeatable read: SQLite prevents it", cs: "Neopakovatelné čtení: SQLite mu zabrání"}
+      task:
+        en: "Session A reads the free seats of OK100 twice in one transaction. Between the reads, session B wants to change them."
+        cs: "Relace A přečte volná místa letu OK100 dvakrát v jedné transakci. Mezi čteními je chce relace B změnit."
+      steps:
+        - session: A
+          sql: BEGIN;
+          note: {en: "T₁ starts", cs: "T₁ začíná"}
+        - session: A
+          sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+          note: {en: "r₁(x) = 80", cs: "r₁(x) = 80"}
+        - session: B
+          sql: UPDATE tx_flight SET free_seats = 70 WHERE flight_no = 'OK100';
+          expect_error: true
+          note: {en: "B must wait: A still holds its shared (read) lock", cs: "B musí čekat: A stále drží sdílený (čtecí) zámek"}
+        - session: A
+          sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+          note: {en: "r₁(x) = 80 again – the read is repeatable", cs: "r₁(x) = 80 znovu – čtení je opakovatelné"}
+        - session: A
+          sql: COMMIT;
+          note: {en: "T₁ ends and releases its lock", cs: "T₁ skončí a uvolní zámek"}
+        - session: B
+          sql: UPDATE tx_flight SET free_seats = 70 WHERE flight_no = 'OK100';
+          note: {en: "now B's change goes through", cs: "teď změna B projde"}
 
   - id: iso-phantom
     doc_check: false
     title: {en: "Phantom: a new row", cs: "Fantom: nový řádek"}
     task:
-      en: "Session A counts the bookings of OK200 twice. In between, session B wants to add a booking."
-      cs: "Relace A dvakrát spočítá rezervace letu OK200. Mezi tím chce relace B přidat rezervaci."
+      en: "Session A counts the bookings of OK200 twice. In between, session B adds a booking. Then the same at REPEATABLE READ."
+      cs: "Relace A dvakrát spočítá rezervace letu OK200. Mezi tím relace B přidá rezervaci. Pak totéž na úrovni REPEATABLE READ."
     steps:
       - session: A
         sql: BEGIN;
-        note: {en: "T₁ starts", cs: "T₁ začíná"}
+        note: {en: "T₁ starts (READ COMMITTED)", cs: "T₁ začíná (READ COMMITTED)"}
       - session: A
         sql: SELECT COUNT(*) AS bookings FROM tx_booking WHERE flight_no = 'OK200';
         note: {en: "2 bookings", cs: "2 rezervace"}
       - session: B
         sql: INSERT INTO tx_booking VALUES (4, 'OK200', 'Dvořák');
-        expect_error: true
-        note: {en: "the new row would be a phantom for A – B has to wait", cs: "nový řádek by byl pro A fantom – B musí čekat"}
+        note: {en: "B inserts and commits (autocommit)", cs: "B vloží a potvrdí (autocommit)"}
       - session: A
         sql: SELECT COUNT(*) AS bookings FROM tx_booking WHERE flight_no = 'OK200';
-        note: {en: "still 2 – no phantom", cs: "stále 2 – žádný fantom"}
+        note: {en: "3 – a **phantom**: a new row has appeared", cs: "3 – **fantom**: objevil se nový řádek"}
       - session: A
         sql: COMMIT;
         note: {en: "T₁ ends", cs: "T₁ končí"}
-    boxes:
-      - type: engine
-        engine: postgres
-        text:
-          en: "PostgreSQL at READ COMMITTED: B inserts at once and after B's COMMIT A counts **3** – a phantom. REPEATABLE READ and SERIALIZABLE in PostgreSQL would show 2 (the snapshot)."
-          cs: "PostgreSQL na úrovni READ COMMITTED: B vloží hned a po jejím COMMIT napočítá A **3** – fantom. REPEATABLE READ i SERIALIZABLE v PostgreSQL by ukázaly 2 (snímek)."
+      - session: A
+        sql: BEGIN ISOLATION LEVEL REPEATABLE READ;
+        note: {en: "the same again at REPEATABLE READ", cs: "totéž znovu na úrovni REPEATABLE READ"}
+      - session: A
+        sql: SELECT COUNT(*) AS bookings FROM tx_booking WHERE flight_no = 'OK200';
+        note: {en: "3", cs: "3"}
+      - session: B
+        sql: INSERT INTO tx_booking VALUES (5, 'OK200', 'Malá');
+        note: {en: "another booking, committed", cs: "další rezervace, potvrzená"}
+      - session: A
+        sql: SELECT COUNT(*) AS bookings FROM tx_booking WHERE flight_no = 'OK200';
+        note: {en: "still 3 – the snapshot; in PostgreSQL REPEATABLE READ prevents phantoms too (the standard does not require it)", cs: "stále 3 – snímek; v PostgreSQL zabrání REPEATABLE READ i fantomům (standard to nevyžaduje)"}
+      - session: A
+        sql: COMMIT;
+        note: {en: "T₁ ends", cs: "T₁ končí"}
+    sqlite:
+      diff:
+        cs: "SQLite je vždy serializovatelné: B nový řádek nevloží, dokud A neskončí (*database is locked*), takže fantom nevznikne. PostgreSQL na výchozí úrovni READ COMMITTED vložení pustí a druhé počítání relace A vrátí 3."
+        en: "SQLite is always serializable: B cannot insert the new row until A ends (*database is locked*), so no phantom appears. PostgreSQL at the default READ COMMITTED lets the insert through and A's second count returns 3."
+      task:
+        en: "Session A counts the bookings of OK200 twice. In between, session B wants to add a booking."
+        cs: "Relace A dvakrát spočítá rezervace letu OK200. Mezi tím chce relace B přidat rezervaci."
+      steps:
+        - session: A
+          sql: BEGIN;
+          note: {en: "T₁ starts", cs: "T₁ začíná"}
+        - session: A
+          sql: SELECT COUNT(*) AS bookings FROM tx_booking WHERE flight_no = 'OK200';
+          note: {en: "2 bookings", cs: "2 rezervace"}
+        - session: B
+          sql: INSERT INTO tx_booking VALUES (4, 'OK200', 'Dvořák');
+          expect_error: true
+          note: {en: "the new row would be a phantom for A – B has to wait", cs: "nový řádek by byl pro A fantom – B musí čekat"}
+        - session: A
+          sql: SELECT COUNT(*) AS bookings FROM tx_booking WHERE flight_no = 'OK200';
+          note: {en: "still 2 – no phantom", cs: "stále 2 – žádný fantom"}
+        - session: A
+          sql: COMMIT;
+          note: {en: "T₁ ends", cs: "T₁ končí"}
 
 exercises:
   - id: iso-quiz-levels

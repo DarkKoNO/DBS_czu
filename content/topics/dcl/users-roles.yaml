@@ -58,6 +58,11 @@ boxes:
     text:
       en: "SQLite has **no users, roles or permissions** – whoever can open the database file can do everything. Access is controlled by the file system. That is why the examples on the DCL pages are not run on this site: the results come from PostgreSQL."
       cs: "SQLite **nemá uživatele, role ani oprávnění** – kdo může otevřít soubor databáze, smí všechno. Přístup řídí souborový systém. Proto se příklady na stránkách DCL na tomto webu nespouštějí: výsledky pocházejí z PostgreSQL."
+  - type: why
+    title: {en: "Why the examples do not run here", cs: "Proč se příklady nespouštějí"}
+    text:
+      en: "On this site you work in PostgreSQL under your own role, which may not create users or roles or change privileges of others – that would break the separation of users (and the examples need the role `postgres` or the right CREATEROLE). That is why the DCL examples only show the commands and the results computed in PostgreSQL. Try them in your own installation of PostgreSQL (psql, pgAdmin)."
+      cs: "Na tomto webu pracuješ v PostgreSQL pod vlastní rolí, která nesmí vytvářet uživatele ani role a měnit práva ostatních – to by narušilo oddělení uživatelů (a příklady potřebují roli `postgres` nebo právo CREATEROLE). Proto příklady DCL jen ukazují příkazy a výsledky spočítané v PostgreSQL. Vyzkoušej si je ve vlastní instalaci PostgreSQL (psql, pgAdmin)."
 
 examples:
   - id: roles-create

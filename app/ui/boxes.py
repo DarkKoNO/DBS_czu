@@ -32,3 +32,21 @@ def render_box(ctx: PageContext, box: Box) -> None:
 def render_boxes(ctx: PageContext, boxes: list[Box]) -> None:
     for b in boxes:
         render_box(ctx, b)
+
+
+def render_sqlite_diff(ctx: PageContext, item) -> None:
+    """Red frame on SQLite: what differs from PostgreSQL (field `sqlite.diff` of an example / exercise).
+
+    On PostgreSQL the frame is not shown; an item that runs only on SQLite gets a neutral note instead."""
+    v = getattr(item, "sqlite", None)
+    if v is None or not v.diff:
+        return
+    body = markdown.render(ctx.tr(v.diff))
+    if ctx.engine.name == "sqlite":
+        ui.html(f'<div class="sqlite-diff" role="note"><div class="sqlite-diff-title">⚠ '
+                f'{html.escape(ctx.t("sqlite_diff.title"))}</div><div class="st-md">{body}</div>'
+                f'<div class="sqlite-diff-why">{html.escape(ctx.t("sqlite_diff.why"))}</div></div>',
+                sanitize=False).classes("w-full")
+    elif item.engines == ["sqlite"]:
+        ui.html(f'<div class="engine-only"><b>{html.escape(ctx.t("sqlite_diff.only_sqlite"))}</b>'
+                f'<div class="st-md">{body}</div></div>', sanitize=False).classes("w-full")

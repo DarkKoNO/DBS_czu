@@ -175,80 +175,152 @@ examples:
     doc_check: false
     title: {en: "Deadlock and its solution by ROLLBACK", cs: "Uváznutí a jeho řešení příkazem ROLLBACK"}
     task:
-      en: "Both sessions first read the free seats of OK100 (and so hold a shared lock), then both want to write. This is the lost-update schedule from the page *Schedules* – the database does not let it happen."
-      cs: "Obě relace nejdřív přečtou volná místa letu OK100 (a tím drží sdílený zámek), pak obě chtějí zapisovat. To je rozvrh se ztrátou aktualizace ze stránky *Rozvrhy* – databáze ho nepřipustí."
+      en: "Session A books seats first on OK100 and then on OK200, session B in the opposite order. Each of them holds the lock of a row the other one needs."
+      cs: "Relace A rezervuje místa nejdřív na letu OK100 a pak na OK200, relace B v opačném pořadí. Každá drží zámek řádku, který potřebuje ta druhá."
     steps:
       - session: A
         sql: BEGIN;
         note: {en: "T₁ starts", cs: "T₁ začíná"}
       - session: A
-        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
-        note: {en: "r₁(x) = 80 – A holds S", cs: "r₁(x) = 80 – A drží S"}
+        sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK100';
+        note: {en: "A holds X on the row OK100", cs: "A drží X na řádku OK100"}
       - session: B
         sql: BEGIN;
         note: {en: "T₂ starts", cs: "T₂ začíná"}
       - session: B
-        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
-        note: {en: "r₂(x) = 80 – B holds S too (S + S is compatible)", cs: "r₂(x) = 80 – B drží také S (S + S je slučitelné)"}
+        sql: UPDATE tx_flight SET free_seats = free_seats - 2 WHERE flight_no = 'OK200';
+        note: {en: "B holds X on the row OK200", cs: "B drží X na řádku OK200"}
       - session: A
-        sql: UPDATE tx_flight SET free_seats = 75 WHERE flight_no = 'OK100';
-        note: {en: "A prepares its write (80 − 5)", cs: "A připraví svůj zápis (80 − 5)"}
-      - session: B
-        sql: UPDATE tx_flight SET free_seats = 84 WHERE flight_no = 'OK100';
+        sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK200';
         expect_error: true
-        note: {en: "B wants to write too – it must wait for A", cs: "B chce také zapisovat – musí čekat na A"}
+        note: {en: "A wants OK200 – it waits for B. After step 6 PostgreSQL finds the cycle and chooses A as the **victim**: *deadlock detected*, A's transaction is cancelled", cs: "A chce OK200 – čeká na B. Po kroku 6 PostgreSQL najde cyklus a zvolí A jako **oběť**: *deadlock detected*, transakce A se zruší"}
+      - session: B
+        sql: UPDATE tx_flight SET free_seats = free_seats - 2 WHERE flight_no = 'OK100';
+        note: {en: "B wants OK100 – it waits for A: **deadlock**. When A is cancelled, its locks are released and B goes on", cs: "B chce OK100 – čeká na A: **uváznutí**. Když se A zruší, uvolní zámky a B pokračuje"}
       - session: A
-        sql: COMMIT;
-        expect_error: true
-        note: {en: "A cannot commit: B still holds its shared lock – **deadlock**", cs: "A nemůže potvrdit: B stále drží svůj sdílený zámek – **uváznutí**"}
-      - session: B
         sql: ROLLBACK;
-        note: {en: "B is the victim: rolled back, its locks are released", cs: "B je oběť: vrátí se a uvolní zámky"}
-      - session: A
-        sql: COMMIT;
-        note: {en: "now A can commit", cs: "teď A potvrdit může"}
+        note: {en: "A ends the cancelled transaction (after an error nothing else is possible)", cs: "A ukončí zrušenou transakci (po chybě nic jiného nejde)"}
       - session: B
-        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
-        note: {en: "75 – B must now repeat its transaction with the new value (75 + 4 = 79)", cs: "75 – B teď musí svou transakci zopakovat s novou hodnotou (75 + 4 = 79)"}
+        sql: COMMIT;
+        note: {en: "B commits both its bookings", cs: "B potvrdí obě své rezervace"}
+      - session: A
+        sql: SELECT flight_no, free_seats FROM tx_flight ORDER BY flight_no;
+        note: {en: "78 and 10: only B's changes are there – A must repeat its whole transaction", cs: "78 a 10: platí jen změny B – A musí celou transakci zopakovat"}
     after:
-      en: "Without locks this schedule would end with 84 (lost update). With locks it ends in a deadlock, one transaction is rolled back and repeated – the final result is 79, as in a serial schedule."
-      cs: "Bez zámků by tento rozvrh skončil 84 (ztráta aktualizace). Se zámky skončí uváznutím, jedna transakce se vrátí a zopakuje – konečný výsledek je 79, jako u sériového rozvrhu."
+      en: "A deadlock arises when transactions lock the same rows in the opposite order. The database finds it by itself and cancels one transaction (the victim); the application must repeat it. Prevention: lock in the same order everywhere, or lock everything at the beginning (next example)."
+      cs: "Uváznutí vzniká, když transakce zamykají stejné řádky v opačném pořadí. Databáze ho sama zjistí a jednu transakci (oběť) zruší; aplikace ji musí zopakovat. Prevence: zamykat všude ve stejném pořadí, nebo zamknout vše na začátku (další příklad)."
     boxes:
-      - type: engine
-        engine: postgres
+      - type: warning
+        title: {en: "Read first, write later: the lost update in PostgreSQL", cs: "Nejdřív číst, pak zapsat: ztráta aktualizace v PostgreSQL"}
         text:
-          en: "In PostgreSQL (row locks, MVCC) step 6 waits, A's COMMIT goes through and B's UPDATE then overwrites the row with 84 – at READ COMMITTED the lost update **happens**, because B computed 84 in the application from its old read. At REPEATABLE READ or SERIALIZABLE B gets *could not serialize access* and must repeat. Safer still: `UPDATE … SET free_seats = free_seats + 4`, or `SELECT … FOR UPDATE` before the computation."
-          cs: "V PostgreSQL (zámky řádků, MVCC) krok 6 čeká, COMMIT relace A projde a UPDATE relace B pak přepíše řádek na 84 – na úrovni READ COMMITTED ztráta aktualizace **nastane**, protože B spočítala 84 v aplikaci ze svého starého čtení. Na REPEATABLE READ nebo SERIALIZABLE dostane B *could not serialize access* a musí to zopakovat. Ještě bezpečnější: `UPDATE … SET free_seats = free_seats + 4`, nebo `SELECT … FOR UPDATE` před výpočtem."
+          en: "If both sessions first read the free seats with a plain `SELECT` and then write a value computed in the application (`SET free_seats = 84`), PostgreSQL at READ COMMITTED **does not** end in a deadlock: B waits for A's COMMIT and then overwrites the row – the lost update **happens**. At REPEATABLE READ or SERIALIZABLE B gets *could not serialize access* and must repeat. Safer: `UPDATE … SET free_seats = free_seats + 4`, or `SELECT … FOR UPDATE` before the computation (next example)."
+          cs: "Když obě relace nejdřív přečtou volná místa obyčejným `SELECT` a pak zapíšou hodnotu spočítanou v aplikaci (`SET free_seats = 84`), PostgreSQL na úrovni READ COMMITTED uváznutím **neskončí**: B počká na COMMIT relace A a pak řádek přepíše – ztráta aktualizace **nastane**. Na REPEATABLE READ nebo SERIALIZABLE dostane B *could not serialize access* a musí to zopakovat. Bezpečněji: `UPDATE … SET free_seats = free_seats + 4`, nebo `SELECT … FOR UPDATE` před výpočtem (další příklad)."
+    sqlite:
+      diff:
+        cs: "SQLite nemá zámky řádků, zamyká celou databázi. Proto tu ukazuje jiné uváznutí: obě relace nejdřív čtou (sdílený zámek S), pak chtějí zapisovat. SQLite nečeká ani uváznutí nehledá – v kroku 6 a 7 hned ohlásí *database is locked* a obětí se stane B, až když sama provede ROLLBACK. V PostgreSQL by tento rozvrh (číst, pak zapsat) uváznutím neskončil, viz rámeček *Nejdřív číst, pak zapsat*."
+        en: "SQLite has no row locks, it locks the whole database. That is why it shows a different deadlock here: both sessions first read (shared lock S) and then want to write. SQLite neither waits nor looks for deadlocks – in steps 6 and 7 it reports *database is locked* at once, and B becomes the victim only when it does ROLLBACK itself. In PostgreSQL this schedule (read, then write) would not end in a deadlock, see the box *Read first, write later*."
+      task:
+        en: "Both sessions first read the free seats of OK100 (and so hold a shared lock), then both want to write. This is the lost-update schedule from the page *Schedules* – the database does not let it happen."
+        cs: "Obě relace nejdřív přečtou volná místa letu OK100 (a tím drží sdílený zámek), pak obě chtějí zapisovat. To je rozvrh se ztrátou aktualizace ze stránky *Rozvrhy* – databáze ho nepřipustí."
+      steps:
+        - session: A
+          sql: BEGIN;
+          note: {en: "T₁ starts", cs: "T₁ začíná"}
+        - session: A
+          sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+          note: {en: "r₁(x) = 80 – A holds S", cs: "r₁(x) = 80 – A drží S"}
+        - session: B
+          sql: BEGIN;
+          note: {en: "T₂ starts", cs: "T₂ začíná"}
+        - session: B
+          sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+          note: {en: "r₂(x) = 80 – B holds S too (S + S is compatible)", cs: "r₂(x) = 80 – B drží také S (S + S je slučitelné)"}
+        - session: A
+          sql: UPDATE tx_flight SET free_seats = 75 WHERE flight_no = 'OK100';
+          note: {en: "A prepares its write (80 − 5)", cs: "A připraví svůj zápis (80 − 5)"}
+        - session: B
+          sql: UPDATE tx_flight SET free_seats = 84 WHERE flight_no = 'OK100';
+          expect_error: true
+          note: {en: "B wants to write too – it must wait for A", cs: "B chce také zapisovat – musí čekat na A"}
+        - session: A
+          sql: COMMIT;
+          expect_error: true
+          note: {en: "A cannot commit: B still holds its shared lock – **deadlock**", cs: "A nemůže potvrdit: B stále drží svůj sdílený zámek – **uváznutí**"}
+        - session: B
+          sql: ROLLBACK;
+          note: {en: "B is the victim: rolled back, its locks are released", cs: "B je oběť: vrátí se a uvolní zámky"}
+        - session: A
+          sql: COMMIT;
+          note: {en: "now A can commit", cs: "teď A potvrdit může"}
+        - session: B
+          sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100';
+          note: {en: "75 – B must now repeat its transaction with the new value (75 + 4 = 79)", cs: "75 – B teď musí svou transakci zopakovat s novou hodnotou (75 + 4 = 79)"}
+      after:
+        en: "Without locks this schedule would end with 84 (lost update). With locks it ends in a deadlock, one transaction is rolled back and repeated – the final result is 79, as in a serial schedule."
+        cs: "Bez zámků by tento rozvrh skončil 84 (ztráta aktualizace). Se zámky skončí uváznutím, jedna transakce se vrátí a zopakuje – konečný výsledek je 79, jako u sériového rozvrhu."
 
   - id: lock-immediate
     doc_check: false
-    title: {en: "Prevention: lock at the beginning", cs: "Prevence: zamknout na začátku"}
+    title: {en: "Prevention: lock at the beginning (SELECT … FOR UPDATE)", cs: "Prevence: zamknout na začátku (SELECT … FOR UPDATE)"}
     task:
-      en: "In SQLite `BEGIN IMMEDIATE` takes the write lock at once. The second transaction waits before it reads anything – no deadlock can arise."
-      cs: "V SQLite vezme `BEGIN IMMEDIATE` zámek pro zápis hned. Druhá transakce čeká dřív, než cokoli přečte – uváznutí nemůže vzniknout."
+      en: "Session A locks the row it is going to change already when it reads it (`SELECT … FOR UPDATE`). B wants the same – it waits before it reads anything, so neither a deadlock nor a lost update can arise."
+      cs: "Relace A zamkne řádek, který bude měnit, už při jeho čtení (`SELECT … FOR UPDATE`). B chce totéž – počká dřív, než cokoli přečte, takže nevznikne uváznutí ani ztráta aktualizace."
     steps:
       - session: A
-        sql: BEGIN IMMEDIATE;
-        note: {en: "A locks for writing in advance (conservative 2PL)", cs: "A zamkne pro zápis předem (konzervativní 2PL)"}
-      - session: B
-        sql: BEGIN IMMEDIATE;
-        expect_error: true
-        note: {en: "B waits at the very beginning – it holds nothing, so nobody waits for it", cs: "B čeká hned na začátku – nic nedrží, takže na ni nikdo nečeká"}
+        sql: BEGIN;
+        note: {en: "T₁ starts", cs: "T₁ začíná"}
       - session: A
-        sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK100';
-        note: {en: "A works undisturbed: 75", cs: "A pracuje bez rušení: 75"}
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100' FOR UPDATE;
+        note: {en: "80 – A reads and locks the row for writing at once (conservative locking)", cs: "80 – A čte a hned zamyká řádek pro zápis (konzervativní zamykání)"}
+      - session: B
+        sql: BEGIN;
+        note: {en: "T₂ starts", cs: "T₂ začíná"}
+      - session: B
+        sql: SELECT free_seats FROM tx_flight WHERE flight_no = 'OK100' FOR UPDATE;
+        note: {en: "B waits at the very beginning – it holds nothing, so nobody waits for it. After A's COMMIT it reads the committed 75", cs: "B čeká hned na začátku – nic nedrží, takže na ni nikdo nečeká. Po COMMIT relace A přečte potvrzených 75"}
+      - session: A
+        sql: UPDATE tx_flight SET free_seats = 75 WHERE flight_no = 'OK100';
+        note: {en: "A works undisturbed: 80 − 5", cs: "A pracuje bez rušení: 80 − 5"}
       - session: A
         sql: COMMIT;
         note: {en: "A ends, releases the lock", cs: "A skončí, uvolní zámek"}
       - session: B
-        sql: BEGIN IMMEDIATE;
-        note: {en: "now B gets the lock", cs: "teď B zámek dostane"}
-      - session: B
-        sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
-        note: {en: "79", cs: "79"}
+        sql: UPDATE tx_flight SET free_seats = 79 WHERE flight_no = 'OK100';
+        note: {en: "75 + 4", cs: "75 + 4"}
       - session: B
         sql: COMMIT;
-        note: {en: "the serial schedule T₁, T₂", cs: "sériový rozvrh T₁, T₂"}
+        note: {en: "the serial schedule T₁, T₂: 79", cs: "sériový rozvrh T₁, T₂: 79"}
+    sqlite:
+      diff:
+        cs: "SQLite neumí `SELECT … FOR UPDATE` ani zámky řádků. Místo toho `BEGIN IMMEDIATE` zamkne pro zápis **celou databázi** hned na začátku transakce. B nečeká, ale hned dostane *database is locked* a musí `BEGIN IMMEDIATE` zopakovat, až A skončí."
+        en: "SQLite has neither `SELECT … FOR UPDATE` nor row locks. Instead, `BEGIN IMMEDIATE` locks the **whole database** for writing right at the beginning of the transaction. B does not wait, it gets *database is locked* at once and has to repeat `BEGIN IMMEDIATE` after A ends."
+      title: {en: "Prevention: lock at the beginning", cs: "Prevence: zamknout na začátku"}
+      task:
+        en: "In SQLite `BEGIN IMMEDIATE` takes the write lock at once. The second transaction waits before it reads anything – no deadlock can arise."
+        cs: "V SQLite vezme `BEGIN IMMEDIATE` zámek pro zápis hned. Druhá transakce čeká dřív, než cokoli přečte – uváznutí nemůže vzniknout."
+      steps:
+        - session: A
+          sql: BEGIN IMMEDIATE;
+          note: {en: "A locks for writing in advance (conservative 2PL)", cs: "A zamkne pro zápis předem (konzervativní 2PL)"}
+        - session: B
+          sql: BEGIN IMMEDIATE;
+          expect_error: true
+          note: {en: "B waits at the very beginning – it holds nothing, so nobody waits for it", cs: "B čeká hned na začátku – nic nedrží, takže na ni nikdo nečeká"}
+        - session: A
+          sql: UPDATE tx_flight SET free_seats = free_seats - 5 WHERE flight_no = 'OK100';
+          note: {en: "A works undisturbed: 75", cs: "A pracuje bez rušení: 75"}
+        - session: A
+          sql: COMMIT;
+          note: {en: "A ends, releases the lock", cs: "A skončí, uvolní zámek"}
+        - session: B
+          sql: BEGIN IMMEDIATE;
+          note: {en: "now B gets the lock", cs: "teď B zámek dostane"}
+        - session: B
+          sql: UPDATE tx_flight SET free_seats = free_seats + 4 WHERE flight_no = 'OK100';
+          note: {en: "79", cs: "79"}
+        - session: B
+          sql: COMMIT;
+          note: {en: "the serial schedule T₁, T₂", cs: "sériový rozvrh T₁, T₂"}
 
 exercises:
   - id: lock-quiz-2pl

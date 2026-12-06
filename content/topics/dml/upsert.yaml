@@ -110,15 +110,14 @@ examples:
     stored_result:
       message: "MERGE 1"
     boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite does not know `MERGE` – use `INSERT … ON CONFLICT`. The message above comes from PostgreSQL (1 row merged)."
-          cs: "SQLite `MERGE` nezná – použij `INSERT … ON CONFLICT`. Hlášení výše pochází z PostgreSQL (1 sloučený řádek)."
       - type: oracle
         text:
           en: "Oracle has no `ON CONFLICT`; use `MERGE`. In Oracle the source is usually written as `USING (SELECT 105 AS customer_n, … FROM dual) n`."
           cs: "Oracle `ON CONFLICT` nemá; použij `MERGE`. V Oracle se zdroj obvykle píše jako `USING (SELECT 105 AS customer_n, … FROM dual) n`."
+    sqlite:
+      diff:
+        en: "SQLite does not know `MERGE` – use `INSERT … ON CONFLICT`. The message above comes from PostgreSQL (1 row merged)."
+        cs: "SQLite `MERGE` nezná – použij `INSERT … ON CONFLICT`. Hlášení výše pochází z PostgreSQL (1 sloučený řádek)."
 
 exercises:
   - id: upsert-ex-1

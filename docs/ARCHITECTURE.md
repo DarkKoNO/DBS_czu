@@ -207,6 +207,11 @@ Engine nikdy nesahá mimo tato schémata.
   (`_replace_schema`); schémata ze starší verze se roli předají při prvním použití (`_hand_over`);
 - timeout: `statement_timeout` plus hlídač na straně klienta (`_Watchdog`, `cancel_safe` po timeout + 2 s),
   protože uživatel si `statement_timeout` může změnit;
+- živá relace (konzole A/B, scénáře): `lock_timeout` 30 s (`LOCK_WAIT_MS`), `statement_timeout` aspoň 32 s;
+  hlídač se při vypršení zeptá `pg_stat_activity` (`wait_event_type = 'Lock'`) a relaci, která čeká na zámek,
+  nechá čekat dál (nejdéle `LOCK_WAIT_MS`). Uváznutí ukončí PostgreSQL sám (`deadlock detected`);
+- po nahrání ukázkových dat a po obnovení dat běží `ANALYZE` schématu, aby plány `EXPLAIN` v příkladech byly
+  stejné při každém běhu;
 - výuková DB: každý běh končí ROLLBACK; příkaz, který transakci ukončí (COMMIT i schovaný za komentářem, ABORT),
   skončí chybou (`skip_leading_comments`, kontrola stavu transakce);
 - administrátor DB musí být superuser, nebo mít CREATEROLE (PG16+: `GRANT role TO CURRENT_USER WITH SET TRUE`).
@@ -271,7 +276,19 @@ vyžaduje nulový počet chyb. Formát popisuje `docs/CONTENT.md` (a `SPEC.md`, 
 
 **Příklady:** `tables.py` spočítá výsledky nad výukovou databází (cache) a aplikuje pravidla
 `highlight.py`. Podmínky pravidel vyhodnocuje databáze (`SELECT *, (podmínka) AS _hl FROM (…)`), nikdy
-Python z obsahu.
+Python z obsahu. Výjimka: `cells.contains` (prostý text, ne kód) porovnává Python – pro výstup `EXPLAIN`.
+
+**Rozdíl PostgreSQL × SQLite:** `Example.for_engine(name)` / `Exercise.for_engine(name)` vrátí položku tak,
+jak běží na daném enginu (na SQLite nahradí pole z bloku `sqlite:`). Volá se na jednom místě v každé cestě:
+`tables.prepare_topic`, `checker.check`, karty příkladu a cvičení, procvičování. Červený rámeček kreslí
+`ui/boxes.render_sqlite_diff`.
+
+**Scénáře dvou relací** (`tables.run_scenario`): čerstvá kopie dat (`_scenario`), dvě živé relace, každý krok
+běží ve vlákně (`ThreadPoolExecutor`, 2 vlákna). Krok, který do 0,5 s neskončí, čeká na zámek: scénář pokračuje
+druhou relací a po každém dalším kroku (0,4 s) zkontroluje, zda čekající krok skončil (`waited_until` = po kterém
+kroku). Další příkaz zablokované relace počká, až její předchozí krok skončí (nejdéle 30 s). Na SQLite krok
+skončí po 0,3 s chybou *database is locked* (dřív, než ho scénář označí jako čekající). Výsledek je v cache
+podle enginu a kroků; běh scénářů je serializovaný zámkem.
 
 **Cvičení:** `checker.py` spustí řešení studenta i referenční řešení se zapnutým rollbackem a porovná
 počet sloupců a hodnoty (čísla normalizovaně, názvy sloupců ne). Pořadí řádků porovnává jen u

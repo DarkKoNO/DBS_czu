@@ -170,16 +170,15 @@ examples:
     stored_result:
       message: "ALTER TABLE"
     boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite cannot add a constraint to an existing table (`ALTER TABLE … ADD CONSTRAINT`). Deferrable foreign keys must be written directly in `CREATE TABLE`: `REFERENCES movie DEFERRABLE INITIALLY DEFERRED`."
-          cs: "SQLite neumí přidat omezení do existující tabulky (`ALTER TABLE … ADD CONSTRAINT`). Odložitelné cizí klíče se musí zapsat přímo v `CREATE TABLE`: `REFERENCES movie DEFERRABLE INITIALLY DEFERRED`."
       - type: oracle
         title: {en: "Temporarily turning constraints off", cs: "Dočasné vypnutí omezení"}
         text:
           en: "Oracle can disable a constraint and enable it again: `ALTER TABLE copy DISABLE CONSTRAINT copy_movie_fk;` … `ENABLE CONSTRAINT copy_movie_fk;` (optionally `ENABLE NOVALIDATE` – do not check the existing rows). PostgreSQL has no DISABLE CONSTRAINT; drop the constraint and add it again, or use deferred constraints."
           cs: "Oracle umí omezení vypnout a znovu zapnout: `ALTER TABLE copy DISABLE CONSTRAINT copy_movie_fk;` … `ENABLE CONSTRAINT copy_movie_fk;` (případně `ENABLE NOVALIDATE` – nekontrolovat existující řádky). PostgreSQL DISABLE CONSTRAINT nemá; omezení odstraň a znovu přidej, nebo použij odložená omezení."
+    sqlite:
+      diff:
+        en: "SQLite cannot add a constraint to an existing table (`ALTER TABLE … ADD CONSTRAINT`). Deferrable foreign keys must be written directly in `CREATE TABLE`: `REFERENCES movie DEFERRABLE INITIALLY DEFERRED`."
+        cs: "SQLite neumí přidat omezení do existující tabulky (`ALTER TABLE … ADD CONSTRAINT`). Odložitelné cizí klíče se musí zapsat přímo v `CREATE TABLE`: `REFERENCES movie DEFERRABLE INITIALLY DEFERRED`."
 
 exercises:
   - id: constraints-ex-1

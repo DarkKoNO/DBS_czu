@@ -43,19 +43,31 @@ examples:
     doc_check: false
     title: {en: "How does the database search? Without an index", cs: "Jak databáze hledá? Bez indexu"}
     intro:
-      en: "`EXPLAIN` shows the **plan** – how the database is going to run the query, without running it. SQLite writes `EXPLAIN QUERY PLAN`, PostgreSQL and Oracle `EXPLAIN` (with a different output)."
-      cs: "`EXPLAIN` ukáže **plán** – jak databáze dotaz provede, aniž by ho spustila. SQLite píše `EXPLAIN QUERY PLAN`, PostgreSQL a Oracle `EXPLAIN` (s jiným výstupem)."
+      en: "`EXPLAIN` shows the **plan** – how the database is going to run the query, without running it. The option `(COSTS OFF)` hides the optimizer's estimates of the cost. SQLite writes `EXPLAIN QUERY PLAN`, Oracle `EXPLAIN PLAN FOR` (each with a different output)."
+      cs: "`EXPLAIN` ukáže **plán** – jak databáze dotaz provede, aniž by ho spustila. Volba `(COSTS OFF)` skryje odhady ceny od optimalizátoru. SQLite píše `EXPLAIN QUERY PLAN`, Oracle `EXPLAIN PLAN FOR` (každý s jiným výstupem)."
     task: {en: "The plan of a search by director, without an index.", cs: "Plán hledání podle režiséra, bez indexu."}
     sql: |
-      EXPLAIN QUERY PLAN
+      EXPLAIN (COSTS OFF)
       SELECT * FROM movie WHERE director = 'Frič M.';
-    engines: [sqlite]
     result:
       highlight:
-        - {cells: {column: detail, color: red}}
+        - {cells: {column: "QUERY PLAN", contains: "Seq Scan", color: red}}
       legend:
-        en: "Red: `SCAN` – the whole table is read row by row."
-        cs: "Červeně: `SCAN` – celá tabulka se čte řádek po řádku."
+        en: "Red: `Seq Scan` – the whole table is read row by row (sequentially); `Filter` is the condition checked on every row."
+        cs: "Červeně: `Seq Scan` – celá tabulka se čte řádek po řádku (sekvenčně); `Filter` je podmínka kontrolovaná u každého řádku."
+    sqlite:
+      diff:
+        cs: "SQLite má místo `EXPLAIN` příkaz `EXPLAIN QUERY PLAN` s jiným výstupem (sloupec `detail`): `SCAN movie` = celá tabulka se čte řádek po řádku. Samotné `EXPLAIN` v SQLite vypíše instrukce jeho virtuálního stroje."
+        en: "Instead of `EXPLAIN` SQLite has `EXPLAIN QUERY PLAN` with a different output (column `detail`): `SCAN movie` = the whole table is read row by row. A plain `EXPLAIN` in SQLite lists the instructions of its virtual machine."
+      sql: |
+        EXPLAIN QUERY PLAN
+        SELECT * FROM movie WHERE director = 'Frič M.';
+      result:
+        highlight:
+          - {cells: {column: detail, color: red}}
+        legend:
+          en: "Red: `SCAN` – the whole table is read row by row."
+          cs: "Červeně: `SCAN` – celá tabulka se čte řádek po řádku."
 
   - id: index-search
     doc_check: false
@@ -64,37 +76,37 @@ examples:
     sql: |
       CREATE INDEX movie_director_ix ON movie (director);
 
-      EXPLAIN QUERY PLAN
+      SET enable_seqscan = off;   -- only for this demonstration, see below
+
+      EXPLAIN (COSTS OFF)
       SELECT * FROM movie WHERE director = 'Frič M.';
-    engines: [sqlite]
     result:
       highlight:
-        - {cells: {column: detail, color: green}}
+        - {cells: {column: "QUERY PLAN", contains: "Index Scan", color: green}}
       legend:
-        en: "Green: `SEARCH … USING INDEX` – the database finds the rows through the index."
-        cs: "Zeleně: `SEARCH … USING INDEX` – databáze najde řádky pomocí indexu."
+        en: "Green: `Index Scan using movie_director_ix` – the database finds the rows through the index; `Index Cond` is the condition answered by the index."
+        cs: "Zeleně: `Index Scan using movie_director_ix` – databáze najde řádky pomocí indexu; `Index Cond` je podmínka, kterou zodpoví index."
     after:
-      en: "With our 10 movies the difference cannot be measured. With millions of rows it is the difference between seconds and milliseconds. PostgreSQL may even ignore the index on a tiny table – reading 10 rows is faster than using the index."
-      cs: "U našich 10 filmů rozdíl nezměříš. U milionů řádků je to rozdíl mezi sekundami a milisekundami. PostgreSQL může u malé tabulky index dokonce ignorovat – přečíst 10 řádků je rychlejší než použít index."
+      en: "With our 10 movies PostgreSQL would **not** use the index by itself – reading 10 rows is cheaper than going through the index; the optimizer decides by the estimated cost. `SET enable_seqscan = off` \"forbids\" the sequential scan, so that we can see the plan with the index (only for a demonstration – do not do it in practice). With millions of rows it uses the index by itself: the difference between seconds and milliseconds. Without `(COSTS OFF)` PostgreSQL also shows the optimizer's estimates (`cost`, `rows`)."
+      cs: "U našich 10 filmů by PostgreSQL index sám **nepoužil** – přečíst 10 řádků je levnější než jít přes index; optimalizátor rozhoduje podle odhadu ceny. `SET enable_seqscan = off` mu sekvenční čtení „zakáže“, abychom viděli plán s indexem (jen pro ukázku – v praxi to nedělej). U milionů řádků index použije sám: rozdíl mezi sekundami a milisekundami. Bez `(COSTS OFF)` ukáže PostgreSQL i odhady optimalizátoru (`cost`, `rows`)."
+    sqlite:
+      diff:
+        cs: "SQLite index použije i u malé tabulky, `SET enable_seqscan` nezná a plán čte příkazem `EXPLAIN QUERY PLAN`: `SEARCH movie USING INDEX movie_director_ix (director=?)`."
+        en: "SQLite uses the index even with a small table, does not know `SET enable_seqscan` and reads the plan with `EXPLAIN QUERY PLAN`: `SEARCH movie USING INDEX movie_director_ix (director=?)`."
+      sql: |
+        CREATE INDEX movie_director_ix ON movie (director);
 
-  - id: index-explain-pg
-    doc_check: false
-    title: {en: "EXPLAIN in PostgreSQL", cs: "EXPLAIN v PostgreSQL"}
-    task: {en: "The same plan in PostgreSQL on a big table.", cs: "Stejný plán v PostgreSQL nad velkou tabulkou."}
-    sql: |
-      EXPLAIN
-      SELECT * FROM movie WHERE director = 'Frič M.';
-    engines: [postgres]
-    stored_result:
-      columns: ["QUERY PLAN"]
-      rows:
-        - ["Index Scan using movie_director_ix on movie  (cost=0.42..8.44 rows=1 width=40)"]
-        - ["  Index Cond: ((director)::text = 'Frič M.'::text)"]
-    boxes:
-      - type: tip
-        text:
-          en: "An illustrative output of PostgreSQL for a large table with the index `movie_director_ix`; without the index it would show `Seq Scan on movie`. The numbers (cost, rows) are the optimizer's estimates."
-          cs: "Ilustrativní výstup PostgreSQL pro velkou tabulku s indexem `movie_director_ix`; bez indexu by ukázal `Seq Scan on movie`. Čísla (cost, rows) jsou odhady optimalizátoru."
+        EXPLAIN QUERY PLAN
+        SELECT * FROM movie WHERE director = 'Frič M.';
+      result:
+        highlight:
+          - {cells: {column: detail, color: green}}
+        legend:
+          en: "Green: `SEARCH … USING INDEX` – the database finds the rows through the index."
+          cs: "Zeleně: `SEARCH … USING INDEX` – databáze najde řádky pomocí indexu."
+      after:
+        en: "With our 10 movies the difference cannot be measured. With millions of rows it is the difference between seconds and milliseconds."
+        cs: "U našich 10 filmů rozdíl nezměříš. U milionů řádků je to rozdíl mezi sekundami a milisekundami."
 
   - id: index-unique
     doc_check: false
@@ -121,25 +133,41 @@ examples:
     sql: |
       CREATE INDEX rental_customer_date_ix ON rental (customer_n, date_r);
 
-      EXPLAIN QUERY PLAN
+      SET enable_seqscan = off;   -- as in the example above
+
+      EXPLAIN (COSTS OFF)
       SELECT * FROM rental WHERE customer_n = 102 ORDER BY date_r;
-    engines: [sqlite]
     after:
-      en: "The index helps both the condition on `customer_n` and the sorting by `date_r` (no extra sort step is needed). For `WHERE date_r = …` alone it would not help – `date_r` is the second column."
-      cs: "Index pomůže jak podmínce na `customer_n`, tak řazení podle `date_r` (není potřeba další krok řazení). Pro samotné `WHERE date_r = …` by nepomohl – `date_r` je druhý sloupec."
+      en: "The plan has no `Sort` step: the index helps both the condition on `customer_n` and the sorting by `date_r` – the rows come out of the index already sorted. For `WHERE date_r = …` alone it would help much less – `date_r` is the second column."
+      cs: "Plán nemá krok `Sort`: index pomůže jak podmínce na `customer_n`, tak řazení podle `date_r` – řádky z indexu vycházejí už seřazené. Samotnému `WHERE date_r = …` by pomohl mnohem méně – `date_r` je druhý sloupec."
+    sqlite:
+      diff:
+        cs: "V SQLite se plán čte příkazem `EXPLAIN QUERY PLAN` a `SET enable_seqscan` neexistuje: `SEARCH rental USING INDEX rental_customer_date_ix (customer_n=?)` – bez kroku `USE TEMP B-TREE FOR ORDER BY`."
+        en: "In SQLite the plan is read with `EXPLAIN QUERY PLAN` and `SET enable_seqscan` does not exist: `SEARCH rental USING INDEX rental_customer_date_ix (customer_n=?)` – without a step `USE TEMP B-TREE FOR ORDER BY`."
+      sql: |
+        CREATE INDEX rental_customer_date_ix ON rental (customer_n, date_r);
+
+        EXPLAIN QUERY PLAN
+        SELECT * FROM rental WHERE customer_n = 102 ORDER BY date_r;
 
 exercises:
   - id: indexes-ex-1
     doc_check: false
-    engines: [sqlite]
     task:
       en: "Create an index rental_customer_ix on the column customer_n of the table rental (a foreign key used in joins)."
       cs: "Vytvoř index rental_customer_ix na sloupci customer_n tabulky rental (cizí klíč používaný ve spojeních)."
     solution: |
       CREATE INDEX rental_customer_ix ON rental (customer_n);
     check_query: |
-      SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name = 'rental_customer_ix';
+      SELECT indexname, tablename FROM pg_indexes
+      WHERE schemaname = current_schema() AND indexname = 'rental_customer_ix';
     hint: {en: "`CREATE INDEX name ON table (column);`", cs: "`CREATE INDEX název ON tabulka (sloupec);`"}
     note:
-      en: "The check looks into the SQLite system catalog `sqlite_master` (see *System catalog*)."
-      cs: "Kontrola se dívá do systémového katalogu SQLite `sqlite_master` (viz *Systémový katalog*)."
+      en: "The check looks into the system catalog of PostgreSQL – the view `pg_indexes` (see *System catalog*)."
+      cs: "Kontrola se dívá do systémového katalogu PostgreSQL – pohledu `pg_indexes` (viz *Systémový katalog*)."
+    sqlite:
+      diff:
+        cs: "V SQLite se kontrola dívá do katalogu `sqlite_master` (`type = 'index'`)."
+        en: "In SQLite the check looks into the catalog `sqlite_master` (`type = 'index'`)."
+      check_query: |
+        SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name = 'rental_customer_ix';

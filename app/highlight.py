@@ -4,6 +4,7 @@ A rule is a small dict in YAML, e.g.
     {rows: "year < 1940", color: green, else: removed}
     {groups: [director, year], only_duplicates: true}
     {cells: {column: salary_eur, where: "salary > 30000", color: yellow}}
+    {cells: {column: "QUERY PLAN", contains: "Seq Scan", color: red}}   (plain text, e.g. for EXPLAIN)
 SQL conditions are evaluated by the database, never by Python code from the content.
 """
 from __future__ import annotations
@@ -166,6 +167,11 @@ def _cells_validate(rule: dict, errors: list[str]) -> None:
         return
     if c.get("color") is not None and color_key(c["color"]) is None:
         errors.append(f"unknown colour {c['color']!r}")
+    has = c.get("contains")
+    if has is not None and not (isinstance(has, str) or (isinstance(has, list) and all(isinstance(x, str) for x in has))):
+        errors.append("highlight cells 'contains' must be a text or a list of texts")
+    if has is not None and c.get("where"):
+        errors.append("highlight cells: use either 'where' or 'contains'")
 
 
 def _cells_conditions(rule: dict) -> list[str]:
@@ -179,12 +185,15 @@ def _cells_apply(rule: dict, ctx: TableContext, st: Styling) -> None:
     color = color_key(spec.get("color", "yellow"))
     where = spec.get("where")
     flags = ctx.flags[where] if where else [True] * len(ctx.rows)
+    has = spec.get("contains")
+    has = [has] if isinstance(has, str) else has
     for col in cols:
         if col not in ctx.columns:
             raise ValueError(f"highlight cells: column {col!r} not in the result")
         j = ctx.columns.index(col)
         for i, ok in enumerate(flags):
-            if ok:
+            # contains: plain text matched in Python (EXPLAIN output cannot be wrapped in a subquery)
+            if ok and (not has or any(h in (format_value(ctx.rows[i][j]) or "") for h in has)):
                 st.cells[(i, j)] = color
 
 

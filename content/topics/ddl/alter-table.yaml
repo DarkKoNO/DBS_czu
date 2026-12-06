@@ -111,12 +111,10 @@ examples:
     engines: [postgres]
     stored_result:
       message: "ALTER TABLE"
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite does not support these two commands. A unique rule can be added with a unique index instead: `CREATE UNIQUE INDEX cinema_address_ux ON cinema (address);` (see *CREATE INDEX*)."
-          cs: "SQLite tyto dva příkazy nepodporuje. Pravidlo jedinečnosti lze místo toho přidat unikátním indexem: `CREATE UNIQUE INDEX cinema_address_ux ON cinema (address);` (viz *CREATE INDEX*)."
+    sqlite:
+      diff:
+        en: "SQLite does not support these two commands. A unique rule can be added with a unique index instead: `CREATE UNIQUE INDEX cinema_address_ux ON cinema (address);` (see *CREATE INDEX*)."
+        cs: "SQLite tyto dva příkazy nepodporuje. Pravidlo jedinečnosti lze místo toho přidat unikátním indexem: `CREATE UNIQUE INDEX cinema_address_ux ON cinema (address);` (viz *CREATE INDEX*)."
 
 exercises:
   - id: alter-table-ex-1

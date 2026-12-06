@@ -75,6 +75,11 @@ boxes:
     text:
       en: "SQLite has no users or privileges, so this scenario cannot be run on this site. All results come from PostgreSQL – exactly as in the study material."
       cs: "SQLite nemá uživatele ani oprávnění, proto tento scénář na tomto webu spustit nejde. Všechny výsledky pocházejí z PostgreSQL – přesně jako ve studijním materiálu."
+  - type: why
+    title: {en: "Why the examples do not run here", cs: "Proč se příklady nespouštějí"}
+    text:
+      en: "On this site you work in PostgreSQL under your own role, which may not create users or roles or change privileges of others – that would break the separation of users (and the examples need the role `postgres` or the right CREATEROLE). That is why the DCL examples only show the commands and the results computed in PostgreSQL. Try them in your own installation of PostgreSQL (psql, pgAdmin)."
+      cs: "Na tomto webu pracuješ v PostgreSQL pod vlastní rolí, která nesmí vytvářet uživatele ani role a měnit práva ostatních – to by narušilo oddělení uživatelů (a příklady potřebují roli `postgres` nebo právo CREATEROLE). Proto příklady DCL jen ukazují příkazy a výsledky spočítané v PostgreSQL. Vyzkoušej si je ve vlastní instalaci PostgreSQL (psql, pgAdmin)."
 
 examples:
   - id: setup-database

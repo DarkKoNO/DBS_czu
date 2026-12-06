@@ -15,8 +15,8 @@ from .. import highlight
 from . import diagram, relschema
 from .markdown import render as render_markdown
 from ..db.engine import DATASETS, SAMPLE_TABLES
-from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, QuizOption, Section, Step,
-                    StoredResult, TableSpec, Text, Topic, Variant)
+from .model import (Box, Content, Example, Exercise, Group, MenuItem, Overview, QuizOption, Section, SqliteVariant,
+                    Step, StoredResult, TableSpec, Text, Topic, Variant)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONTENT_DIR = ROOT / "content"
@@ -120,6 +120,37 @@ def _stored(value: Any, field: str, errors: list[str]) -> StoredResult | None:
                         value.get("error"), value.get("message"))
 
 
+SQLITE_KEYS = {"example": {"diff", "title", "task", "intro", "after", "sql", "result", "steps"},
+               "exercise": {"diff", "task", "solution", "check_query", "hint", "note"}}
+
+
+def _sqlite(value: Any, where: str, errors: list[str], kind: str) -> SqliteVariant | None:
+    """The `sqlite:` block: what differs on SQLite (required text `diff`, cs + en) and the SQLite version."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        errors.append(f"{where} must be a mapping {{diff: {{cs, en}}, …}}")
+        return None
+    for key in sorted(set(value) - SQLITE_KEYS[kind]):
+        errors.append(f"{where}: unknown field '{key}' (known: {', '.join(sorted(SQLITE_KEYS[kind]))})")
+    diff = _visible(_text(value.get("diff"), f"{where}.diff", errors, required=True), f"{where}.diff", errors)
+    if diff is not None and not {"cs", "en"} <= set(diff):
+        errors.append(f"field '{where}.diff' needs both cs: and en:")
+    for key in ("sql", "solution", "check_query"):
+        if key in value and not isinstance(value[key], str):
+            errors.append(f"{where}.{key} must be text (SQL)")
+    txt = {k: _visible(_text(value.get(k), f"{where}.{k}", errors), f"{where}.{k}", errors)
+           for k in ("title", "task", "intro", "after", "hint", "note")}
+    return SqliteVariant(
+        diff=diff or {}, **txt,
+        sql=value.get("sql") if isinstance(value.get("sql"), str) else None,
+        result=_table_spec(value.get("result"), f"{where}.result", errors, need_sql=False),
+        steps=_steps(value.get("steps"), f"{where}.steps", errors),
+        solution=value.get("solution") if isinstance(value.get("solution"), str) else None,
+        check_query=value.get("check_query") if isinstance(value.get("check_query"), str) else None,
+    )
+
+
 def _example(d: Any, where: str, errors: list[str], language: str = "sql") -> Example | None:
     if not isinstance(d, dict):
         errors.append(f"{where} must be a mapping")
@@ -163,13 +194,29 @@ def _example(d: Any, where: str, errors: list[str], language: str = "sql") -> Ex
         show_steps=bool(d.get("show_steps", True)),
         variants=_variants(d.get("variants"), f"{w}.variants", errors),
         rows=d.get("rows") if isinstance(d.get("rows"), int) else None,
+        sqlite=_sqlite(d.get("sqlite"), f"{w}.sqlite", errors, "example"),
     )
     if ex.variants and ex.language != "ra":
         errors.append(f"{w}: variants are only for relational algebra examples")
+    replaced = ex.sqlite is not None and ex.sqlite.replaces
     if (ex.engines is not None and "sqlite" not in ex.engines and ex.stored_result is None
-            and not ex.steps and ex.show_result):
-        errors.append(f"{w}: examples limited to {ex.engines} need 'stored_result' for SQLite")
+            and not ex.steps and ex.show_result and not replaced):
+        errors.append(f"{w}: examples limited to {ex.engines} need 'stored_result' (or 'sqlite.sql') for SQLite")
+    _check_sqlite(ex, w, errors)
+    if ex.sqlite is not None and ex.sqlite.steps and not ex.steps:
+        errors.append(f"{w}: sqlite.steps only for a scenario (an example with steps)")
+    if ex.sqlite is not None and ex.sqlite.sql and ex.steps:
+        errors.append(f"{w}: a scenario uses sqlite.steps, not sqlite.sql")
     return ex
+
+
+def _check_sqlite(item: Any, w: str, errors: list[str]) -> None:
+    """PostgreSQL is the main database: whatever runs only on one engine must say what differs on SQLite."""
+    if item.engines in (["postgres"], ["sqlite"]) and item.sqlite is None:
+        errors.append(f"{w}: limited to {item.engines} – describe the difference in 'sqlite: {{diff: …}}'")
+    if item.sqlite is not None and item.sqlite.replaces and item.engines not in (None, ["postgres"]):
+        errors.append(f"{w}: an own SQLite version (sqlite.sql / steps / solution) needs engines: [postgres] "
+                      f"or no engines")
 
 
 def _variants(value: Any, where: str, errors: list[str]) -> list[Variant]:
@@ -219,7 +266,7 @@ def _exercise(d: Any, where: str, errors: list[str], language: str = "sql") -> E
     check = d.get("check", "unordered")
     if check not in ("ordered", "unordered"):
         errors.append(f"{w}: check must be 'ordered' or 'unordered'")
-    return Exercise(
+    ex = Exercise(
         id=str(d["id"]),
         task=_text(d.get("task"), f"{w}.task", errors, required=True) or {},
         solution=d["solution"],
@@ -230,7 +277,10 @@ def _exercise(d: Any, where: str, errors: list[str], language: str = "sql") -> E
         engines=_engines(d.get("engines"), f"{w}.engines", errors),
         doc_check=bool(d.get("doc_check", True)),
         language=d.get("language", language) if d.get("language", language) in LANGUAGES else "sql",
+        sqlite=_sqlite(d.get("sqlite"), f"{w}.sqlite", errors, "exercise"),
     )
+    _check_sqlite(ex, w, errors)
+    return ex
 
 
 QUIZ_KEYS = {"id", "type", "question", "options", "explanation", "multiple", "shuffle", "hint"}

@@ -109,6 +109,20 @@ body.body--dark .rt-legend { color: #bbb; }
 .box-idea { border-color: #1F4E79; background: #F2F2F2; } .box-idea .box-title { color: #1F4E79; }
 .box-engine { border-color: #00838F; background: #E0F4F5; } .box-engine .box-title { color: #00838F; }
 body.body--dark .box { background: #262a30; }
+.tx-waited { font-size: .85em; color: #B26A00; margin-bottom: .15em; }
+body.body--dark .tx-waited { color: #ffb74d; }
+/* an example / exercise behaves differently on SQLite than on PostgreSQL (shown only on SQLite) */
+.sqlite-diff { border: 2px solid #C62828; background: #FDECEC; border-radius: 6px; padding: .45em .8em; margin: .3em 0 .4em; }
+.sqlite-diff-title { font-weight: 700; font-size: .8em; letter-spacing: .05em; color: #C62828; text-transform: uppercase;
+  margin-bottom: .15em; }
+.sqlite-diff .st-md p:first-child { margin-top: 0; } .sqlite-diff .st-md p:last-child { margin-bottom: 0; }
+.sqlite-diff-why { font-size: .85em; color: #8E1B1B; margin-top: .3em; }
+body.body--dark .sqlite-diff { background: #3a1f22; border-color: #ef5350; }
+body.body--dark .sqlite-diff-title { color: #ff8a80; } body.body--dark .sqlite-diff-why { color: #ffb4ab; }
+/* the example runs only on SQLite: on PostgreSQL the text says why (neutral) */
+.engine-only { border-left: 4px solid #7E57C2; background: #F3EEFA; padding: .35em .8em; margin: .3em 0; border-radius: 3px;
+  font-size: .92em; }
+body.body--dark .engine-only { background: #2a2433; border-color: #b39ddb; }
 
 /* overview: what / why / when */
 .overview { border: 1px solid #c9d9ea; background: #F5F9FD; border-radius: 6px; padding: .6em 1em; margin: .6em 0 .4em; }

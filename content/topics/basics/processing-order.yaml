@@ -58,12 +58,10 @@ examples:
     engines: [postgres]
     stored_result:
       error: 'ERROR: column "salary_eur" does not exist'
-    boxes:
-      - type: engine
-        engine: sqlite
-        text:
-          en: "SQLite is not strict here: it accepts an alias in WHERE (a non-standard extension). PostgreSQL and Oracle report the error shown above – do not rely on this in the exam."
-          cs: "SQLite tady není přísné: alias ve WHERE přijme (nestandardní rozšíření). PostgreSQL i Oracle hlásí chybu uvedenou výše – u zkoušky na to nespoléhej."
+    sqlite:
+      diff:
+        en: "SQLite is not strict here: it accepts an alias in WHERE (a non-standard extension). PostgreSQL and Oracle report the error shown above – do not rely on this in the exam."
+        cs: "SQLite tady není přísné: alias ve WHERE přijme (nestandardní rozšíření). PostgreSQL i Oracle hlásí chybu uvedenou výše – u zkoušky na to nespoléhej."
   - id: processing-order-alias-ok
     doc_check: false
     task:

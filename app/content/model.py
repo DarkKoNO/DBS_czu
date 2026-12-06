@@ -74,6 +74,46 @@ class Variant:
 
 
 @dataclass
+class SqliteVariant:
+    """How an example / exercise differs on SQLite (PostgreSQL is the main database).
+
+    `diff` is shown in a red frame when the application runs on SQLite; the other fields replace the
+    PostgreSQL version there (e.g. EXPLAIN QUERY PLAN instead of EXPLAIN)."""
+    diff: Text
+    title: Text | None = None
+    task: Text | None = None
+    intro: Text | None = None
+    after: Text | None = None
+    sql: str | None = None             # example: SQL run on SQLite instead of `sql`
+    result: TableSpec | None = None    # example: result table (highlight) for the SQLite SQL
+    steps: list[Step] = field(default_factory=list)   # scenario: steps on SQLite
+    solution: str | None = None        # exercise: reference solution on SQLite
+    check_query: str | None = None     # exercise: check query on SQLite
+    hint: Text | None = None
+    note: Text | None = None
+
+    @property
+    def replaces(self) -> bool:
+        """True when SQLite runs its own version (then the example is runnable there)."""
+        return bool(self.sql or self.steps or self.solution)
+
+
+def _for_sqlite(item: Any, fields: tuple[str, ...]) -> Any:
+    from dataclasses import replace
+    v: SqliteVariant | None = item.sqlite
+    if v is None:
+        return item
+    changes = {f: getattr(v, f) for f in fields if getattr(v, f)}
+    if v.sql and "result" in fields and v.result is None:
+        changes["result"] = TableSpec()          # the highlight of the PostgreSQL output does not fit
+    if v.replaces:
+        changes["doc_check"] = False
+        if item.engines == ["postgres"]:
+            changes["engines"] = None
+    return replace(item, **changes)
+
+
+@dataclass
 class Example:
     id: str
     task: Text
@@ -95,6 +135,13 @@ class Example:
     show_steps: bool = True            # RA: show the table of every step 'X := …'
     variants: list[Variant] = field(default_factory=list)   # RA: equivalent expressions (one command …)
     rows: int | None = None            # expected number of result rows (checked in the tests)
+    sqlite: SqliteVariant | None = None   # how it differs on SQLite (red frame + SQLite version)
+
+    def for_engine(self, engine: str) -> "Example":
+        """The example as it runs on the engine (SQLite gets its own SQL / steps / texts if given)."""
+        if engine != "sqlite":
+            return self
+        return _for_sqlite(self, ("title", "task", "intro", "after", "sql", "result", "steps"))
 
 
 @dataclass
@@ -121,6 +168,12 @@ class Exercise:
     explanation: Text | None = None    # quiz: explanation of the whole question, shown after the check
     multiple: bool = False             # quiz: check boxes (choose all correct) instead of radio buttons
     shuffle: bool = True               # quiz: show the options in random order
+    sqlite: SqliteVariant | None = None
+
+    def for_engine(self, engine: str) -> "Exercise":
+        if engine != "sqlite":
+            return self
+        return _for_sqlite(self, ("task", "solution", "check_query", "hint", "note"))
 
     @property
     def is_quiz(self) -> bool:

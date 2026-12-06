@@ -3,6 +3,16 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.0 – 6 Dec 2026
+
+- **Examples are for PostgreSQL:** query plans show PostgreSQL `EXPLAIN` (highlighted Index Scan), the physical row
+  address is `ctid`, the system catalog is read through `information_schema` and `pg_indexes`.
+- **Transactions as in PostgreSQL:** in the timeline and in the A/B console a command really **waits for the lock**
+  of the other session and finishes after its COMMIT. New demos: a real deadlock, `SELECT … FOR UPDATE`,
+  READ COMMITTED vs REPEATABLE READ.
+- **Red frame on SQLite:** when the application runs on the fallback SQLite, every example or exercise that behaves
+  differently there says what exactly differs.
+
 ## 0.4.0 – 6 Dec 2026
 
 - **More users:** in *Settings → More users* the administrator can switch on logins. Whoever switches it on becomes

@@ -12,7 +12,7 @@ from ..content.model import Exercise
 from ..db.engine import strip_marks
 from ..tables import TableData
 from .buttons import EXERCISE_ORDER, arrange, set_open, st_button
-from .boxes import render_markdown
+from .boxes import render_markdown, render_sqlite_diff
 from .context import PageContext
 from .card_tools import CardTools
 from .erd import erd_tables_attr
@@ -30,6 +30,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
     if ex.is_quiz:
         render_quiz(ctx, ex, number, on_solved=on_solved, on_checked=on_checked, title=title)
         return
+    ex = ex.for_engine(ctx.engine.name)          # SQLite may have its own reference solution
     runnable = ex.engines is None or ctx.engine.name in ex.engines
     # the data model highlights the tables of the exercise while its editor is active
     card_props = f'flat bordered data-erd-tables="{erd_tables_attr(ex.solution)}"'
@@ -48,7 +49,8 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
 
         show_status()
         task_bar(ctx, ctx.tr(ex.task))
-        if not runnable:
+        render_sqlite_diff(ctx, ex)
+        if not runnable and ex.engines != ["sqlite"]:
             ui.label(not_runnable_text(ctx, ex.engines, "exercise")).classes("text-sm text-purple-8")
         start = ctx.progress.last_sql(ex.id) if prefill else ""
         # Run works in the user's own copy of the exercise, Check always on the original data

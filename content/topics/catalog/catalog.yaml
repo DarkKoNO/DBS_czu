@@ -39,167 +39,140 @@ theory:
     | oprávnění | `information_schema.role_table_grants` | – (oprávnění nejsou) |
 
 boxes:
-  - type: engine
-    engine: sqlite
+  - type: tip
     text:
-      en: "The `information_schema` examples are shown with the results from the study material (PostgreSQL) and do not run here: SQLite has no `information_schema`, and in PostgreSQL this site keeps every sandbox in its own schema, not in `public`. Each of them is followed by the SQLite version, which you can run."
-      cs: "Příklady s `information_schema` jsou uvedeny s výsledky ze studijního materiálu (PostgreSQL) a zde se nespouštějí: SQLite `information_schema` nemá a v PostgreSQL má tento web každý sandbox ve vlastním schématu, ne v `public`. Za každým z nich následuje verze pro SQLite, kterou spustit můžeš."
+      en: "The study material filters `WHERE table_schema = 'public'`. This site keeps every copy of the database in its own schema, so the examples use `current_schema()` – the schema you work in."
+      cs: "Studijní materiál filtruje `WHERE table_schema = 'public'`. Tento web má každou kopii databáze ve vlastním schématu, proto příklady používají `current_schema()` – schéma, ve kterém pracuješ."
 
 examples:
   - id: catalog-tables
-    title: {en: "Which tables are in the database? (PostgreSQL)", cs: "Jaké tabulky jsou v databázi? (PostgreSQL)"}
+    doc_check: false
+    title: {en: "Which tables are in the database?", cs: "Jaké tabulky jsou v databázi?"}
     task:
-      en: "List the tables of the schema public."
-      cs: "Vypiš tabulky schématu public."
+      en: "List the tables of the current schema."
+      cs: "Vypiš tabulky aktuálního schématu."
     sql: |
       SELECT table_name, table_type
       FROM information_schema.tables
-      WHERE table_schema = 'public'
+      WHERE table_schema = current_schema()
       ORDER BY table_name;
-    engines: []
-    stored_result:
-      columns: [table_name, table_type]
-      rows:
-        - [actor, BASE TABLE]
-        - [cinema, BASE TABLE]
-        - [copy, BASE TABLE]
-        - [customer, BASE TABLE]
-        - [employee, BASE TABLE]
-        - [movie, BASE TABLE]
-        - [movie_cast, BASE TABLE]
-        - [performance, BASE TABLE]
-        - [rental, BASE TABLE]
-        - [reservation, BASE TABLE]
-
-  - id: catalog-tables-sqlite
-    doc_check: false
-    title: {en: "Which tables are in the database? (SQLite)", cs: "Jaké tabulky jsou v databázi? (SQLite)"}
-    task:
-      en: "The same in SQLite."
-      cs: "Totéž v SQLite."
-    sql: |
-      SELECT name, type
-      FROM sqlite_master
-      WHERE type = 'table'
-      ORDER BY name;
-    engines: [sqlite]
     after:
-      en: "Without `WHERE type = 'table'` you would also see the indexes – including those created automatically for primary keys (`sqlite_autoindex_…`)."
-      cs: "Bez `WHERE type = 'table'` bys viděl i indexy – včetně těch, které se automaticky vytvořily pro primární klíče (`sqlite_autoindex_…`)."
+      en: "Besides the cinema tables you see the tables of the other sample databases of this site (`nf_…`, `ph_…`, `tx_…` …) – they are all in the same schema."
+      cs: "Kromě tabulek kina vidíš i tabulky dalších ukázkových databází tohoto webu (`nf_…`, `ph_…`, `tx_…` …) – všechny jsou ve stejném schématu."
+    sqlite:
+      diff:
+        cs: "SQLite `information_schema` nemá. Jeho katalogem je tabulka `sqlite_master` – tady se proto spouští `SELECT name, type FROM sqlite_master WHERE type = 'table'`. Bez podmínky na `type` bys viděl i indexy, včetně automatických indexů primárních klíčů (`sqlite_autoindex_…`)."
+        en: "SQLite has no `information_schema`. Its catalog is the table `sqlite_master` – so `SELECT name, type FROM sqlite_master WHERE type = 'table'` runs here. Without the condition on `type` you would also see the indexes, including the automatic indexes of primary keys (`sqlite_autoindex_…`)."
+      sql: |
+        SELECT name, type
+        FROM sqlite_master
+        WHERE type = 'table'
+        ORDER BY name;
 
   - id: catalog-columns
-    title: {en: "Columns of a table (PostgreSQL)", cs: "Sloupce tabulky (PostgreSQL)"}
+    doc_check: false
+    title: {en: "Columns of a table", cs: "Sloupce tabulky"}
     task:
       en: "Which columns does the table rental have?"
       cs: "Jaké sloupce má tabulka rental?"
     sql: |
       SELECT column_name, data_type, is_nullable
       FROM information_schema.columns
-      WHERE table_name = 'rental'
+      WHERE table_schema = current_schema()
+        AND table_name = 'rental'
       ORDER BY ordinal_position;
-    engines: []
-    stored_result:
-      columns: [column_name, data_type, is_nullable]
-      rows:
-        - [copy_n, integer, "NO"]
-        - [personal_n, integer, "NO"]
-        - [customer_n, integer, "NO"]
-        - [price, numeric, "YES"]
-        - [date_r, date, "YES"]
-
-  - id: catalog-columns-sqlite
-    doc_check: false
-    title: {en: "Columns of a table (SQLite)", cs: "Sloupce tabulky (SQLite)"}
-    task:
-      en: "The same in SQLite – `pragma_table_info` behaves like a table."
-      cs: "Totéž v SQLite – `pragma_table_info` se chová jako tabulka."
-    sql: |
-      SELECT name, type, "notnull", pk
-      FROM pragma_table_info('rental')
-      ORDER BY cid;
-    engines: [sqlite]
     after:
-      en: "`pk` gives the position of the column in the primary key (0 = not part of it). Notice `notnull = 0` for the key columns: SQLite – unlike the SQL standard and PostgreSQL – does not make primary-key columns NOT NULL automatically (a historical exception); PostgreSQL shows them as `is_nullable = NO`."
-      cs: "`pk` udává pořadí sloupce v primárním klíči (0 = není jeho součástí). Všimni si `notnull = 0` u klíčových sloupců: SQLite – na rozdíl od standardu SQL a PostgreSQL – nedělá sloupce primárního klíče automaticky NOT NULL (historická výjimka); PostgreSQL je ukazuje jako `is_nullable = NO`."
+      en: "The key columns are `is_nullable = NO`: a primary key is always NOT NULL."
+      cs: "Klíčové sloupce mají `is_nullable = NO`: primární klíč je vždy NOT NULL."
+    sqlite:
+      diff:
+        cs: "SQLite má místo `information_schema.columns` funkci `pragma_table_info('rental')`, která se chová jako tabulka (`pk` = pořadí sloupce v primárním klíči, 0 = není jeho součástí). Všimni si `notnull = 0` u klíčových sloupců: SQLite – na rozdíl od standardu SQL a PostgreSQL – nedělá sloupce primárního klíče automaticky NOT NULL (historická výjimka)."
+        en: "Instead of `information_schema.columns` SQLite has the function `pragma_table_info('rental')`, which behaves like a table (`pk` = position of the column in the primary key, 0 = not part of it). Notice `notnull = 0` for the key columns: SQLite – unlike the SQL standard and PostgreSQL – does not make primary-key columns NOT NULL automatically (a historical exception)."
+      sql: |
+        SELECT name, type, "notnull", pk
+        FROM pragma_table_info('rental')
+        ORDER BY cid;
 
   - id: catalog-constraints
-    title: {en: "Constraints of a table (PostgreSQL)", cs: "Omezení tabulky (PostgreSQL)"}
+    doc_check: false
+    title: {en: "Constraints of a table", cs: "Omezení tabulky"}
     task:
       en: "Which constraints are defined on the table rental?"
       cs: "Jaká omezení jsou definována na tabulce rental?"
     sql: |
       SELECT constraint_name, constraint_type
       FROM information_schema.table_constraints
-      WHERE table_name = 'rental'
+      WHERE table_schema = current_schema()
+        AND table_name = 'rental'
         AND constraint_name NOT LIKE '%not_null'   -- hide internal NOT NULL checks
       ORDER BY constraint_type, constraint_name;
-    engines: []
-    stored_result:
-      columns: [constraint_name, constraint_type]
-      rows:
-        - [rental_copy_n_fkey, FOREIGN KEY]
-        - [rental_customer_n_fkey, FOREIGN KEY]
-        - [rental_personal_n_fkey, FOREIGN KEY]
-        - [rental_pkey, PRIMARY KEY]
     after:
       en: "Constraint names like `rental_pkey` or `rental_copy_n_fkey` were generated by PostgreSQL, because we did not name the constraints ourselves."
       cs: "Názvy omezení jako `rental_pkey` nebo `rental_copy_n_fkey` vygeneroval PostgreSQL, protože jsme omezení sami nepojmenovali."
+    sqlite:
+      diff:
+        cs: "SQLite seznam omezení nemá a omezení nemají názvy, pokud jim je sám nedáš (`CONSTRAINT název …`). Tady se proto spouští výpis cizích klíčů funkcí `pragma_foreign_key_list('rental')`. Úplná definice tabulky je ve sloupci `sql` tabulky `sqlite_master`: `SELECT sql FROM sqlite_master WHERE name = 'rental';`."
+        en: "SQLite has no list of constraints, and constraints have no names unless you give them one (`CONSTRAINT name …`). So the foreign keys are listed here with the function `pragma_foreign_key_list('rental')`. The complete definition of the table is in the column `sql` of `sqlite_master`: `SELECT sql FROM sqlite_master WHERE name = 'rental';`."
+      sql: |
+        SELECT "from" AS column_name, "table" AS refers_to
+        FROM pragma_foreign_key_list('rental')
+        ORDER BY "from";
 
-  - id: catalog-fk-sqlite
+  - id: catalog-fk
     doc_check: false
-    title: {en: "Foreign keys of a table (SQLite)", cs: "Cizí klíče tabulky (SQLite)"}
+    title: {en: "Foreign keys of a table", cs: "Cizí klíče tabulky"}
     task:
       en: "Which tables does rental refer to, and through which columns?"
       cs: "Na které tabulky odkazuje rental a kterými sloupci?"
     sql: |
-      SELECT "from" AS column_name, "table" AS refers_to
-      FROM pragma_foreign_key_list('rental')
-      ORDER BY "from";
-    engines: [sqlite]
+      SELECT kcu.column_name, ccu.table_name AS refers_to
+      FROM information_schema.table_constraints tc
+           JOIN information_schema.key_column_usage kcu
+             ON kcu.constraint_schema = tc.constraint_schema
+            AND kcu.constraint_name = tc.constraint_name
+           JOIN information_schema.constraint_column_usage ccu
+             ON ccu.constraint_schema = tc.constraint_schema
+            AND ccu.constraint_name = tc.constraint_name
+      WHERE tc.table_schema = current_schema()
+        AND tc.table_name = 'rental'
+        AND tc.constraint_type = 'FOREIGN KEY'
+      ORDER BY kcu.column_name;
     after:
-      en: "SQLite constraints have no names unless you give them one (`CONSTRAINT name …`). The complete definition is in the column `sql` of `sqlite_master`: `SELECT sql FROM sqlite_master WHERE name = 'rental';`."
-      cs: "Omezení v SQLite nemají názvy, pokud jim je sám nedáš (`CONSTRAINT název …`). Úplná definice je ve sloupci `sql` tabulky `sqlite_master`: `SELECT sql FROM sqlite_master WHERE name = 'rental';`."
+      en: "The catalog views are ordinary views – they can be joined like any other tables. `key_column_usage` says which columns form the constraint, `constraint_column_usage` which table and columns it refers to."
+      cs: "Pohledy katalogu jsou obyčejné pohledy – dají se spojovat jako jakékoli jiné tabulky. `key_column_usage` říká, které sloupce tvoří omezení, `constraint_column_usage`, na kterou tabulku a sloupce odkazuje."
+    sqlite:
+      diff:
+        cs: "SQLite `information_schema` nemá; cizí klíče vypíše funkce `pragma_foreign_key_list('rental')` (sloupce `from` a `table`)."
+        en: "SQLite has no `information_schema`; the foreign keys are listed by the function `pragma_foreign_key_list('rental')` (columns `from` and `table`)."
+      sql: |
+        SELECT "from" AS column_name, "table" AS refers_to
+        FROM pragma_foreign_key_list('rental')
+        ORDER BY "from";
 
   - id: catalog-script
-    title: {en: "Scripting: generating SQL commands (PostgreSQL)", cs: "Skriptování: generování příkazů SQL (PostgreSQL)"}
+    doc_check: false
+    title: {en: "Scripting: generating SQL commands", cs: "Skriptování: generování příkazů SQL"}
     task:
       en: "Generate commands that would delete all rows of all tables."
       cs: "Vygeneruj příkazy, které by smazaly všechny řádky všech tabulek."
     sql: |
       SELECT 'TRUNCATE TABLE ' || table_name || ' CASCADE;' AS command
       FROM information_schema.tables
-      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+      WHERE table_schema = current_schema()
+        AND table_type = 'BASE TABLE'
       ORDER BY table_name;
-    engines: []
-    stored_result:
-      columns: [command]
-      rows:
-        - ["TRUNCATE TABLE actor CASCADE;"]
-        - ["TRUNCATE TABLE cinema CASCADE;"]
-        - ["TRUNCATE TABLE copy CASCADE;"]
-        - ["TRUNCATE TABLE customer CASCADE;"]
-        - ["TRUNCATE TABLE employee CASCADE;"]
-        - ["TRUNCATE TABLE movie CASCADE;"]
-        - ["TRUNCATE TABLE movie_cast CASCADE;"]
-        - ["TRUNCATE TABLE performance CASCADE;"]
-        - ["TRUNCATE TABLE rental CASCADE;"]
-        - ["TRUNCATE TABLE reservation CASCADE;"]
     after:
       en: "The result is a list of commands that can be copied and run. (We do not run them here!)"
       cs: "Výsledkem je seznam příkazů, které lze zkopírovat a spustit. (Tady je nespouštíme!)"
-
-  - id: catalog-script-sqlite
-    doc_check: false
-    title: {en: "Scripting in SQLite", cs: "Skriptování v SQLite"}
-    task:
-      en: "SQLite has no TRUNCATE – generate DELETE commands instead."
-      cs: "SQLite nemá TRUNCATE – vygeneruj místo toho příkazy DELETE."
-    sql: |
-      SELECT 'DELETE FROM ' || name || ';' AS command
-      FROM sqlite_master
-      WHERE type = 'table'
-      ORDER BY name;
-    engines: [sqlite]
+    sqlite:
+      diff:
+        cs: "SQLite nemá `TRUNCATE` ani `information_schema` – tady se proto generují příkazy `DELETE FROM …;` z tabulky `sqlite_master`."
+        en: "SQLite has neither `TRUNCATE` nor `information_schema` – so commands `DELETE FROM …;` are generated from the table `sqlite_master` here."
+      sql: |
+        SELECT 'DELETE FROM ' || name || ';' AS command
+        FROM sqlite_master
+        WHERE type = 'table'
+        ORDER BY name;
     boxes:
       - type: tip
         title: {en: "psql shortcuts", cs: "Zkratky v psql"}
@@ -233,41 +206,77 @@ examples:
 exercises:
   - id: catalog-ex-1
     doc_check: false
-    engines: [sqlite]
     task:
       en: "List the names of the columns of the table movie in the order in which they are defined."
       cs: "Vypiš názvy sloupců tabulky movie v pořadí, v jakém jsou definovány."
     solution: |
-      SELECT name
-      FROM pragma_table_info('movie')
-      ORDER BY cid;
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name = 'movie'
+      ORDER BY ordinal_position;
     check: ordered
-    hint: {en: "pragma_table_info('…'), the order is in the column cid.", cs: "pragma_table_info('…'), pořadí je ve sloupci cid."}
+    hint: {en: "information_schema.columns, the order is in the column ordinal_position; do not forget `table_schema = current_schema()`.", cs: "information_schema.columns, pořadí je ve sloupci ordinal_position; nezapomeň na `table_schema = current_schema()`."}
+    sqlite:
+      diff:
+        cs: "V SQLite se sloupce čtou funkcí `pragma_table_info('movie')`, pořadí je ve sloupci `cid`."
+        en: "In SQLite the columns are read with the function `pragma_table_info('movie')`, the order is in the column `cid`."
+      solution: |
+        SELECT name
+        FROM pragma_table_info('movie')
+        ORDER BY cid;
+      hint: {en: "pragma_table_info('…'), the order is in the column cid.", cs: "pragma_table_info('…'), pořadí je ve sloupci cid."}
   - id: catalog-ex-2
     doc_check: false
-    engines: [sqlite]
     task:
       en: "For every table show its name and the number of its columns (columns table_name, columns), ordered by the name."
       cs: "U každé tabulky zobraz její název a počet sloupců (sloupce table_name, columns), seřazené podle názvu."
     solution: |
-      SELECT m.name AS table_name, COUNT(*) AS columns
-      FROM sqlite_master m
-           JOIN pragma_table_info(m.name) c
-      WHERE m.type = 'table'
-      GROUP BY m.name
-      ORDER BY m.name;
+      SELECT t.table_name, COUNT(*) AS columns
+      FROM information_schema.tables t
+           JOIN information_schema.columns c
+             ON c.table_schema = t.table_schema
+            AND c.table_name = t.table_name
+      WHERE t.table_schema = current_schema()
+        AND t.table_type = 'BASE TABLE'
+      GROUP BY t.table_name
+      ORDER BY t.table_name;
     check: ordered
-    hint: {en: "A table function can take a column of the preceding table: JOIN pragma_table_info(m.name).", cs: "Tabulková funkce může dostat sloupec předchozí tabulky: JOIN pragma_table_info(m.name)."}
+    hint: {en: "Join information_schema.tables (only BASE TABLE) with information_schema.columns and group by the table name.", cs: "Spoj information_schema.tables (jen BASE TABLE) s information_schema.columns a seskup podle názvu tabulky."}
+    sqlite:
+      diff:
+        cs: "V SQLite se tabulky čtou ze `sqlite_master` a sloupce tabulkovou funkcí `pragma_table_info(m.name)`, která dostane název tabulky z předchozí tabulky."
+        en: "In SQLite the tables are read from `sqlite_master` and the columns with the table function `pragma_table_info(m.name)`, which gets the name of the table from the preceding table."
+      solution: |
+        SELECT m.name AS table_name, COUNT(*) AS columns
+        FROM sqlite_master m
+             JOIN pragma_table_info(m.name) c
+        WHERE m.type = 'table'
+        GROUP BY m.name
+        ORDER BY m.name;
+      hint: {en: "A table function can take a column of the preceding table: JOIN pragma_table_info(m.name).", cs: "Tabulková funkce může dostat sloupec předchozí tabulky: JOIN pragma_table_info(m.name)."}
   - id: catalog-ex-3
     doc_check: false
-    engines: [sqlite]
     task:
-      en: "Which indexes exist and on which tables? Show the columns name and tbl_name from the catalog, ordered by name."
-      cs: "Jaké indexy existují a na kterých tabulkách? Zobraz sloupce name a tbl_name z katalogu, seřazené podle name."
+      en: "Which indexes exist and on which tables? Show the name of the index and of its table (columns index_name, table_name), ordered by the name of the index."
+      cs: "Jaké indexy existují a na kterých tabulkách? Zobraz název indexu a jeho tabulky (sloupce index_name, table_name), seřazené podle názvu indexu."
     solution: |
-      SELECT name, tbl_name
-      FROM sqlite_master
-      WHERE type = 'index'
-      ORDER BY name;
+      SELECT indexname AS index_name, tablename AS table_name
+      FROM pg_indexes
+      WHERE schemaname = current_schema()
+      ORDER BY indexname;
     check: ordered
-    hint: {en: "sqlite_master, type = 'index'", cs: "sqlite_master, type = 'index'"}
+    hint: {en: "Indexes are not in the SQL standard, so `information_schema` does not list them; PostgreSQL has the view `pg_indexes` (columns schemaname, tablename, indexname).", cs: "Indexy nejsou ve standardu SQL, proto je `information_schema` neuvádí; PostgreSQL má pohled `pg_indexes` (sloupce schemaname, tablename, indexname)."}
+    note:
+      en: "Every primary key and UNIQUE constraint has its index (`…_pkey`, `…_key`)."
+      cs: "Každý primární klíč a omezení UNIQUE má svůj index (`…_pkey`, `…_key`)."
+    sqlite:
+      diff:
+        cs: "V SQLite jsou indexy v `sqlite_master` (`type = 'index'`, sloupce `name` a `tbl_name`); automatické indexy klíčů se jmenují `sqlite_autoindex_…`."
+        en: "In SQLite the indexes are in `sqlite_master` (`type = 'index'`, columns `name` and `tbl_name`); the automatic indexes of keys are called `sqlite_autoindex_…`."
+      solution: |
+        SELECT name AS index_name, tbl_name AS table_name
+        FROM sqlite_master
+        WHERE type = 'index'
+        ORDER BY name;
+      hint: {en: "sqlite_master, type = 'index'", cs: "sqlite_master, type = 'index'"}

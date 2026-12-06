@@ -17,11 +17,22 @@ from .sql_editor import show_results
 SESSION_CLASS = {"A": "tx-a", "B": "tx-b"}
 
 
-def _result_cell(ctx: PageContext, r: StepResult) -> str:
+def _result_cell(ctx: PageContext, r: StepResult, number: int) -> str:
+    out = _plain_result(ctx, r)
+    if r.waited_until is not None:      # PostgreSQL: waited for the lock, finished after another step
+        text = ctx.t("tx.waited", n=r.waited_until) if r.waited_until > number else ctx.t("tx.waited_short")
+        return f'<div class="tx-waited">⏳ {html.escape(text)}</div>{out}'
+    return out
+
+
+def _plain_result(ctx: PageContext, r: StepResult) -> str:
     if r.error:
         if r.locked:
             return f'<span class="tx-locked">⏳ {html.escape(ctx.t("tx.locked"))}</span>'
-        return f'<span class="tx-error">{html.escape(r.error)}</span>'
+        text = r.error
+        if "deadlock detected" in text:        # DETAIL lists process and transaction numbers: noise here
+            text = text.splitlines()[0]
+        return f'<span class="tx-error">{html.escape(text)}</span>'
     if r.data is not None:
         if len(r.data.columns) == 1 and len(r.data.rows) == 1:
             return f'<span class="tx-value">→ {html.escape(table_value(r.data.rows[0][0]))}</span>'
@@ -49,7 +60,7 @@ def render_timeline(ctx: PageContext, timeline: list[StepResult]) -> None:
         if two:
             parts.append(f'<td><span class="tx-badge {cls}">{r.step.session}</span></td>')
         parts.append(f'<td class="tx-cmd"><pre class="sql-code tx-sql">{markdown.sql_to_html(r.step.sql)}</pre></td>')
-        parts.append(f"<td>{_result_cell(ctx, r)}</td>")
+        parts.append(f"<td>{_result_cell(ctx, r, i)}</td>")
         note = markdown.render(ctx.tr(r.step.note)).strip().removeprefix("<p>").removesuffix("</p>") \
             if r.step.note else ""
         parts.append(f"<td>{note}</td></tr>")
@@ -76,6 +87,11 @@ class _SessionPane:
             st_button(ctx.t("editor.run"), "play_arrow", self.run, kind="primary")
             self.output = ui.column().classes("w-full gap-1")
 
+    def _show_waiting(self) -> None:
+        """The command has been running for a while: most likely it waits for a lock of the other session."""
+        with self.output:
+            ui.label("⏳ " + self.console.ctx.t("tx.waiting")).classes("text-sm text-orange-9 tx-waiting")
+
     def _set_status(self) -> None:
         in_tx = self.session is not None and self.session.in_transaction
         ctx = self.console.ctx
@@ -96,9 +112,14 @@ class _SessionPane:
                 if sandbox is None:             # the error is already shown
                     return
                 self.session = await run.io_bound(ctx.engine.open_session, sandbox)
-            results = await run.io_bound(self.session.run, sql)
+            waiting = ui.timer(0.6, lambda: self._show_waiting(), once=True)
+            try:
+                results = await run.io_bound(self.session.run, sql)
+            finally:
+                waiting.cancel()
         except SQLError as e:
             error = e
+        self.output.clear()
         done = results if results is not None else (error.results if error else [])
         show_results(ctx, self.output, done, error)
         if error is not None and getattr(error, "locked", False):

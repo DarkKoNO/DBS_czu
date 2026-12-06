@@ -21,6 +21,9 @@ box.tip: Tip
 box.idea: Jednoduše řečeno
 box.why: Proč?
 box.engine: "V {engine}"
+sqlite_diff.title: "Na SQLite se liší od PostgreSQL"
+sqlite_diff.why: "Aplikace teď běží na záložní databázi SQLite. Ve výuce i u zkoušky pracuješ v PostgreSQL."
+sqlite_diff.only_sqlite: "Jen v SQLite – v PostgreSQL se nespouští."
 
 erd.title: Datový model (ERD)
 erd.hint: "Klik na název tabulky nebo atributu ho vloží do editoru, kde jsi měl kurzor (Shift+klik: tabulka.atribut). ▦ v záhlaví zobrazí data. Tabulky můžeš přesouvat myší, ↺ vrátí výchozí rozmístění."
@@ -185,7 +188,10 @@ tx.command: Příkaz
 tx.result: Výsledek
 tx.note: Vysvětlení
 tx.locked: "čeká na zámek druhé relace"
-tx.locked_hint: "Druhá relace drží zámek (ještě neprovedla COMMIT ani ROLLBACK). V PostgreSQL by příkaz čekal, dokud druhá relace transakci neukončí; tady čekání po chvíli vzdáme. Ukonči transakci druhé relace a příkaz spusť znovu."
+tx.waited: "čekal na zámek druhé relace, dokončil se po kroku {n}"
+tx.waited_short: "chvíli čekal na zámek druhé relace"
+tx.waiting: "Příkaz čeká na zámek druhé relace. Ukonči její transakci (COMMIT nebo ROLLBACK) – příkaz pak doběhne sám."
+tx.locked_hint: "Druhá relace drží zámek (ještě neprovedla COMMIT ani ROLLBACK). SQLite zamyká celou databázi a nečeká; PostgreSQL by počkal, dokud druhá relace transakci neukončí. Ukonči transakci druhé relace a příkaz spusť znovu."
 tx.try: Vyzkoušet ve dvou relacích
 tx.try_info: "Editory jsou předvyplněné prvními kroky scénáře; další příkazy (např. COMMIT) dopiš sám. Dvě samostatná připojení k tvé kopii databáze pro tento příklad – jako dvě okna pgAdminu. Potvrzené změny (COMMIT) v kopii zůstávají. Transakce zůstává otevřená i mezi spuštěními, dokud nenapíšeš COMMIT nebo ROLLBACK. Při odchodu ze stránky se neukončené transakce vrátí (ROLLBACK)."
 tx.in_tx: v transakci

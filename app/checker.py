@@ -87,6 +87,7 @@ def _same_attribute_order(mine: list[str], ref: list[str], rows: list[tuple]) ->
 def check(engine: Engine, sandbox: Sandbox, exercise: Exercise, student_sql: str) -> CheckResult:
     if not student_sql.strip():
         return CheckResult(False, "check.empty")
+    exercise = exercise.for_engine(engine.name)      # SQLite may have its own reference solution
     is_ra = exercise.language == "ra"
     if is_ra:
         # relational algebra: both the answer and the reference solution are translated to SQL
