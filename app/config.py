@@ -79,7 +79,14 @@ class Config:
 
     @property
     def is_web(self) -> bool:
+        """mode = "web": more users are forced by the configuration (cannot be switched off in the app).
+        Otherwise the administrator switches them on and off in Settings (AppState.multi_user)."""
         return self.mode == "web"
+
+    @property
+    def in_docker(self) -> bool:
+        """Running in the Docker image (set by the Dockerfile): no SQLite fallback, files only in data/."""
+        return os.environ.get("SQLTRAINER_DOCKER") == "1"
 
     @property
     def server(self) -> dict:

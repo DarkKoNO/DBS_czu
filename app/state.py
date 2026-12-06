@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from . import tables
 from .accounts import AccountStore
-from .auth import AuthProvider, make_auth
+from .auth import AuthProvider, NoAuth, make_auth
 from .site_settings import SiteSettings
 from .config import Config, load_config
 from .content.loader import load_content
@@ -56,7 +56,7 @@ def build_engine(cfg: Config, bundled: "BundledServer | None" = None) -> Engine:
     # everything stays in data/ (portable); a OneDrive folder is only warned about (in_onedrive)
     return SQLiteEngine(cfg.resolve(db["sqlite_path"]), cfg.data_dir / "sandboxes",
                         timeout_s=limits["query_timeout_s"], max_rows=limits["max_rows"],
-                        restricted=cfg.is_web)
+                        restricted=cfg.is_web)      # AppState.apply_users sets the final value
 
 
 def sqlite_fallback(cfg: Config) -> Engine:
@@ -88,7 +88,28 @@ class AppState:
     def switch_engine(self, engine: Engine) -> None:
         self.engine = engine
         self.engine_error = None
+        self._restrict_engine()
         tables.clear_cache()
+
+    # ------------------------------------------------------------------ one user / more users
+    @property
+    def multi_user(self) -> bool:
+        """More users with login: forced by mode = "web", otherwise switched on by the administrator in
+        Settings (data/site.json "multi_user")."""
+        return self.config.is_web or bool(self.site is not None and self.site.get("multi_user", False))
+
+    def apply_users(self) -> None:
+        """Accounts, login and the stricter SQLite rules for the current setting (start, switch in Settings)."""
+        path = self.config.data_dir / "app.db"
+        if self.accounts is None and (self.multi_user or path.exists()):
+            self.accounts = AccountStore(path)
+        single = self.site.get("single_user_account") if self.site is not None else None
+        self.auth = make_auth(self.multi_user, self.accounts, single if isinstance(single, int) else None)
+        self._restrict_engine()
+
+    def _restrict_engine(self) -> None:
+        if hasattr(self.engine, "restricted"):          # SQLite: more users -> stricter authorizer
+            self.engine.restricted = self.multi_user
 
     def stop_bundled(self) -> None:
         """Stop the bundled server (the application closes / another database was chosen)."""
@@ -113,14 +134,19 @@ def create_state(cfg: Config | None = None) -> AppState:
         engine = sqlite_fallback(cfg)
     if bundled is not None and bundled.warning is not None:
         print(f"WARNING [{bundled.warning.code}]: moving to a new PostgreSQL version failed: {bundled.warning.key} {bundled.warning.detail}", file=sys.stderr, flush=True)
-    accounts = None
-    if cfg.is_web:
-        accounts = AccountStore(cfg.data_dir / "app.db")
-        created = accounts.ensure_admin(os.environ.get("SQLTRAINER_ADMIN_USER", ""),
-                                        os.environ.get("SQLTRAINER_ADMIN_PASSWORD", ""))
+    site = SiteSettings(cfg.data_dir / "site.json", {"support_email": cfg.support.get("email", "")})
+    state = AppState(cfg, engine, load_content(), NoAuth(), error, bundled, site=site)
+    state.apply_users()
+    if state.multi_user and state.accounts is not None:
+        # nobody can log in without an account: the first administrator (from the environment, else generated)
+        created = state.accounts.ensure_admin(os.environ.get("SQLTRAINER_ADMIN_USER", ""),
+                                              os.environ.get("SQLTRAINER_ADMIN_PASSWORD", ""),
+                                              os.environ.get("SQLTRAINER_ADMIN_EMAIL", ""))
         if created:
             print(f"First administrator account created: {created[0]} / {created[1]}  "
                   "(change the password after the first login)", file=sys.stderr, flush=True)
-    auth = make_auth(cfg.mode, accounts)
-    site = SiteSettings(cfg.data_dir / "site.json", {"support_email": cfg.support.get("email", "")})
-    return AppState(cfg, engine, load_content(), auth, error, bundled, accounts=accounts, site=site)
+        if not getattr(engine, "isolated", True):
+            print(f"WARNING: more users on PostgreSQL without isolation ({engine.isolation_problem}): "
+                  "the users could read each other's data. Give the database user CREATEROLE.",
+                  file=sys.stderr, flush=True)
+    return state

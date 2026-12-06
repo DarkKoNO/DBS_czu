@@ -159,3 +159,27 @@ def test_example_copy_belongs_to_the_user(eng):
     assert owner == eng.user_role("iso_a")
     eng.reset_copy(copy)
     assert eng.run("SELECT count(*) FROM cinema WHERE name_c = 'iso'", copy)[0].rows[0][0] == 0
+
+
+def test_rename_user_moves_data_to_the_new_role(eng):
+    """One user -> the first administrator (more users switched on): schemas, copies and ownership move."""
+    for uid in ("iso_local", "iso_u77"):
+        eng.drop_sandbox(uid)
+    mine = eng.create_sandbox("iso_local")
+    eng.run("CREATE TABLE kept (a int); INSERT INTO kept VALUES (7)", mine)
+    copy = eng.example_copy("iso_local", "iso-rename")
+    eng.run("INSERT INTO cinema (name_c, address) VALUES ('ren', 'x')", copy)
+    eng.rename_user("iso_local", "iso_u77")
+    new_mine = eng.create_sandbox("iso_u77")
+    assert eng.run("SELECT a FROM kept", new_mine)[0].rows == [(7,)]
+    new_copy = eng.example_copy("iso_u77", "iso-rename", create=False)
+    assert new_copy is not None
+    assert eng.run("SELECT count(*) FROM cinema WHERE name_c = 'ren'", new_copy)[0].rows[0][0] == 1
+    assert eng.copy_stats("iso_u77").count == 1 and eng.copy_stats("iso_local").count == 0
+    with eng._conn() as conn:
+        assert conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s",
+                            (eng.user_role("iso_local"),)).fetchone() is None
+        owner = conn.execute("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = %s",
+                             (new_copy.location,)).fetchone()[0]
+    assert owner == eng.user_role("iso_u77")
+    eng.drop_sandbox("iso_u77")

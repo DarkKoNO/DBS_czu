@@ -378,6 +378,39 @@ class PostgresEngine:
                 self._drop_role(conn, self.user_role(user_id))
             conn.commit()
 
+    def rename_user(self, old: str, new: str) -> None:
+        """Give the data of user `old` (my database, example copies) to `new`, who has none yet
+        (one user -> the first administrator when more users are switched on)."""
+        src, dst = self.sandbox_schema(old), self.sandbox_schema(new)
+        new_role = self._role_for(Sandbox(new, dst))
+        with self._conn() as conn:
+            conn.execute("SET LOCAL lock_timeout = 5000")
+            if self._schema_present(conn, src) and not self._schema_present(conn, dst):
+                conn.execute(pgsql.SQL("ALTER SCHEMA {} RENAME TO {}").format(pgsql.Identifier(src),
+                                                                              pgsql.Identifier(dst)))
+                if new_role is not None:
+                    self._hand_over(conn, dst, new_role)
+            if self._meta_exists(conn):
+                copies = conn.execute(pgsql.SQL("SELECT schema_name, copy_key FROM {} WHERE user_id = %s")
+                                      .format(self._usage), (old,)).fetchall()
+                for schema, key in copies:
+                    target = self.copy_schema(new, key)
+                    if not self._schema_present(conn, schema) or self._schema_present(conn, target):
+                        continue
+                    conn.execute(pgsql.SQL("ALTER SCHEMA {} RENAME TO {}").format(pgsql.Identifier(schema),
+                                                                                  pgsql.Identifier(target)))
+                    if new_role is not None:
+                        self._hand_over(conn, target, new_role)
+                    conn.execute(pgsql.SQL("UPDATE {} SET schema_name = %s, user_id = %s WHERE schema_name = %s")
+                                 .format(self._usage), (target, new, schema))
+            old_role = self.user_role(old)
+            owns = conn.execute("SELECT count(*) FROM pg_namespace n JOIN pg_roles r ON r.oid = n.nspowner "
+                                "WHERE r.rolname = %s", (old_role,)).fetchone()[0]
+            if new_role is not None and not owns:
+                self._drop_role(conn, old_role)          # owns nothing any more (else it stays with its data)
+            conn.commit()
+        self._owner_checked = {s for s in self._owner_checked if not s.startswith(src)}
+
     # ------------------------------------------------------------------ example copies
     # Each copy is a schema <pg_schema>_sb_<user>__<key>_<hash>; the time of its last use is kept in
     # <pg_schema>_meta.copy_usage (a schema of its own, so it never shows among the student's tables).

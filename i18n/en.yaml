@@ -343,7 +343,7 @@ role.student: student
 role.teacher: teacher
 role.admin: administrator
 login.title: Log in
-login.username: User name
+login.username: User name or e-mail
 login.password: Password
 login.submit: Log in
 login.fill_in: Enter the user name and the password.
@@ -374,7 +374,7 @@ accounts.err.inactive: The account is blocked. Contact your teacher.
 accounts.err.locked: "Too many failed attempts. Try again in {s} s."
 users.title: Users
 users.info_teacher: The users and their progress in the exercises. Click a row for details.
-users.info_admin: The users and their progress. Click a row for details, editing, password reset and deleting.
+users.info_admin: All accounts and their progress. Click a row for details, editing, password reset and deleting.
 users.filter: Search name, login, e-mail…
 users.all_roles: All roles
 users.add: Add user
@@ -411,7 +411,7 @@ users.passwords_title: Passwords of the new accounts
 users.passwords_info: The passwords are shown only now. Download or copy them; the users change them at the first login.
 users.passwords_download: Download CSV with passwords
 users.import_title: Import users from CSV
-users.import_info: "Paste the text or upload a CSV file (separator `;` or `,`). Columns with a header: **username** (required), full_name, email, role, password. Without a header: login; name; e-mail. A missing password is generated."
+users.import_info: "Paste text or upload a CSV file (separator `;` or `,`). Columns with a header: **username** and **email** (required), full_name, role, password, teacher (the teacher's login). Without a header: login; name; e-mail. A missing password is generated."
 users.import_file: CSV file
 users.import_role: Role (when the CSV has none)
 users.import_go: Create accounts
@@ -420,6 +420,41 @@ users.import_created: created
 users.import_exists: already exists
 users.import_error: error
 users.import_reset: new password
+
+nav.students: My students
+students.title: My students
+students.info: Your students and their progress in the exercises. New students you add or import are assigned to you. Click a row for details.
+students.add: Add a student
+students.add_title: New student
+users.teacher: Teacher
+users.import_teacher: Teacher of the students (when the CSV has none)
+account.email_missing: Please fill in your e-mail.
+account.email_saved: The e-mail is saved.
+accounts.err.email_required: Fill in the e-mail.
+accounts.err.bad_email: Invalid e-mail.
+accounts.err.email_exists: "The e-mail {email} is used by another account."
+accounts.err.bad_teacher: Only an account with the role teacher or administrator can be a teacher.
+
+# ---- more users (Settings)
+users_mode.title: More users
+users_mode.off_info: "Now one user works with the application without login. When switched on, everybody logs in with their own account (login or e-mail and password) and has their own data; you become the administrator and can add students and teachers. Your progress so far and your database move to your account."
+users_mode.first_admin: The administrator account (yours)
+users_mode.existing: "Accounts exist already (more users were on before). Log in as an administrator to switch it on."
+users_mode.switch_on: Switch more users on
+users_mode.on_info: "On: everybody logs in with their own account. Manage the accounts in the account menu (Users, My students)."
+users_mode.forced: "More users are switched on by the server configuration (SQLTRAINER_MODE=web) and cannot be switched off in the application."
+users_mode.switch_off: Switch more users off
+users_mode.switch_off_confirm: "Switch more users off? The application then runs without login with your data, and anybody who opens it is the administrator. The other accounts stay saved for switching on again."
+users_mode.network: Access from other computers
+users_mode.network_info: "The application listens on all network interfaces (port {port}); otherwise only on this computer. Takes effect after a restart of the application. Windows may ask to allow it in the firewall. For access from the internet use HTTPS (a reverse proxy)."
+users_mode.network_saved: Saved to config.toml. Takes effect after a restart of the application.
+users_mode.failed: "Switching more users on failed: {error}"
+users_mode.off_failed: "Switching more users off failed: {error}"
+users_mode.network_failed: "The access from other computers could not be saved: {error}"
+users_mode.err.not_isolated: "More users cannot be switched on: the database cannot keep the users' data apart ({reason}). For an external PostgreSQL give the database user CREATEROLE."
+users_mode.err.accounts_exist: Accounts exist already – log in as an administrator.
+users_mode.err.not_admin: Only an administrator can switch more users on.
+users_mode.err.forced: More users are switched on by the server configuration and cannot be switched off in the application.
 
 # ---- data model layout editor
 erd_editor.title: Data model layout

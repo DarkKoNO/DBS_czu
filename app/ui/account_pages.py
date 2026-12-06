@@ -1,9 +1,11 @@
-"""Web mode: login, own account (password change) and user management.
+"""More users: login, own account (e-mail, password change) and user management.
 
-/login     login form (no menu); after a login with a generated password the user must set a new one
-/account   own account: name, role, password change (forced when must_change)
-/users     teachers: list of users with their progress (read only); admins: add, edit, reset password,
-           deactivate, delete, CSV import with generated passwords
+/login     login form (no menu); login name or e-mail; after a login with a generated password the user must
+           set a new one
+/account   own account: name, e-mail, role, teacher, password change (forced when must_change)
+/students  teachers (and admins): their own students with their progress; add students (they get this teacher),
+           CSV import, edit, new password, block
+/users     admins: all accounts; add, edit (role, teacher), reset password, block, delete, CSV import
 """
 from __future__ import annotations
 
@@ -132,14 +134,40 @@ async def account_page(state: AppState) -> None:
     name = i18n.t("account.title", _lang(state))
     with frame(state, active="account", crumbs=[name], title=name) as ctx:
         ui.html(f"<h1>{ctx.t('account.title')}</h1>", sanitize=False)
-        acc = state.accounts.get(ctx.user.account_id)
+        store: AccountStore = state.accounts
+        acc = store.get(ctx.user.account_id)
+        teacher = store.get(acc.teacher_id) if acc.teacher_id else None
         with section(ctx.t("account.info")):
-            for k, v in ((ctx.t("users.username"), acc.username), (ctx.t("users.full_name"), acc.full_name),
-                         (ctx.t("users.email"), acc.email), (ctx.t("users.role"), ctx.t(f"role.{acc.role}")),
-                         (ctx.t("users.last_login"), acc.last_login or "")):
+            rows = [(ctx.t("users.username"), acc.username), (ctx.t("users.full_name"), acc.full_name),
+                    (ctx.t("users.role"), ctx.t(f"role.{acc.role}"))]
+            if acc.role == "student":
+                rows.append((ctx.t("users.teacher"), f"{teacher.display} ({teacher.email or teacher.username})"
+                             if teacher else ""))
+            rows.append((ctx.t("users.last_login"), acc.last_login or ""))
+            for k, v in rows:
                 with ui.row().classes("gap-2"):
                     ui.label(k + ":").classes("font-medium w-40")
                     ui.label(v or "–")
+            if not acc.email:
+                ui.label(ctx.t("account.email_missing")).classes("text-warning font-medium")
+            with ui.row().classes("items-start gap-2"):
+                email = ui.input(ctx.t("users.email") + " *", value=acc.email) \
+                    .props("outlined dense autocomplete=email").classes("w-80 max-w-full")
+                message = ui.label("").classes("text-negative text-sm")
+
+                async def save_email() -> None:
+                    if not (email.value or "").strip():
+                        message.text = ctx.t("accounts.err.email_required")
+                        return
+                    try:
+                        await run.io_bound(lambda: store.update(acc.id, email=email.value or ""))
+                    except AccountError as e:
+                        message.text = _err(e, ctx.lang)
+                        return
+                    message.text = ""
+                    ui.notify(ctx.t("account.email_saved"), type="positive")
+
+                ui.button(ctx.t("users.save"), icon="save", on_click=save_email).props("outline no-caps")
             ui.button(ctx.t("account.logout"), icon="logout", on_click=lambda: ui.navigate.to("/logout")) \
                 .props("outline no-caps")
         with section(ctx.t("account.password")):
@@ -147,19 +175,34 @@ async def account_page(state: AppState) -> None:
 
 
 # ------------------------------------------------------------------ /users
-def _user_dialog(ctx, acc=None, on_done=None) -> None:
-    """Add (acc None) or edit an account (admin)."""
+def _teacher_options(ctx) -> dict[int, str]:
+    return {t.id: f"{t.display} ({t.username})" for t in ctx.state.accounts.teachers()}
+
+
+def _user_dialog(ctx, acc=None, on_done=None, *, mine: bool = False) -> None:
+    """Add (acc None) or edit an account. mine: a teacher's own students (role student, the teacher is the
+    current user); otherwise an administrator (role and teacher can be chosen)."""
     store: AccountStore = ctx.state.accounts
     with ui.dialog() as dialog, ui.card().classes("w-[28rem] max-w-full gap-2"):
-        ui.label(ctx.t("users.edit_title" if acc else "users.add_title")).classes("text-lg font-medium")
-        username = ui.input(ctx.t("users.username"), value=acc.username if acc else "") \
+        title = "users.edit_title" if acc else ("students.add_title" if mine else "users.add_title")
+        ui.label(ctx.t(title)).classes("text-lg font-medium")
+        username = ui.input(ctx.t("users.username") + " *", value=acc.username if acc else "") \
             .props("outlined dense" + (" readonly" if acc else "")).classes("w-full")
         full_name = ui.input(ctx.t("users.full_name"), value=acc.full_name if acc else "") \
             .props("outlined dense").classes("w-full")
-        email = ui.input(ctx.t("users.email"), value=acc.email if acc else "").props("outlined dense") \
+        email = ui.input(ctx.t("users.email") + " *", value=acc.email if acc else "").props("outlined dense") \
             .classes("w-full")
         role = ui.select({r: ctx.t(f"role.{r}") for r in ROLES}, value=acc.role if acc else "student",
                          label=ctx.t("users.role")).props("outlined dense").classes("w-full")
+        teachers = _teacher_options(ctx)
+        default_teacher = acc.teacher_id if acc and acc.teacher_id in teachers else (
+            ctx.user.account_id if ctx.user.account_id in teachers else next(iter(teachers), None))
+        teacher = ui.select(teachers, value=default_teacher, label=ctx.t("users.teacher")) \
+            .props("outlined dense").classes("w-full")
+        teacher.bind_visibility_from(role, "value", backward=lambda r: r == "student")
+        if mine:
+            role.set_visibility(False)
+            teacher.set_visibility(False)
         active = ui.switch(ctx.t("users.active"), value=acc.active if acc else True)
         password = None
         if acc is None:
@@ -173,9 +216,12 @@ def _user_dialog(ctx, acc=None, on_done=None) -> None:
                 if acc is None:
                     from ..accounts import generate_password
                     pw = password.value or generate_password()
-                    new = await run.io_bound(lambda: store.create(username.value or "", pw, role=role.value,
+                    new_role = "student" if mine else role.value
+                    new_teacher = ctx.user.account_id if mine else (teacher.value if new_role == "student" else None)
+                    new = await run.io_bound(lambda: store.create(username.value or "", pw, role=new_role,
                                                                   full_name=full_name.value or "",
-                                                                  email=email.value or "", must_change=True))
+                                                                  email=email.value or "", must_change=True,
+                                                                  teacher_id=new_teacher))
                     if not active.value:
                         await run.io_bound(lambda: store.update(new.id, active=False))
                     dialog.close()
@@ -184,10 +230,15 @@ def _user_dialog(ctx, acc=None, on_done=None) -> None:
                                                "role": new.role, "password": pw, "status": "created"}])
                     else:
                         ui.notify(ctx.t("users.created", name=new.username), type="positive")
-                else:
+                elif mine:
                     await run.io_bound(lambda: store.update(acc.id, full_name=full_name.value or "",
-                                                            email=email.value or "", role=role.value,
-                                                            active=active.value))
+                                                            email=email.value or "", active=active.value))
+                    dialog.close()
+                    ui.notify(ctx.t("users.saved", name=acc.username), type="positive")
+                else:
+                    await run.io_bound(lambda: store.update(
+                        acc.id, full_name=full_name.value or "", email=email.value or "", role=role.value,
+                        active=active.value, teacher_id=teacher.value if role.value == "student" else None))
                     dialog.close()
                     ui.notify(ctx.t("users.saved", name=acc.username), type="positive")
             except AccountError as e:
@@ -227,7 +278,8 @@ def _show_passwords(ctx, rows: list[dict]) -> None:
     dialog.open()
 
 
-def _import_dialog(ctx, on_done) -> None:
+def _import_dialog(ctx, on_done, *, mine: bool = False) -> None:
+    """CSV import; mine: students of the current teacher (no role / teacher columns needed)."""
     store: AccountStore = ctx.state.accounts
     with ui.dialog() as dialog, ui.card().classes("w-[40rem] max-w-full gap-2"):
         ui.label(ctx.t("users.import_title")).classes("text-lg font-medium")
@@ -243,12 +295,23 @@ def _import_dialog(ctx, on_done) -> None:
 
         ui.upload(label=ctx.t("users.import_file"), auto_upload=True, on_upload=on_upload) \
             .props("accept=.csv,.txt flat bordered dense").classes("w-full")
-        role = ui.select({r: ctx.t(f"role.{r}") for r in ROLES}, value="student",
-                         label=ctx.t("users.import_role")).props("outlined dense").classes("w-60")
+        with ui.row().classes("gap-2"):
+            role = ui.select({r: ctx.t(f"role.{r}") for r in ROLES}, value="student",
+                             label=ctx.t("users.import_role")).props("outlined dense").classes("w-60")
+            teachers = _teacher_options(ctx)
+            teacher = ui.select(teachers, value=ctx.user.account_id if ctx.user.account_id in teachers else None,
+                                label=ctx.t("users.import_teacher")).props("outlined dense").classes("w-60")
+        if mine:
+            role.set_visibility(False)
+            teacher.set_visibility(False)
 
         async def go() -> None:
             try:
-                rows = await run.io_bound(store.import_csv, text.value or "", role.value)
+                if mine:        # a teacher creates only their own students (role / teacher columns ignored)
+                    rows = await run.io_bound(lambda: store.import_csv(text.value or "", "student",
+                                                                       ctx.user.account_id, only_students=True))
+                else:
+                    rows = await run.io_bound(store.import_csv, text.value or "", role.value, teacher.value)
             except Exception as e:                       # e.g. a broken CSV
                 notify_error(ctx, "E3001", "users.import_failed", error=str(e))
                 return
@@ -265,8 +328,9 @@ def _import_dialog(ctx, on_done) -> None:
     dialog.open()
 
 
-def _detail_dialog(ctx, acc, refresh) -> None:
-    """Progress of one user (teachers and admins) and the admin actions."""
+def _detail_dialog(ctx, acc, refresh, *, mine: bool = False) -> None:
+    """Progress of one user and the actions: an administrator everything, a teacher (mine) for their own
+    students edit, new password and block."""
     store: AccountStore = ctx.state.accounts
     data = store.progress(acc.id)
     with ui.dialog() as dialog, ui.card().classes("w-[44rem] max-w-full gap-2"):
@@ -293,7 +357,7 @@ def _detail_dialog(ctx, acc, refresh) -> None:
         else:
             ui.label(ctx.t("users.no_progress")).classes("text-grey-7")
 
-        if ctx.user.is_admin:
+        if ctx.user.is_admin or mine:
             def done() -> None:
                 dialog.close()
                 refresh()
@@ -316,13 +380,13 @@ def _detail_dialog(ctx, acc, refresh) -> None:
 
             with ui.row().classes("w-full gap-2 pt-2"):
                 ui.button(ctx.t("users.edit"), icon="edit",
-                          on_click=lambda: (dialog.close(), _user_dialog(ctx, acc, refresh))) \
+                          on_click=lambda: (dialog.close(), _user_dialog(ctx, acc, refresh, mine=mine))) \
                     .props("outline no-caps")
                 ui.button(ctx.t("users.reset_password"), icon="key",
                           on_click=lambda: confirm(ctx, ctx.t("users.reset_confirm", name=acc.username), reset,
                                                    danger=False)).props("outline no-caps")
                 ui.space()
-                if acc.id != ctx.user.account_id:
+                if acc.id != ctx.user.account_id and not mine:
                     ui.button(ctx.t("users.delete"), icon="delete",
                               on_click=lambda: confirm(ctx, ctx.t("users.delete_confirm", name=acc.username),
                                                        delete)).props("outline color=negative no-caps")
@@ -331,41 +395,45 @@ def _detail_dialog(ctx, acc, refresh) -> None:
     dialog.open()
 
 
-def users_csv(ctx, accounts, total: int) -> str:
+def users_csv(ctx, accounts, total: int, teachers: dict[int, str] | None = None) -> str:
+    teachers = teachers or {}
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["username", "full_name", "email", "role", "active", "solved", "total", "last_login", "created"])
+    w.writerow(["username", "full_name", "email", "role", "teacher", "active", "solved", "total", "last_login",
+                "created"])
     for a in accounts:
-        w.writerow([a.username, a.full_name, a.email, a.role, int(a.active), a.solved, total, a.last_login or "",
-                    a.created])
+        w.writerow([a.username, a.full_name, a.email, a.role, teachers.get(a.teacher_id, ""), int(a.active),
+                    a.solved, total, a.last_login or "", a.created])
     return "﻿" + buf.getvalue()
 
 
-async def users_page(state: AppState) -> None:
-    name = i18n.t("users.title", _lang(state))
-    with frame(state, active="users", crumbs=[name], title=name) as ctx:
+async def users_page(state: AppState, *, mine: bool = False) -> None:
+    """mine: /students - the current teacher's students; else /users - all accounts (administrator)."""
+    key = "students" if mine else "users"
+    name = i18n.t(f"{key}.title", _lang(state))
+    with frame(state, active=key, crumbs=[name], title=name) as ctx:
         store: AccountStore = state.accounts
         total = len(ctx.content.exercises())
-        ui.html(f"<h1>{ctx.t('users.title')}</h1>", sanitize=False)
-        ui.label(ctx.t("users.info_admin" if ctx.user.is_admin else "users.info_teacher")) \
-            .classes("text-sm text-grey-8")
+        ui.html(f"<h1>{ctx.t(f'{key}.title')}</h1>", sanitize=False)
+        ui.label(ctx.t("students.info" if mine else "users.info_admin")).classes("text-sm text-grey-8")
         accounts: dict[int, object] = {}
+        teacher_names: dict[int, str] = {}
 
         with ui.row().classes("w-full items-center gap-2"):
             search = ui.input(placeholder=ctx.t("users.filter")).props("dense outlined clearable") \
                 .classes("w-64")
             role_filter = ui.select({"": ctx.t("users.all_roles")} | {r: ctx.t(f"role.{r}") for r in ROLES},
                                     value="").props("dense outlined").classes("w-40")
+            role_filter.set_visibility(not mine)
             ui.space()
-            if ctx.user.is_admin:
-                ui.button(ctx.t("users.add"), icon="person_add", on_click=lambda: _user_dialog(ctx, None, refresh)) \
-                    .props("unelevated no-caps")
-                ui.button(ctx.t("users.import"), icon="group_add", on_click=lambda: _import_dialog(ctx, refresh)) \
-                    .props("outline no-caps")
+            ui.button(ctx.t("students.add" if mine else "users.add"), icon="person_add",
+                      on_click=lambda: _user_dialog(ctx, None, refresh, mine=mine)).props("unelevated no-caps")
+            ui.button(ctx.t("users.import"), icon="group_add",
+                      on_click=lambda: _import_dialog(ctx, refresh, mine=mine)).props("outline no-caps")
             ui.button(ctx.t("users.export"), icon="download",
                       on_click=lambda: ui.download.content(
-                          users_csv(ctx, list(accounts.values()), total).encode("utf-8"),
-                          "sql-trainer-users.csv", "text/csv")).props("outline no-caps")
+                          users_csv(ctx, list(accounts.values()), total, teacher_names).encode("utf-8"),
+                          f"sql-trainer-{key}.csv", "text/csv")).props("outline no-caps")
 
         cols = [{"name": "username", "label": ctx.t("users.username"), "field": "username", "sortable": True,
                  "align": "left"},
@@ -374,6 +442,8 @@ async def users_page(state: AppState) -> None:
                 {"name": "email", "label": ctx.t("users.email"), "field": "email", "align": "left"},
                 {"name": "role", "label": ctx.t("users.role"), "field": "role_text", "sortable": True,
                  "align": "left"},
+                {"name": "teacher", "label": ctx.t("users.teacher"), "field": "teacher", "sortable": True,
+                 "align": "left"},
                 {"name": "solved", "label": ctx.t("users.solved"), "field": "solved", "sortable": True},
                 {"name": "last_login", "label": ctx.t("users.last_login"), "field": "last_login", "sortable": True},
                 {"name": "state", "label": ctx.t("users.status"), "field": "state", "align": "left"}]
@@ -381,9 +451,15 @@ async def users_page(state: AppState) -> None:
             .props("dense flat bordered").classes("w-full users-table cursor-pointer")
         count = ui.label("").classes("text-xs text-grey-7")
 
+        if mine:
+            cols = [c for c in cols if c["name"] not in ("role", "teacher")]
+        table.columns = cols
+
         def refresh() -> None:
             accounts.clear()
-            for a in store.list_accounts():
+            teacher_names.clear()
+            teacher_names.update({t.id: t.username for t in store.teachers()})
+            for a in store.list_accounts(teacher_id=ctx.user.account_id if mine else None):
                 accounts[a.id] = a
             q = (search.value or "").strip().lower()
             rows = []
@@ -394,6 +470,7 @@ async def users_page(state: AppState) -> None:
                     continue
                 rows.append({"id": a.id, "username": a.username, "full_name": a.full_name, "email": a.email,
                              "role_text": ctx.t(f"role.{a.role}"), "solved": a.solved,
+                             "teacher": teacher_names.get(a.teacher_id, "") if a.role == "student" else "",
                              "last_login": a.last_login or "",
                              "state": ctx.t("users.active") if a.active else ctx.t("users.inactive")})
             table.rows = rows
@@ -403,8 +480,8 @@ async def users_page(state: AppState) -> None:
         def on_row(e) -> None:
             row = e.args[1] if isinstance(e.args, list) and len(e.args) > 1 else {}
             acc = store.get(int(row.get("id", 0) or 0))
-            if acc:
-                _detail_dialog(ctx, acc, refresh)
+            if acc and (not mine or acc.teacher_id == ctx.user.account_id):
+                _detail_dialog(ctx, acc, refresh, mine=mine)
 
         table.on("rowClick", on_row)
         search.on_value_change(lambda e: refresh())

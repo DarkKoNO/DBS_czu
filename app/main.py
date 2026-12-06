@@ -1,12 +1,13 @@
 """Database systems PEF CZU (SQL Trainer) – NiceGUI application and routing.
 
 Routes: /  /topic/<id>  /playground  /settings  /search  /practice/exercises  /practice/test
-        web mode: /login  /logout  /account  /users (teachers, admins)
+        more users: /login  /logout  /account  /students (teachers)  /users (admins)
 Start with:  python start.py   (or .venv python -m app.main)
 """
 from __future__ import annotations
 
 import atexit
+import contextlib
 import os
 import sys
 
@@ -149,9 +150,18 @@ async def account(request: Request):
 async def users(request: Request):
     if not get_state().auth.requires_login:
         return RedirectResponse("/settings")
-    if redirect := guard(request, "teacher"):
+    if redirect := guard(request, "admin"):
         return redirect
     await users_page(get_state())
+
+
+@ui.page("/students")
+async def students(request: Request):
+    if not get_state().auth.requires_login:
+        return RedirectResponse("/settings")
+    if redirect := guard(request, "teacher"):
+        return redirect
+    await users_page(get_state(), mine=True)
 
 
 def _on_exception(e: Exception) -> None:
@@ -171,16 +181,47 @@ def _on_exception(e: Exception) -> None:
         pass
 
 
+def storage_secret(cfg) -> str:
+    """The secret that signs the login cookies: configured, else generated once into data/storage_secret.
+    A known or short value would let anyone forge a session."""
+    secret = cfg.server.get("storage_secret") or ""
+    if secret:
+        if len(secret) < 16 or secret.startswith("change-me"):
+            print("SQLTRAINER_SERVER_STORAGE_SECRET ([server] storage_secret in config.toml) must be a long "
+                  "random string of at least 16 characters, not the placeholder from the compose file - or leave "
+                  "it empty and the application generates one into data/storage_secret.", file=sys.stderr)
+            sys.exit(2)
+        return secret
+    path = cfg.data_dir / "storage_secret"
+    try:
+        secret = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        secret = ""
+    if len(secret) < 16:
+        import secrets
+        secret = secrets.token_urlsafe(32)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(secret, encoding="utf-8")
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
+    return secret
+
+
+def listen_host(cfg, state: AppState) -> str:
+    """Other computers may connect only when they must log in: without more users everybody who reaches
+    the application would be its administrator. (Docker: the port mapping decides, see docker-compose.yml.)"""
+    host = cfg.server["host"]
+    if host not in ("127.0.0.1", "localhost", "::1") and not state.multi_user and not cfg.in_docker:
+        print(f"WARNING: listening on {host} needs more users (Settings); listening on 127.0.0.1 only.",
+              file=sys.stderr, flush=True)
+        return "127.0.0.1"
+    return host
+
+
 def main() -> None:
     os.chdir(ROOT)
     cfg = load_config()
-    secret = cfg.server.get("storage_secret") or ""
-    if cfg.is_web and (len(secret) < 16 or secret.startswith("change-me")):
-        # the secret signs the login cookies: a known or short value would let anyone forge a session
-        print("Web mode needs SQLTRAINER_SERVER_STORAGE_SECRET (or [server] storage_secret in config.toml): "
-              "a long random string of at least 16 characters, not the placeholder from the compose file.\n"
-              "  e.g.  python -c \"import secrets; print(secrets.token_urlsafe(32))\"", file=sys.stderr)
-        sys.exit(2)
+    secret = storage_secret(cfg)
     state = get_state()
     if state.content.errors:
         print("Content problems (the affected pages show the details):", file=sys.stderr)
@@ -197,19 +238,20 @@ def main() -> None:
     atexit.register(state.stop_bundled)
     # deleting example copies not used for N days (Settings): a timer in the application, no cron
     app.on_startup(lambda: background_tasks.create(copies.periodic(get_state()), name="copies-cleanup"))
-    theme.install(author=not cfg.is_web)
+    theme.install(author=not state.multi_user and not cfg.in_docker)
     app.on_exception(_on_exception)
     app.add_static_files("/static", ROOT / "app" / "static")      # erd.js, vendor/viz-standalone.js
-    host = cfg.server["host"]
+    host = listen_host(cfg, state)
     port = int(cfg.server["port"])
+    users = "more users" if state.multi_user else "one user"
     print(f"SQL Trainer running on http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}  "
-          f"(mode {cfg.mode}, engine {state.engine.name})")
+          f"({users}, engine {state.engine.name})")
     ui.run(
         title="Database systems PEF CZU",
         host=host,
         port=port,
-        show=bool(cfg.server.get("open_browser", True)) and not cfg.is_web,
-        storage_secret=secret or "sql-trainer-local",
+        show=bool(cfg.server.get("open_browser", True)) and not cfg.is_web and not cfg.in_docker,
+        storage_secret=secret,
         reload=os.environ.get("SQLTRAINER_DEV") == "1",
         favicon="🗄️",
         language="cs" if cfg.ui.get("default_language") == "cs" else "en-US",

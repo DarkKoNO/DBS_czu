@@ -343,7 +343,7 @@ role.student: student
 role.teacher: učitel
 role.admin: administrátor
 login.title: Přihlášení
-login.username: Uživatelské jméno
+login.username: Uživatelské jméno nebo e-mail
 login.password: Heslo
 login.submit: Přihlásit
 login.fill_in: Vyplňte jméno i heslo.
@@ -374,7 +374,7 @@ accounts.err.inactive: Účet je zablokovaný. Obraťte se na vyučujícího.
 accounts.err.locked: "Příliš mnoho neúspěšných pokusů. Zkuste to znovu za {s} s."
 users.title: Uživatelé
 users.info_teacher: Seznam uživatelů a jejich pokrok ve cvičeních. Klik na řádek zobrazí podrobnosti.
-users.info_admin: Seznam uživatelů a jejich pokrok. Klik na řádek zobrazí podrobnosti, úpravy, reset hesla a smazání.
+users.info_admin: Všechny účty a jejich pokrok. Klik na řádek zobrazí podrobnosti, úpravy, reset hesla a smazání.
 users.filter: Hledat jméno, login, e-mail…
 users.all_roles: Všechny role
 users.add: Přidat uživatele
@@ -411,7 +411,7 @@ users.passwords_title: Hesla nových účtů
 users.passwords_info: Hesla se zobrazují jen teď. Stáhněte si je nebo opište; uživatelé si je při prvním přihlášení změní.
 users.passwords_download: Stáhnout CSV s hesly
 users.import_title: Import uživatelů z CSV
-users.import_info: "Vložte text nebo nahrajte soubor CSV (oddělovač `;` nebo `,`). Sloupce s hlavičkou: **username** (povinný), full_name, email, role, password. Bez hlavičky: login; jméno; e-mail. Chybějící heslo se vygeneruje."
+users.import_info: "Vložte text nebo nahrajte soubor CSV (oddělovač `;` nebo `,`). Sloupce s hlavičkou: **username** a **email** (povinné), full_name, role, password, teacher (login učitele). Bez hlavičky: login; jméno; e-mail. Chybějící heslo se vygeneruje."
 users.import_file: Soubor CSV
 users.import_role: Role (když ji CSV neuvádí)
 users.import_go: Založit účty
@@ -420,6 +420,41 @@ users.import_created: založen
 users.import_exists: už existuje
 users.import_error: chyba
 users.import_reset: nové heslo
+
+nav.students: Moji studenti
+students.title: Moji studenti
+students.info: Vaši studenti a jejich pokrok ve cvičeních. Nové studenty můžete založit nebo naimportovat – přiřadí se vám. Klik na řádek zobrazí podrobnosti.
+students.add: Přidat studenta
+students.add_title: Nový student
+users.teacher: Učitel
+users.import_teacher: Učitel studentů (když ho CSV neuvádí)
+account.email_missing: Doplňte prosím svůj e-mail.
+account.email_saved: E-mail je uložený.
+accounts.err.email_required: Vyplňte e-mail.
+accounts.err.bad_email: Neplatný e-mail.
+accounts.err.email_exists: "E-mail {email} už používá jiný účet."
+accounts.err.bad_teacher: Učitelem může být jen účet s rolí učitel nebo administrátor.
+
+# ---- more users (Settings)
+users_mode.title: Více uživatelů
+users_mode.off_info: "Teď aplikaci používá jeden uživatel bez přihlášení. Po zapnutí se každý přihlašuje svým účtem (login nebo e-mail a heslo) a má svá data; vy se stanete administrátorem a můžete přidávat studenty a učitele. Váš dosavadní pokrok a vaše databáze přejdou na váš účet."
+users_mode.first_admin: Účet administrátora (váš)
+users_mode.existing: "Účty už existují (více uživatelů bylo zapnuté dřív). Pro zapnutí se přihlaste jako administrátor."
+users_mode.switch_on: Zapnout více uživatelů
+users_mode.on_info: "Zapnuto: každý se přihlašuje svým účtem. Účty spravujete v nabídce účtu (Uživatelé, Moji studenti)."
+users_mode.forced: "Více uživatelů je zapnuté konfigurací serveru (SQLTRAINER_MODE=web), v aplikaci ho nelze vypnout."
+users_mode.switch_off: Vypnout více uživatelů
+users_mode.switch_off_confirm: "Vypnout více uživatelů? Aplikace pak poběží bez přihlášení s vašimi daty a kdokoli, kdo ji otevře, bude administrátor. Účty ostatních zůstanou uložené pro opětovné zapnutí."
+users_mode.network: Přístup z jiných počítačů
+users_mode.network_info: "Aplikace bude poslouchat na všech síťových rozhraních (port {port}); jinak jen na tomto počítači. Projeví se po restartu aplikace. Windows se může zeptat na povolení ve firewallu. Pro přístup z internetu použijte HTTPS (reverse proxy)."
+users_mode.network_saved: Uloženo do config.toml. Projeví se po restartu aplikace.
+users_mode.failed: "Zapnutí více uživatelů se nepodařilo: {error}"
+users_mode.off_failed: "Vypnutí více uživatelů se nepodařilo: {error}"
+users_mode.network_failed: "Nastavení přístupu z jiných počítačů se nepodařilo uložit: {error}"
+users_mode.err.not_isolated: "Více uživatelů nejde zapnout: databáze neumí oddělit data uživatelů ({reason}). U externího PostgreSQL dejte uživateli databáze právo CREATEROLE."
+users_mode.err.accounts_exist: Účty už existují – přihlaste se jako administrátor.
+users_mode.err.not_admin: Více uživatelů může zapnout jen administrátor.
+users_mode.err.forced: Více uživatelů je zapnuté konfigurací serveru, v aplikaci ho nelze vypnout.
 
 # ---- data model layout editor
 erd_editor.title: Rozmístění datového modelu

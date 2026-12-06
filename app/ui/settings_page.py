@@ -42,13 +42,16 @@ async def settings_page(state: AppState) -> None:
         cfg = state.config
         ui.html(f"<h1>{ctx.t('settings.title')}{fav_star_html(ctx, 'settings')}</h1>", sanitize=False)
 
-        if ctx.is_web:      # account: who is logged in, links to the account page and the user list
+        if ctx.multi_user:  # account: who is logged in, links to the account page and the user list
             with section(ctx.t("account.title")):
                 ui.label(f"{ctx.user.name} · {ctx.t(f'role.{ctx.user.role}')}")
                 with ui.row().classes("gap-2"):
                     ui.button(ctx.t("account.password"), icon="key", on_click=lambda: ui.navigate.to("/account")) \
                         .props("outline no-caps")
                     if ctx.user.is_teacher:
+                        ui.button(ctx.t("nav.students"), icon="school",
+                                  on_click=lambda: ui.navigate.to("/students")).props("outline no-caps")
+                    if ctx.user.is_admin:
                         ui.button(ctx.t("nav.users"), icon="group", on_click=lambda: ui.navigate.to("/users")) \
                             .props("outline no-caps")
                     ui.button(ctx.t("nav.logout"), icon="logout", on_click=lambda: ui.navigate.to("/logout")) \
@@ -87,6 +90,12 @@ async def settings_page(state: AppState) -> None:
                 ui.label(ctx.t("erd_editor.settings_info")).classes("text-sm text-grey-8")
                 ui.button(ctx.t("erd_editor.title"), icon="schema",
                           on_click=lambda: ui.navigate.to("/erd-editor")).props("outline no-caps")
+
+        # one user / more users with login (admin only)
+        if ctx.can_admin:
+            from .users_section import users_section
+            with section(ctx.t("users_mode.title")):
+                users_section(ctx, state)
 
         # contact of the administrator, shown in error messages (admin only)
         if ctx.can_admin:
@@ -131,7 +140,7 @@ async def settings_page(state: AppState) -> None:
             solved = len(ctx.progress.solved_ids())
             total = len(ctx.content.exercises())
             ui.label(ctx.t("settings.progress_info", solved=solved, total=total))
-            if not cfg.is_web:
+            if ctx.user.account_id is None:
                 ui.label(ctx.t("settings.progress_file", path=str(cfg.data_dir / "progress.json"))) \
                     .classes("text-xs text-grey-7")
             with ui.row().classes("gap-2 items-center"):
@@ -146,7 +155,7 @@ async def settings_page(state: AppState) -> None:
                     except (ValueError, UnicodeDecodeError) as ex:
                         notify_error(ctx, "E2005", "settings.progress_import_failed", error=str(ex))
 
-                if not cfg.is_web:     # web: the progress is seen by the teacher, so it is not imported
+                if not ctx.multi_user:     # more users: the teacher sees the progress, so it is not imported
                     ui.upload(label=ctx.t("settings.progress_import"), auto_upload=True, on_upload=on_upload) \
                         .props("accept=.json flat bordered dense").classes("w-72")
                 ui.button(ctx.t("settings.progress_clear"), icon="delete",

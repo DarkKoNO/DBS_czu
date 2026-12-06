@@ -24,7 +24,7 @@ class PageContext:
         self.dark = bool(self.storage.get("dark", False))
         # web pages are only built for a logged-in user (main.py redirects to /login otherwise)
         self.user: User = state.auth.current_user(self.storage) or LOCAL_USER
-        if cfg.is_web and self.user.account_id is not None and state.accounts is not None:
+        if self.user.account_id is not None and state.accounts is not None:
             self.progress = Progress(AccountProgress(state.accounts, self.user.account_id))
         else:
             self.progress = Progress(FileProgress(cfg.data_dir / "progress.json"))
@@ -110,18 +110,24 @@ class PageContext:
         return str(site.get("support_email", "") or "") if site is not None else ""
 
     @property
-    def is_web(self) -> bool:
-        return self.state.config.is_web
+    def multi_user(self) -> bool:
+        """More users with login (Settings; forced by mode = "web")."""
+        return self.state.multi_user
+
+    @property
+    def layouts_in_data(self) -> bool:
+        """The default data model layout is saved to data/ (server, Docker), not into the repository."""
+        return self.multi_user or self.state.config.in_docker
 
     @property
     def can_admin(self) -> bool:
-        """Database settings, user management (local mode: always)."""
-        return (not self.is_web) or self.user.is_admin
+        """Database settings, user management (one user: always)."""
+        return (not self.multi_user) or self.user.is_admin
 
     @property
     def can_see_users(self) -> bool:
-        """The list of users and their progress (teachers and admins, web mode only)."""
-        return self.is_web and self.user.is_teacher
+        """The list of (own) students and their progress (teachers and admins, more users only)."""
+        return self.multi_user and self.user.is_teacher
 
     # ------------------------------------------------------------------ change notifications
     def on_change(self, callback: Callable[[], None]) -> None:

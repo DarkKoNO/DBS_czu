@@ -45,7 +45,7 @@ def test_first_admin_from_env(tmp_path):
 
 
 def test_create_and_rules(store):
-    store.create("jnovak", "heslo-1234", full_name="Jan Novák")
+    store.create("jnovak", "heslo-1234", full_name="Jan Novák", email="jnovak@test.cz")
     assert err(store.create, "JNOVAK", "heslo-1234") == "accounts.err.exists"     # names ignore case
     assert err(store.create, "x", "heslo-1234") == "accounts.err.bad_name"
     assert err(store.create, "bad name", "heslo-1234") == "accounts.err.bad_name"
@@ -56,14 +56,14 @@ def test_create_and_rules(store):
 
 
 def test_login_and_session(store):
-    a = store.create("eva", "heslo-1234", role="teacher", must_change=False)
+    a = store.create("eva", "heslo-1234", role="teacher", must_change=False, email="eva@test.cz")
     got = store.authenticate("Eva", "heslo-1234")
     assert got.id == a.id and got.last_login
     assert err(store.authenticate, "eva", "spatne") == "accounts.err.bad_login"
     assert err(store.authenticate, "nikdo", "heslo-1234") == "accounts.err.bad_login"
 
     storage: dict = {}
-    auth = make_auth("web", store)
+    auth = make_auth(True, store)
     assert auth.requires_login and auth.current_user(storage) is None
     PasswordAuth.login(storage, got)
     user = auth.current_user(storage)
@@ -75,11 +75,11 @@ def test_login_and_session(store):
     store.update(a.id, active=False)                         # blocked: logged out, cannot log in
     assert auth.current_user(storage) is None
     assert err(store.authenticate, "eva", "nove-heslo-1") == "accounts.err.inactive"
-    assert make_auth("local", None).current_user({}).is_admin
+    assert make_auth(False, None).current_user({}).is_admin
 
 
 def test_change_own_password(store):
-    a = store.create("petr", "heslo-1234")
+    a = store.create("petr", "heslo-1234", email="petr@test.cz")
     assert a.must_change
     assert err(store.change_own_password, a.id, "spatne", "nove-heslo-1") == "accounts.err.wrong_old"
     assert err(store.change_own_password, a.id, "heslo-1234", "heslo-1234") == "accounts.err.same_password"
@@ -89,12 +89,12 @@ def test_change_own_password(store):
 
 
 def test_throttling(store, monkeypatch):
-    store.create("ota", "heslo-1234")
+    store.create("ota", "heslo-1234", email="ota@test.cz")
     for _ in range(acc_mod.MAX_FAILURES):
         err(store.authenticate, "ota", "spatne", "1.2.3.4")
     # locked even with the right password, another name from the same address is not
     assert err(store.authenticate, "ota", "heslo-1234", "1.2.3.4") == "accounts.err.locked"
-    store.create("iva", "heslo-1234")
+    store.create("iva", "heslo-1234", email="iva@test.cz")
     assert store.authenticate("iva", "heslo-1234", "1.2.3.4")
     t = store.throttle
     t._locked = {k: 0 for k in t._locked}                    # the lock expired
@@ -102,19 +102,19 @@ def test_throttling(store, monkeypatch):
 
 
 def test_last_admin_stays(store):
-    a = store.create("root", "heslo-1234", role="admin")
+    a = store.create("root", "heslo-1234", role="admin", email="root@test.cz")
     assert err(store.update, a.id, role="student") == "accounts.err.last_admin"
     assert err(store.update, a.id, active=False) == "accounts.err.last_admin"
     assert err(store.delete, a.id) == "accounts.err.last_admin"
-    b = store.create("root2", "heslo-1234", role="admin")
+    b = store.create("root2", "heslo-1234", role="admin", email="root2@test.cz")
     store.update(a.id, role="teacher")
     assert store.get(a.id).role == "teacher"
     assert err(store.delete, b.id) == "accounts.err.last_admin"
 
 
 def test_progress_per_account(store):
-    a = store.create("s1", "heslo-1234")
-    b = store.create("s2", "heslo-1234")
+    a = store.create("s1", "heslo-1234", email="s1@test.cz")
+    b = store.create("s2", "heslo-1234", email="s2@test.cz")
     pa = Progress(AccountProgress(store, a.id))
     pa.record("ex1", "SELECT 1", True)
     pa.record("ex2", "SELECT 2", False)
@@ -126,18 +126,20 @@ def test_progress_per_account(store):
 
 
 def test_csv_import(store):
-    store.create("exists", "heslo-1234")
-    text = "﻿username;full_name;email;role\nanna;Anna Malá;anna@x.cz;\nbob;Bob;;teacher\nexists;X;;\n;;;\nb a d;;;\n"
+    store.create("exists", "heslo-1234", email="exists@test.cz")
+    text = ("﻿username;full_name;email;role\nanna;Anna Malá;anna@x.cz;\nbob;Bob;bob@x.cz;teacher\n"
+            "exists;X;e@x.cz;\n;;;\nb a d;;;\nnomail;N;;\n")
     rows = store.import_csv(text)
     by = {r["username"]: r for r in rows}
     assert by["anna"]["status"] == "created" and by["anna"]["role"] == "student" and len(by["anna"]["password"]) == 10
     assert by["bob"]["role"] == "teacher"
     assert by["exists"]["status"] == "exists" and not by["exists"]["password"]
     assert by["b a d"]["status"] == "error"
+    assert by["nomail"]["status"] == "error" and by["nomail"]["error"] == "accounts.err.email_required"
     assert store.authenticate("anna", by["anna"]["password"]).must_change
     assert store.by_name("anna").full_name == "Anna Malá"
     # without a header, comma separated
-    rows = store.import_csv("cyril,Cyril Nový,c@x.cz\ndana,Dana")
+    rows = store.import_csv("cyril,Cyril Nový,c@x.cz\ndana,Dana,d@x.cz")
     assert [r["status"] for r in rows] == ["created", "created"]
     assert store.by_name("cyril").email == "c@x.cz"
     csv_text = acc_mod.passwords_csv(rows)

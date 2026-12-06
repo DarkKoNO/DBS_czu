@@ -180,6 +180,7 @@ class _State:
     def __init__(self, engine, web: bool):
         self.engine = engine
         self.site = _Site()
+        self.multi_user = web
         self.config = type("C", (), {"is_web": web, "limits": {}})()
 
 

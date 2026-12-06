@@ -175,6 +175,23 @@ class SQLiteEngine:
         except OSError:
             pass
 
+    def rename_user(self, old: str, new: str) -> None:
+        """Give the data of user `old` (my database, example copies) to `new`, who has none yet
+        (one user -> the first administrator when more users are switched on)."""
+        moves = [(self.sandbox_path(old), self.sandbox_path(new)),
+                 (self.sandbox_dir / _safe_id(old), self.sandbox_dir / _safe_id(new))]
+        for src, dst in moves:
+            if not src.exists() or dst.exists():
+                continue
+            for attempt in range(25):           # not _replace: that deletes the source when it fails
+                try:
+                    os.rename(src, dst)
+                    break
+                except PermissionError:
+                    if attempt == 24:
+                        raise
+                    time.sleep(0.2)
+
     # ------------------------------------------------------------------ example copies
     def copy_path(self, user_id: str, key: str) -> Path:
         return self.sandbox_dir / _safe_id(user_id) / f"{_safe_key(key)}.db"

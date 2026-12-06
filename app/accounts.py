@@ -1,7 +1,8 @@
 """User accounts for web mode: data/app.db (SQLite, stdlib only).
 
 Tables:
-  users     – login name, full name, e-mail, role (student | teacher | admin), scrypt password hash,
+  users     – login name, full name, e-mail (required for new accounts, unique), role (student | teacher | admin),
+              teacher (the student's teacher, by default the first administrator), scrypt password hash,
               must_change (forced password change on the next login), active, session token, timestamps
   progress  – exercise progress per account (JSON, the same shape as data/progress.json)
 
@@ -27,6 +28,7 @@ from typing import Any
 ROLES = ("student", "teacher", "admin")
 MIN_PASSWORD = 8
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._@-]{2,64}$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # login throttling: after MAX_FAILURES failed attempts within WINDOW_S the login name is locked for LOCK_S
 # seconds; the client address has a higher limit (a school network / proxy shares one address)
@@ -47,7 +49,8 @@ CREATE TABLE IF NOT EXISTS users (
     active       INTEGER NOT NULL DEFAULT 1,
     token        TEXT NOT NULL,
     created      TEXT NOT NULL,
-    last_login   TEXT
+    last_login   TEXT,
+    teacher_id   INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS progress (
     user_id  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -78,6 +81,7 @@ class Account:
     token: str
     created: str
     last_login: str | None
+    teacher_id: int | None = None   # the student's teacher (account id)
     solved: int = 0                 # number of solved exercises (filled by list_accounts)
 
     @property
@@ -166,6 +170,18 @@ class AccountStore:
         self._lock = threading.Lock()
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+            self._migrate(conn)
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection) -> None:
+        """Older app.db: the teacher column and the unique e-mail (version 0.4)."""
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
+        if "teacher_id" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL")
+        try:
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(email)) WHERE email <> ''")
+        except sqlite3.IntegrityError:      # duplicates from before: the rule holds for new changes (checked in code)
+            pass
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=10)
@@ -179,7 +195,7 @@ class AccountStore:
         return Account(id=row["id"], username=row["username"], full_name=row["full_name"], email=row["email"],
                        role=row["role"], must_change=bool(row["must_change"]), active=bool(row["active"]),
                        token=row["token"], created=row["created"], last_login=row["last_login"],
-                       solved=row["solved"] if "solved" in keys else 0)
+                       teacher_id=row["teacher_id"], solved=row["solved"] if "solved" in keys else 0)
 
     # -------------------------------------------------------------- queries
     def count(self) -> int:
@@ -196,10 +212,32 @@ class AccountStore:
             row = conn.execute("SELECT * FROM users WHERE username = ?", (username.strip(),)).fetchone()
         return self._account(row) if row else None
 
-    def list_accounts(self) -> list[Account]:
+    def by_email(self, email: str) -> Account | None:
+        email = email.strip()
+        if not email:
+            return None
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE lower(email) = lower(?)", (email,)).fetchone()
+        return self._account(row) if row else None
+
+    def first_admin(self) -> Account | None:
+        """The default teacher of students: the oldest active administrator."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1").fetchone()
+        return self._account(row) if row else None
+
+    def teachers(self) -> list[Account]:
+        """Accounts that can be a teacher of students (teachers and administrators)."""
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM users WHERE role IN ('teacher', 'admin') ORDER BY username").fetchall()
+        return [self._account(r) for r in rows]
+
+    def list_accounts(self, teacher_id: int | None = None) -> list[Account]:
+        """All accounts, or (teacher_id) only the students of that teacher."""
+        where, args = ("WHERE u.teacher_id = ? AND u.role = 'student' ", (teacher_id,)) if teacher_id else ("", ())
         with self._connect() as conn:
             rows = conn.execute("SELECT u.*, p.data AS pdata FROM users u LEFT JOIN progress p ON p.user_id = u.id "
-                                "ORDER BY u.role DESC, u.username").fetchall()
+                                + where + "ORDER BY u.role DESC, u.username", args).fetchall()
         result = []
         for row in rows:
             acc = self._account(row)
@@ -211,31 +249,72 @@ class AccountStore:
         return result
 
     # -------------------------------------------------------------- changes
+    def _check_email(self, email: str, user_id: int | None = None, *, required: bool = True) -> str:
+        email = email.strip()
+        if not email:
+            if required:
+                raise AccountError("accounts.err.email_required")
+            return ""
+        if not EMAIL_RE.match(email):
+            raise AccountError("accounts.err.bad_email")
+        other = self.by_email(email)
+        if other is not None and other.id != user_id:
+            raise AccountError("accounts.err.email_exists", email=email)
+        return email
+
+    def _check_teacher(self, teacher_id: int | None) -> int | None:
+        if teacher_id is None:
+            return None
+        t = self.get(teacher_id)
+        if t is None or t.role not in ("teacher", "admin"):
+            raise AccountError("accounts.err.bad_teacher")
+        return t.id
+
     def create(self, username: str, password: str, *, role: str = "student", full_name: str = "",
-               email: str = "", must_change: bool = True) -> Account:
+               email: str = "", must_change: bool = True, teacher_id: int | None = None,
+               require_email: bool = True) -> Account:
+        """A new account. A student without a teacher gets the first administrator.
+        require_email=False only for the generated first administrator (asked for it after the login)."""
         username = username.strip()
         if not USERNAME_RE.match(username):
             raise AccountError("accounts.err.bad_name")
         if role not in ROLES:
             raise AccountError("accounts.err.bad_role", role=role)
+        if self.by_name(username) is not None:
+            raise AccountError("accounts.err.exists", name=username)
         check_password_rules(password, username)
+        email = self._check_email(email, required=require_email)
+        teacher_id = self._check_teacher(teacher_id)
+        if role == "student" and teacher_id is None:
+            admin = self.first_admin()
+            teacher_id = admin.id if admin else None
         with self._lock, self._connect() as conn:
             try:
                 cur = conn.execute(
-                    "INSERT INTO users (username, full_name, email, role, pw_hash, must_change, token, created) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (username, full_name.strip(), email.strip(), role, hash_password(password), int(must_change),
-                     secrets.token_hex(16), _now()))
-            except sqlite3.IntegrityError:
+                    "INSERT INTO users (username, full_name, email, role, pw_hash, must_change, token, created, "
+                    "teacher_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (username, full_name.strip(), email, role, hash_password(password), int(must_change),
+                     secrets.token_hex(16), _now(), teacher_id))
+            except sqlite3.IntegrityError as e:
+                if "email" in str(e):
+                    raise AccountError("accounts.err.email_exists", email=email) from None
                 raise AccountError("accounts.err.exists", name=username) from None
             new_id = cur.lastrowid
         return self.get(new_id)
 
     def update(self, user_id: int, *, full_name: str | None = None, email: str | None = None,
-               role: str | None = None, active: bool | None = None) -> Account:
+               role: str | None = None, active: bool | None = None, teacher_id: "int | None | bool" = False
+               ) -> Account:
+        """teacher_id: False = keep, None = none, else the account id of a teacher / administrator."""
         acc = self._require(user_id)
         if role is not None and role not in ROLES:
             raise AccountError("accounts.err.bad_role", role=role)
+        if email is not None:
+            email = self._check_email(email, user_id)
+        if teacher_id is not False:
+            teacher_id = self._check_teacher(teacher_id)  # type: ignore[arg-type]
+            if teacher_id == user_id:
+                raise AccountError("accounts.err.bad_teacher")
         # the last active admin must stay an active admin
         if acc.role == "admin" and acc.active and (role not in (None, "admin") or active is False):
             self._keep_one_admin(user_id)
@@ -244,13 +323,24 @@ class AccountStore:
             if value is not None:
                 fields.append(f"{name} = ?")
                 values.append(value.strip() if name != "role" else value)
+        if teacher_id is not False:
+            fields.append("teacher_id = ?")
+            values.append(teacher_id)
         if active is not None:
             fields += ["active = ?", "token = ?"] if not active else ["active = ?"]
             values += [0, secrets.token_hex(16)] if not active else [1]
         if fields:
             with self._lock, self._connect() as conn:
                 conn.execute(f"UPDATE users SET {', '.join(fields)} WHERE id = ?", (*values, user_id))
+        if role == "student" and acc.role != "student":
+            self._hand_over_students(user_id)       # no longer a teacher: the students go to the first admin
         return self.get(user_id)
+
+    def _hand_over_students(self, teacher_id: int) -> None:
+        admin = self.first_admin()
+        with self._lock, self._connect() as conn:
+            conn.execute("UPDATE users SET teacher_id = ? WHERE teacher_id = ?",
+                         (admin.id if admin and admin.id != teacher_id else None, teacher_id))
 
     def set_password(self, user_id: int, password: str, *, must_change: bool = False) -> Account:
         """New password and a new session token (other browsers are logged out)."""
@@ -280,6 +370,7 @@ class AccountStore:
         acc = self._require(user_id)
         if acc.role == "admin" and acc.active:
             self._keep_one_admin(user_id)
+        self._hand_over_students(user_id)       # before the delete (ON DELETE SET NULL would lose them)
         with self._lock, self._connect() as conn:
             conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         return acc
@@ -305,8 +396,10 @@ class AccountStore:
         left = self.throttle.locked_for(name_key, client_key)
         if left:
             raise AccountError("accounts.err.locked", s=left)
-        with self._connect() as conn:
-            row = conn.execute("SELECT * FROM users WHERE username = ?", (username.strip(),)).fetchone()
+        with self._connect() as conn:       # the login name or the e-mail
+            row = conn.execute("SELECT * FROM users WHERE username = ? OR (email <> '' AND lower(email) = lower(?)) "
+                               "ORDER BY username = ? DESC LIMIT 1",
+                               (username.strip(), username.strip(), username.strip())).fetchone()
         # verify even an unknown name (against a dummy hash), so the time does not reveal which names exist
         ok = verify_password(password, row["pw_hash"] if row else _DUMMY_HASH)
         if not row or not ok:
@@ -347,21 +440,24 @@ class AccountStore:
                          (user_id, json.dumps(data, ensure_ascii=False), _now()))
 
     # -------------------------------------------------------------- first admin, CSV import
-    def ensure_admin(self, username: str = "", password: str = "") -> tuple[str, str] | None:
+    def ensure_admin(self, username: str = "", password: str = "", email: str = "") -> tuple[str, str] | None:
         """No account yet: create the first admin (from the arguments, else 'admin' with a generated
-        password that must be changed). Returns (name, password) when the password was generated."""
+        password that must be changed; a missing e-mail is asked for after the login).
+        Returns (name, password) when the password was generated."""
         if self.count():
             return None
         if username and password:
-            self.create(username, password, role="admin", must_change=False)
+            self.create(username, password, role="admin", email=email, must_change=False, require_email=False)
             return None
         password = generate_password(12)
-        self.create(username or "admin", password, role="admin", must_change=True)
+        self.create(username or "admin", password, role="admin", email=email, must_change=True, require_email=False)
         return username or "admin", password
 
-    def import_csv(self, text: str, default_role: str = "student") -> list[dict[str, str]]:
+    def import_csv(self, text: str, default_role: str = "student", teacher_id: int | None = None, *,
+                   only_students: bool = False) -> list[dict[str, str]]:
         """Create accounts from CSV text. Columns (header, any order, ; or , separated):
-        username (required), full_name / name, email, role, password. A missing password is generated.
+        username (required), full_name / name, email (required), role, password, teacher (login name of the
+        student's teacher; default `teacher_id`, else the first administrator). A missing password is generated.
 
         Returns one row per input line: username, full_name, role, password (only new accounts, generated or
         given), status ("created" | "exists" | "error"), error (i18n key)."""
@@ -389,19 +485,26 @@ class AccountStore:
                      "full_name": pick(r, "full_name", "name", "jmeno", "jméno"),
                      "email": pick(r, "email", "e-mail", "mail"),
                      "role": pick(r, "role").lower(),
-                     "password": pick(r, "password", "heslo")} for r in reader]
+                     "password": pick(r, "password", "heslo"),
+                     "teacher": pick(r, "teacher", "ucitel", "učitel")} for r in reader]
         result = []
         for r in rows:
             name = r.get("username", "").strip()
             if not name:
                 continue
-            role = r.get("role") or default_role
+            role = "student" if only_students else (r.get("role") or default_role)
             password = r.get("password") or generate_password()
             out = {"username": name, "full_name": r.get("full_name", ""), "role": role, "password": "",
                    "status": "created", "error": ""}
             try:
+                teacher = teacher_id
+                if r.get("teacher") and not only_students:     # a teacher imports only their own students
+                    t = self.by_name(r["teacher"])
+                    if t is None or t.role not in ("teacher", "admin"):
+                        raise AccountError("accounts.err.bad_teacher")
+                    teacher = t.id
                 self.create(name, password, role=role, full_name=r.get("full_name", ""), email=r.get("email", ""),
-                            must_change=True)
+                            must_change=True, teacher_id=teacher if role == "student" else None)
                 out["password"] = password
             except AccountError as e:
                 out["status"] = "exists" if e.key == "accounts.err.exists" else "error"

@@ -129,6 +129,8 @@ def _user_menu(ctx: PageContext) -> None:
             ui.separator()
             ui.menu_item(ctx.t("nav.account"), on_click=lambda: ui.navigate.to("/account"))
             if ctx.user.is_teacher:
+                ui.menu_item(ctx.t("nav.students"), on_click=lambda: ui.navigate.to("/students"))
+            if ctx.user.is_admin:
                 ui.menu_item(ctx.t("nav.users"), on_click=lambda: ui.navigate.to("/users"))
             ui.menu_item(ctx.t("nav.logout"), on_click=lambda: ui.navigate.to("/logout"))
     btn.tooltip(ctx.t("nav.account"))
@@ -204,13 +206,13 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
             .props("flat dense color=white no-caps")
         ui.button(icon="settings", on_click=lambda: ui.navigate.to("/settings")).props("flat round dense color=white") \
             .tooltip(ctx.t("nav.settings"))
-        if ctx.is_web:
+        if ctx.multi_user:
             _user_menu(ctx)
 
     with ui.left_drawer(value=True, bordered=True).classes("p-1").props("width=290 breakpoint=900") as drawer:
         _menu(ctx, active)
 
-    if ctx.is_web:
+    if ctx.multi_user:
         # an open page of a blocked / deleted account, or after a password change elsewhere, goes to the login
         def check_session() -> None:
             if state.auth.current_user(ctx.storage) is None:

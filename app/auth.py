@@ -1,4 +1,4 @@
-"""Authentication: local mode has one user without login, web mode requires an account (app.accounts)."""
+"""Authentication: one user works without login, more users (AppState.multi_user) log in to accounts."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -37,12 +37,16 @@ class AuthProvider(Protocol):
 
 
 class NoAuth:
-    """Local mode: one user 'local' with every right, no login."""
+    """One user with every right, no login: 'local', or - after more users were switched off again - the
+    administrator who switched them off (their account data are used)."""
 
     requires_login = False
 
+    def __init__(self, user: User = LOCAL_USER):
+        self.user = user
+
     def current_user(self, storage: dict) -> User:
-        return LOCAL_USER
+        return self.user
 
 
 def user_of(acc: Account) -> User:
@@ -72,9 +76,12 @@ class PasswordAuth:
         storage.pop(SESSION_TOKEN, None)
 
 
-def make_auth(mode: str, store: AccountStore | None) -> AuthProvider:
-    if mode == "web":
+def make_auth(multi_user: bool, store: AccountStore | None, single_account: int | None = None) -> AuthProvider:
+    if multi_user:
         if store is None:
-            raise ValueError("web mode needs the account store")
+            raise ValueError("more users need the account store")
         return PasswordAuth(store)
+    acc = store.get(single_account) if store is not None and single_account else None
+    if acc is not None:
+        return NoAuth(User(f"u{acc.id}", acc.display, "admin", acc.id))
     return NoAuth()

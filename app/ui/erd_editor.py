@@ -26,7 +26,7 @@ async def erd_editor_page(state: AppState, ds_name: str = "") -> None:
     with frame(state, active="settings", title_key="erd_editor.title") as ctx:
         lang = ctx.lang
         ui.html(f"<h1>{ctx.t('erd_editor.title')}</h1>", sanitize=False)
-        ui.markdown(ctx.t("erd_editor.info_web" if ctx.is_web else "erd_editor.info_local")).classes("text-sm")
+        ui.markdown(ctx.t("erd_editor.info_web" if ctx.layouts_in_data else "erd_editor.info_local")).classes("text-sm")
         if not all_sets:
             ui.label(ctx.t("erd_editor.no_datasets"))
             return
@@ -49,7 +49,7 @@ async def erd_editor_page(state: AppState, ds_name: str = "") -> None:
             model = erd_model(tables, key="edit:" + ds.name, mode="edit")
             has_layout = bool(ds.layout())
             status.text = ctx.t("erd_editor.saved_layout" if has_layout else "erd_editor.no_layout",
-                                path=str(ds.layout_path(ctx.is_web) if has_layout else ""))
+                                path=str(ds.layout_path(ctx.layouts_in_data) if has_layout else ""))
             holder.clear()
             with holder:
                 ui.html(erd_html(model), sanitize=False).classes("w-full")
@@ -64,7 +64,7 @@ async def erd_editor_page(state: AppState, ds_name: str = "") -> None:
                 ui.notify(ctx.t("erd_editor.nothing"), type="warning")
                 return
             try:
-                path = await run.io_bound(all_sets[select.value].save_layout, pos, ctx.is_web)
+                path = await run.io_bound(all_sets[select.value].save_layout, pos, ctx.layouts_in_data)
             except OSError as e:                         # e.g. a read-only folder
                 notify_error(ctx, "E5001", "erd_editor.save_failed", error=str(e))
                 return

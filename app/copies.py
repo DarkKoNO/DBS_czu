@@ -29,8 +29,8 @@ def exercise_key(exercise_id: str) -> str:
 
 
 def default_days(state) -> float:
-    """Approved defaults: web 7 days, local mode never (0)."""
-    return 7 if state.config.is_web else 0
+    """Approved defaults: more users 7 days, one user never (0)."""
+    return 7 if state.multi_user else 0
 
 
 def max_age_days(state) -> float:
