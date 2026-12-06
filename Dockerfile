@@ -20,7 +20,7 @@ RUN grep -v '^pytest' requirements.txt > /tmp/req.txt \
 COPY app ./app
 COPY content ./content
 COPY i18n ./i18n
-COPY config.toml ./
+COPY config.toml CHANGELOG.md CHANGELOG.en.md ./
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
     && python -m compileall -q app

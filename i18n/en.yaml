@@ -492,3 +492,5 @@ copies.cleaned: "Cleanup done, deleted {n} ({size})."
 copies.cleanup_failed: "The cleanup of copies failed: {error}"
 window.copy: your copy
 app.onedrive_warning: "The application runs in a OneDrive folder; for reliable operation move it elsewhere. (OneDrive locks freshly written database files for a moment.)"
+about.changelog: Changelog
+about.changelog_missing: The changelog is not available.

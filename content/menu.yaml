@@ -192,3 +192,7 @@ sections:
         title: {en: Settings, cs: Nastavení}
         topics:
           - {id: settings, title: {en: Settings, cs: Nastavení}}
+      - id: about
+        title: {en: Information, cs: Informace}
+        topics:
+          - {id: about, title: {en: About the application, cs: O aplikaci}}

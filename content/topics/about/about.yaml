@@ -1,0 +1,36 @@
+id: about
+group: about
+title: {en: About the application, cs: O aplikaci}
+show_erd: false
+changelog: true
+
+theory:
+  en: |
+    This site was made for the course **Database Systems** at the Faculty of Economics and Management (PEF) of the
+    Czech University of Life Sciences Prague (CZU). The application and all its content – explanations, examples
+    and exercises – were created by two teachers of the **Department of Information Engineering (KII) PEF CZU**:
+
+    | author | e-mail | office |
+    |---|---|---|
+    | Ing. Jakub Konopásek, Ph.D. | [konopasek@pef.czu.cz](mailto:konopasek@pef.czu.cz) | PEF/550 |
+    | Ing. Josef Pavlíček, Ph.D. | [pavlicek@pef.czu.cz](mailto:pavlicek@pef.czu.cz) | PEF/405 |
+
+    Up-to-date contacts are on the page [Members of the department](https://katedry.czu.cz/en/kii/menu) of KII.
+
+    Have you found a mistake in the content or in the application, or do you miss something? Write to us.
+    The source code is public on GitHub: [DarkKoNO/DBS_czu](https://github.com/DarkKoNO/DBS_czu) – the list of
+    changes is there too (file `CHANGELOG.en.md`).
+  cs: |
+    Tento web vznikl pro předmět **Databázové systémy** na Provozně ekonomické fakultě České zemědělské univerzity
+    v Praze. Aplikaci i celý její obsah – výklad, příklady a cvičení – vytvořili dva vyučující
+    **Katedry informačního inženýrství (KII) PEF ČZU**:
+
+    | autor | e-mail | kancelář |
+    |---|---|---|
+    | Ing. Jakub Konopásek, Ph.D. | [konopasek@pef.czu.cz](mailto:konopasek@pef.czu.cz) | PEF/550 |
+    | Ing. Josef Pavlíček, Ph.D. | [pavlicek@pef.czu.cz](mailto:pavlicek@pef.czu.cz) | PEF/405 |
+
+    Aktuální kontakty najdeš na stránce [Členové katedry](https://katedry.czu.cz/kii/menu) KII.
+
+    Našel jsi chybu v obsahu nebo v aplikaci, nebo ti tu něco chybí? Napiš nám. Zdrojový kód je veřejný na GitHubu:
+    [DarkKoNO/DBS_czu](https://github.com/DarkKoNO/DBS_czu) – je tam i seznam změn (soubor `CHANGELOG.md`).

@@ -33,6 +33,7 @@ v `tests/test_examples.py`. Původní popis formátu je v `SPEC.md`, kap. 7; ten
 | `language` | – | `sql` (výchozí) nebo `ra` pro všechny příklady a cvičení stránky |
 | `dataset` | – | `cinema` (výchozí) / `hospital` / `normalization` / `transactions` / `physical`: ukázková databáze stránky (diagram, panel tabulek) |
 | `diagrams` | – | konceptuální (E-R) diagramy stránky `{id: …}`, do textu se vkládají řádkem `{{er:id}}` (kap. 4a) |
+| `changelog` | – | `true` jen u stránky `about`: pod textem zobrazí `CHANGELOG.md` (cs) / `CHANGELOG.en.md` (en) z kořene repozitáře, od první verze dál |
 | `show_erd`, `erd_expanded` | – | rozbalený datový model nahoře zobrazí jen stránka s `erd_expanded: true` (stránky o databázi). Jinak se diagram otevírá tlačítkem ERD u karet |
 
 Všechny texty jsou dvojjazyčné `{en: …, cs: …}`. Texty Markdownu mohou obsahovat:

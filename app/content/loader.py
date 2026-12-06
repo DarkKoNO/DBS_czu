@@ -25,7 +25,7 @@ ENGINES = {"sqlite", "postgres"}
 LANGUAGES = {"sql", "ra"}
 SPECIAL_PAGES = {"playground": "/playground", "ra-playground": "/playground?lang=ra", "settings": "/settings",
                  "all-exercises": "/practice/exercises", "mixed-test": "/practice/test"}
-OVERVIEW_OPTIONAL_GROUPS = {"intro", "start", "practice"}   # pages about the site itself or reference pages
+OVERVIEW_OPTIONAL_GROUPS = {"intro", "start", "practice", "about"}   # pages about the site itself or reference pages
 _TAG = re.compile(r"<[^>]+>")
 
 
@@ -342,6 +342,7 @@ def load_topic(path: Path, known_tables: set[str]) -> Topic:
         after=_visible(_text(d.get("after"), "after", errors), "after", errors),
         show_erd=bool(d.get("show_erd", True)),
         erd_expanded=bool(d.get("erd_expanded", False)),
+        changelog=bool(d.get("changelog", False)),
         language=str(d.get("language") or "sql"),
         dataset=str(d.get("dataset") or "cinema"),
         diagrams=diagrams,

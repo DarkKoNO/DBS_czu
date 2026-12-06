@@ -492,3 +492,5 @@ copies.cleaned: "Úklid hotový, smazáno {n} ({size})."
 copies.cleanup_failed: "Úklid kopií selhal: {error}"
 window.copy: tvoje kopie
 app.onedrive_warning: "Aplikace běží ve složce OneDrive; pro spolehlivý běh ji přesuňte jinam. (OneDrive na chvíli zamyká čerstvě zapsané soubory databáze.)"
+about.changelog: Seznam změn
+about.changelog_missing: Seznam změn není k dispozici.

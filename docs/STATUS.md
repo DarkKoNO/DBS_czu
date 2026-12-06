@@ -1,4 +1,4 @@
-# Stav projektu (k 5. 12. 2026)
+# Stav projektu (k 6. 12. 2026, verze 0.2.0)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
@@ -91,6 +91,13 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 - jedinečné kódy `E####`;
 - výzva kontaktovat administrátora;
 - e-mail administrátora se nastavuje v Nastavení.
+
+**O aplikaci a verze:**
+- stránka **O aplikaci** (`content/topics/about/about.yaml`, poslední v menu): autoři Ing. Jakub Konopásek, Ph.D.,
+  a Ing. Josef Pavlíček, Ph.D. (KII PEF ČZU), kontakty podle stránky „Členové katedry“, odkaz na GitHub;
+- pod ní seznam změn z `CHANGELOG.md` / `CHANGELOG.en.md` (v kořeni repozitáře, tedy i na GitHubu);
+  verze v `app/__init__.py`, test hlídá shodu; pravidlo v `CLAUDE.md`;
+- odkazy v textech jsou podtržené a vnější se otevírají v nové záložce.
 
 **Vzhled:**
 - světlý i tmavý režim aplikace (nezávislý na OS);

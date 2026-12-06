@@ -58,6 +58,8 @@ async def topic_page(state: AppState, topic_id: str) -> None:
             with ui.expansion(ctx.t("topic.more"), icon="expand_more").classes("w-full").props("dense"):
                 render_markdown(ctx.tr(topic.more))
         render_boxes(ctx, topic.boxes)
+        if topic.changelog:
+            render_changelog(ctx)
 
         if topic.examples:
             _section(ctx.t("topic.examples"), len(topic.examples))
@@ -77,6 +79,29 @@ async def topic_page(state: AppState, topic_id: str) -> None:
             ui.label(ctx.t("topic.quiz_info" if only_quiz else "topic.exercises_info")).classes("section-info")
             for i, ex in enumerate(topic.exercises, 1):
                 render_exercise(ctx, ex, str(i), on_solved=lambda: ui.notify("✓", type="positive"))
+
+
+def changelog_text(lang: str) -> str:
+    """The list of versions: CHANGELOG.md (Czech) / CHANGELOG.en.md in the repository root (also on GitHub)."""
+    from ..content.loader import ROOT
+    path = ROOT / ("CHANGELOG.md" if lang == "cs" else "CHANGELOG.en.md")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    # the page has its own heading and intro: from the first version on
+    start = text.find("\n## ")
+    return text[start + 1:] if start >= 0 else text
+
+
+def render_changelog(ctx) -> None:
+    ui.html(f'<h2 class="section-title" id="changelog">{html.escape(ctx.t("about.changelog"))}</h2>',
+            sanitize=False).classes("w-full")
+    text = changelog_text(ctx.lang)
+    if text:
+        render_markdown(text)
+    else:
+        ui.label(ctx.t("about.changelog_missing")).classes("text-grey-7")
 
 
 def _section(title: str, count: int) -> None:

@@ -8,7 +8,9 @@ Běží lokálně (Windows, `start.bat`) i jako web s přihlášením (Docker na
 | soubor | obsah |
 |---|---|
 | `docs/STATUS.md` | **aktuální stav**: hotové funkce, pokrytí obsahu, otevřené body, rozhodnutí s vyučujícím |
-| `docs/NEXT_CHAT_BRIEF.md` | zadání pro další chat (aktuální fáze doplňování obsahu) |
+| `docs/NEXT_CHAT_BRIEF.md` | zadání pro další chat (aktuální fáze) |
+| `docs/DB_PLAN.md` | schválený plán: kopie příkladů, přibalený PostgreSQL, NAS, obsah pro PostgreSQL (fáze 1–6) |
+| `CHANGELOG.md`, `CHANGELOG.en.md` | seznam změn po verzích (stránka *O aplikaci*, GitHub) |
 | `docs/CONTENT_PLAN.md` | soupis prezentací → stránky, rozhodnutí k teorii (kvíz, notace Data Modeleru), fáze obsahu, chyby v podkladech |
 | `docs/ARCHITECTURE.md` | technická dokumentace: kde co je, jak to funguje a proč |
 | `docs/CONTENT.md` | formát obsahu (YAML), postup přidání stránky, zdroje obsahu |
@@ -34,6 +36,9 @@ Běží lokálně (Windows, `start.bat`) i jako web s přihlášením (Docker na
 - Technické chyby zobrazuj přes `app/errors.py` (`notify_error`) s **novým jedinečným kódem** `E####` registrovaným v `CODES`.
 - Texty UI patří do `i18n/cs.yaml` a `i18n/en.yaml` (oba jazyky).
 - Před předáním vždy: `pytest` projde (spouštěj ho **před** commitem, ne souběžně) a aplikace se reálně spustí a projde v prohlížeči.
+- **Verze a seznam změn:** když dokončená práce mění něco, co uživatel uvidí (typicky konec fáze), zvyš
+  `__version__` v `app/__init__.py` a přidej nahoru záznam do `CHANGELOG.md` (česky) i `CHANGELOG.en.md` – krátce,
+  pro studenty a vyučující. Zobrazuje se na stránce *O aplikaci*; test hlídá, že číslo sedí.
 - Používej git (malé, popisné commity) a pushuj na `origin master` (GitHub `DarkKoNO/DBS_czu`, veřejný). Push spustí
   CI: testy a Docker image pro NAS.
 - `data/`, `.venv/`, `secrets.toml`, `podklady/` patří do `.gitignore`.

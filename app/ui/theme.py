@@ -23,6 +23,10 @@ body.body--dark .content-col h1 { color: #cfe3f7; }
 .st-md code, .tw-window code { background: rgba(127,127,127,.13); color: #7B2C00; padding: 0 .25em; border-radius: 3px;
   font-family: Consolas, 'Courier New', monospace; font-size: .93em; }
 body.body--dark .st-md code { color: #f0a070; }
+.st-md a { color: #1F4E79; text-decoration: underline; text-underline-offset: 2px; }
+.st-md a:hover { color: #2e75b6; }
+body.body--dark .st-md a { color: #7fb0ff; }
+body.body--dark .st-md a:hover { color: #a9caff; }
 .st-md pre { line-height: 1.2; overflow-x: auto; margin: .5em 0; padding: .5em .7em;
   background: rgba(127,127,127,.08); border-radius: 4px; }
 .st-md pre code { background: none; padding: 0; display: block; font-size: .9em; }

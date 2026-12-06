@@ -187,3 +187,21 @@ def test_every_menu_item_is_finished(content):
         for g in s.groups:
             for it in g.items:
                 assert it.status in ("ready", "page"), (g.id, it.id, it.status)
+
+
+def test_about_page_is_last_and_changelog_matches_version(content):
+    """The About page closes the menu; both changelogs start with the current version (app.__version__)."""
+    import re as _re
+    from app import __version__
+    ids = [it.id for g in content.groups for it in g.items]
+    assert ids[-1] == "about"
+    _, item = content.item("about")
+    assert item.topic is not None and item.topic.changelog
+    for name in ("CHANGELOG.md", "CHANGELOG.en.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        first = _re.search(r"^## (\S+)", text, _re.M)
+        assert first and first.group(1) == __version__, f"{name}: newest entry must be {__version__}"
+    from app.ui.topic_page import changelog_text
+    for lang in ("cs", "en"):
+        text = changelog_text(lang)
+        assert f"## {__version__}" in text and not text.startswith("# ")

@@ -208,7 +208,8 @@ def render(text: str | None) -> str:
     text = re.sub(r"`[^`\n]+`", keep_code, text)
     text = _inline(text)
     text = re.sub(r"INLINECODE(\d+)END", lambda m: codes[int(m.group(1))], text)
-    out = markdown2.markdown(text, extras=["tables", "fenced-code-blocks", "cuddled-lists", "strike", "code-friendly"])
+    out = markdown2.markdown(text, extras=["tables", "fenced-code-blocks", "cuddled-lists", "strike", "code-friendly",
+                                                 "target-blank-links"])
     out = re.sub(r"(?:<p>)?SQLBLOCK(\d+)END(?:</p>)?", lambda m: blocks[int(m.group(1))], out)
     return out
 

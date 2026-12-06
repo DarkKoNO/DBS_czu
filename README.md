@@ -2,6 +2,9 @@
 
 Interaktivní web pro výuku SQL (předmět Databáze, PEF ČZU) · Interactive web for learning SQL.
 
+Autoři / authors: Ing. Jakub Konopásek, Ph.D., a Ing. Josef Pavlíček, Ph.D., Katedra informačního inženýrství PEF ČZU.
+Seznam změn: [CHANGELOG.md](CHANGELOG.md) · Changelog: [CHANGELOG.en.md](CHANGELOG.en.md)
+
 ## Čeština
 
 ### Spuštění na vlastním počítači (režim local)

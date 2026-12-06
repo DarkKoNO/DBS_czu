@@ -1,0 +1,24 @@
+# Seznam změn
+
+Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
+English version: [CHANGELOG.en.md](CHANGELOG.en.md).
+
+## 0.2.0 – 6. 12. 2026
+
+- **Vlastní kopie databáze pro každý příklad a cvičení:** co spustíš v editoru, zůstává i mezi spuštěními
+  (druhý stejný INSERT skončí chybou klíče, COMMIT opravdu platí). Tlačítko **Obnovit data** vrátí původní data.
+- **Zkontrolovat** u cvičení porovnává vždy nad původními daty.
+- Konzole relací A/B pracuje v kopii příkladu; plovoucí okna tabulek ukazují tvoji kopii.
+- Nastavení: přehled a smazání vlastních kopií; administrátor nastaví automatický úklid nepoužívaných kopií.
+- Varování, když aplikace běží ze složky OneDrive.
+- Nová stránka **O aplikaci** s autory, kontakty a tímto seznamem změn.
+
+## 0.1.0 – 2.–5. 12. 2026 (první verze)
+
+- Výklad, příklady a cvičení: konceptuální modelování, relační algebra, SQL (dotazy, změny dat, tabulky,
+  transakce, oprávnění), normalizace, teorie transakcí a fyzická vrstva.
+- Editor SQL a relační algebry, kontrola cvičení, převod mezi SQL a relační algebrou, datový model (ERD) a plovoucí
+  okna tabulek.
+- Procvičování (všechna cvičení, smíšený test), Playground, vyhledávání, oblíbené stránky.
+- Lokální režim pro Windows (`start.bat`, aktualizace z GitHubu) i webový režim s účty (Docker, NAS).
+- Databáze SQLite, volitelně PostgreSQL; čeština a angličtina; světlý i tmavý režim.

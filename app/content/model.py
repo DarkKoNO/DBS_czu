@@ -144,6 +144,7 @@ class Topic:
     after: Text | None = None          # text after the examples (before the exercises)
     show_erd: bool = True
     erd_expanded: bool = False
+    changelog: bool = False            # the page shows CHANGELOG.md / CHANGELOG.en.md (About page)
     language: str = "sql"              # default language of the examples and exercises (sql | ra)
     dataset: str = "cinema"            # sample tables shown in the ERD (cinema | hospital)
     diagrams: dict = field(default_factory=dict)   # conceptual diagrams {id: …} (content/diagram.py)
