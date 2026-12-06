@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from . import tables
 from .accounts import AccountStore
@@ -27,9 +29,12 @@ def build_engine(cfg: Config) -> Engine:
             engine.initialize()
         return engine
     from .db.sqlite_engine import SQLiteEngine
+    # local mode: throw-away copies (transaction console) go to the system temp folder, not to data/, which
+    # may be inside a OneDrive folder (OneDrive locks freshly written files: WinError 32, delays)
+    scratch = None if cfg.is_web else Path(tempfile.gettempdir()) / "SQLTrainer" / "scratch"
     return SQLiteEngine(cfg.resolve(db["sqlite_path"]), cfg.data_dir / "sandboxes",
                         timeout_s=limits["query_timeout_s"], max_rows=limits["max_rows"],
-                        restricted=cfg.is_web)
+                        restricted=cfg.is_web, scratch_dir=scratch)
 
 
 @dataclass

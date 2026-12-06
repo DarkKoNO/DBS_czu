@@ -141,7 +141,12 @@ používají výukovou databázi, playground si ji nechá vybrat.
 
 **SQLite:**
 - šablona `data/cinema.db` (vytvoří se ze všech datasetů);
-- sandbox = kopie souboru v `data/sandboxes/`;
+- sandbox = kopie souboru v `data/sandboxes/`; dočasné kopie (`<user>__<název>`, konzole transakcí) jsou v lokálním
+  režimu ve složce `%TEMP%\SQLTrainer\scratch` (`scratch_dir`), protože `data/` může být v OneDrivu, který čerstvě
+  zapsané soubory na chvíli zamyká (WinError 32) a zpomaluje SQLite; ve webovém režimu zůstávají v `data/sandboxes/`;
+- dočasná kopie se všemi datasety = kopie souboru šablony (rychlé), ne stavba ze skriptů;
+- přepsání souboru databáze je atomické (`copy_database` / `create_database`: jedinečný `.tmp`, `os.replace`
+  s opakováním, když soubor drží jiný proces);
 - ve webovém režimu `set_authorizer` zakáže `ATTACH`, `load_extension` a nebezpečné PRAGMA;
 - timeout přes progress handler, limit řádků `max_rows`;
 - česká collation `cs` (`db/collation.py`).

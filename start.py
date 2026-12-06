@@ -153,7 +153,7 @@ def check_for_update(args: list[str]) -> list[str]:
     print()
     print(f"  A new version is available / Je k dispozici nová verze: {info.remote}  {info.message}")
     if info.method == "zip":
-        print(f"  Files to update / souborů ke stažení: {len(info.changed)}, to remove / ke smazání: {len(info.removed)}")
+        print(f"  Files to download / souborů ke stažení: {len(info.changed)}")
     if info.note:
         print(f"  {info.note}")
         return app_args

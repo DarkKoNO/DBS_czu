@@ -74,7 +74,10 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 
 **Provoz:**
 - bootstrap pro Windows (venv mimo OneDrive, nabídka instalace Pythonu);
-- aktualizace z GitHubu: git i ZIP; repozitář je **veřejný**, ZIP aktualizace je ověřená vyučujícím;
+- aktualizace z GitHubu: git i ZIP; repozitář je **veřejný**, ZIP aktualizace je ověřená vyučujícím; dotaz na
+  aktualizaci ukazuje jen počet souborů ke stažení (soubory ke smazání se mažou bez výpisu);
+- konzole transakcí (lokálně): dočasná kopie DB je v `%TEMP%\SQLTrainer\scratch` (mimo OneDrive) a vzniká kopií
+  souboru šablony; opraveno E9001 `WinError 32` na `local__tx.tmp` a prodlevy až 15 s po „Ukončit obě relace“;
 - Docker:
   - běží bez roota, healthcheck;
   - GitHub Actions sestaví image pro amd64 a arm64 do GHCR;

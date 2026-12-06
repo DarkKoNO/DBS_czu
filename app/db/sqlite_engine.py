@@ -1,10 +1,12 @@
 """SQLite implementation of the Engine interface (default, works without any server)."""
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import sqlite3
 import time
+import uuid
 from pathlib import Path
 
 from . import collation, datasets
@@ -22,12 +24,45 @@ def _safe_id(user_id: str) -> str:
     return cleaned or "anonymous"
 
 
+def _tmp_path(path: Path) -> Path:
+    """A fresh temporary name next to path: a file left locked by an earlier attempt never blocks a new one."""
+    return path.with_name(f"{path.stem}.{uuid.uuid4().hex[:8]}.tmp")
+
+
+def _replace(tmp: Path, path: Path, attempts: int = 25, wait_s: float = 0.2) -> None:
+    """os.replace with retries: on Windows a file may be held for a moment by OneDrive, an antivirus or a
+    connection that is just closing (WinError 32 / 5). The temporary file is removed if it cannot be used."""
+    try:
+        for i in range(attempts):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if i == attempts - 1:
+                    raise
+                time.sleep(wait_s)
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def copy_database(source: Path, path: Path) -> Path:
+    """Copy a database file over path (atomic: other connections never see a half-written file)."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _tmp_path(path)
+    shutil.copyfile(source, tmp)
+    _replace(tmp, path)
+    return path
+
+
 def create_database(path: Path, selected: list[str] | None = None, with_data: bool = True) -> Path:
     """Create a database file with the selected datasets (None = all; [] = empty), overwriting the file."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.unlink(missing_ok=True)
+    tmp = _tmp_path(path)
     conn = sqlite3.connect(str(tmp))
     conn.create_collation("cs", collation.compare)
     try:
@@ -38,7 +73,7 @@ def create_database(path: Path, selected: list[str] | None = None, with_data: bo
         conn.commit()
     finally:
         conn.close()
-    tmp.replace(path)
+    _replace(tmp, path)
     return path
 
 
@@ -46,9 +81,12 @@ class SQLiteEngine:
     name = "sqlite"
 
     def __init__(self, template_path: Path, sandbox_dir: Path, *, timeout_s: float = 5,
-                 max_rows: int = 500, restricted: bool = False):
+                 max_rows: int = 500, restricted: bool = False, scratch_dir: Path | None = None):
+        """scratch_dir: where the throw-away copies ("<user>__<name>", e.g. the transaction console) live;
+        local mode puts them outside the project folder, which may be synchronised by OneDrive."""
         self.template_path = Path(template_path)
         self.sandbox_dir = Path(sandbox_dir)
+        self.scratch_dir = Path(scratch_dir) if scratch_dir else self.sandbox_dir
         self.timeout_s = timeout_s
         self.max_rows = max_rows
         self.restricted = restricted          # web mode: stricter authorizer
@@ -93,7 +131,8 @@ class SQLiteEngine:
         return Sandbox("pristine", str(self.template_path), pristine=True)
 
     def sandbox_path(self, user_id: str) -> Path:
-        return self.sandbox_dir / f"{_safe_id(user_id)}.db"
+        sid = _safe_id(user_id)
+        return (self.scratch_dir if "__" in sid else self.sandbox_dir) / f"{sid}.db"
 
     def create_sandbox(self, user_id: str) -> Sandbox:
         path = self.sandbox_path(user_id)
@@ -107,7 +146,10 @@ class SQLiteEngine:
         if session.pristine:
             raise ValueError("the teaching database cannot be changed")
         path = Path(session.location)
-        create_database(path, selected, with_data)
+        if with_data and set(selected) == set(datasets.names()):
+            copy_database(self.template_path, path)     # the template holds exactly that: a fast file copy
+        else:
+            create_database(path, selected, with_data)
 
     def _missing_tables(self, path: Path) -> list[str]:
         conn = sqlite3.connect(str(path))
@@ -120,7 +162,8 @@ class SQLiteEngine:
     def drop_sandbox(self, user_id: str) -> None:
         """Delete the user's database and its scratch copies (account deleted)."""
         sid = _safe_id(user_id)
-        for f in [self.sandbox_path(user_id), *self.sandbox_dir.glob(f"{sid}__*.db")]:
+        for f in [self.sandbox_path(user_id), *self.sandbox_dir.glob(f"{sid}__*.db"),
+                  *self.scratch_dir.glob(f"{sid}__*.db")]:
             f.unlink(missing_ok=True)
 
     def cleanup_sandboxes(self, max_age_days: float, keep=None) -> int:
