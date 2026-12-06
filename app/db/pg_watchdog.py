@@ -33,6 +33,18 @@ def postmaster_pid(cluster: Path) -> int | None:
         return None
 
 
+def python_exe() -> str:
+    """Windows: pythonw.exe, the Python without a console. python.exe of a virtual environment is only a
+    launcher that starts the real Python as another process; detached from any console, that one would open
+    a new, empty console window."""
+    exe = Path(sys.executable)
+    if os.name == "nt" and exe.name.lower() == "python.exe":
+        windowless = exe.with_name("pythonw.exe")
+        if windowless.exists():
+            return str(windowless)
+    return sys.executable
+
+
 def _popen_detached(args: list[str]) -> None:
     kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
                 "close_fds": True, "cwd": str(Path(__file__).resolve().parents[2])}
@@ -54,7 +66,7 @@ def spawn(pg_ctl: Path, cluster: Path, app_pid: int | None = None) -> bool:
         pid = postmaster_pid(cluster)
         if pid is None:
             return False
-        _popen_detached([sys.executable, "-m", "app.db.pg_watchdog", "--launch", str(app_pid or os.getpid()),
+        _popen_detached([python_exe(), "-m", "app.db.pg_watchdog", "--launch", str(app_pid or os.getpid()),
                          str(pid), str(pg_ctl), str(cluster)])
         return True
     except Exception:
@@ -105,7 +117,7 @@ def watch(app_pid: int, server_pid: int, pg_ctl: Path, cluster: Path) -> None:
 
 def main(argv: list[str]) -> int:
     if argv and argv[0] == "--launch":       # the intermediate process: start the real watchdog and exit
-        _popen_detached([sys.executable, "-m", "app.db.pg_watchdog", *argv[1:]])
+        _popen_detached([python_exe(), "-m", "app.db.pg_watchdog", *argv[1:]])
         return 0
     app_pid, server_pid, pg_ctl, cluster = int(argv[0]), int(argv[1]), Path(argv[2]), Path(argv[3])
     try:

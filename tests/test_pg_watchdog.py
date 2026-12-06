@@ -36,3 +36,12 @@ def test_leaves_a_newer_server_alone(monkeypatch, tmp_path):
 def test_postmaster_pid_missing(tmp_path):
     assert pg_watchdog.postmaster_pid(tmp_path) is None
     assert pg_watchdog.spawn(Path("pg_ctl"), tmp_path) is False
+
+
+def test_windows_watchdog_has_no_console_window(monkeypatch, tmp_path):
+    """Windows: the watchdog runs on pythonw.exe; python.exe of a venv would open an empty console window."""
+    monkeypatch.setattr(pg_watchdog.os, "name", "nt")
+    (tmp_path / "python.exe").write_bytes(b"")
+    (tmp_path / "pythonw.exe").write_bytes(b"")
+    monkeypatch.setattr(pg_watchdog.sys, "executable", str(tmp_path / "python.exe"))
+    assert pg_watchdog.python_exe() == str(tmp_path / "pythonw.exe")

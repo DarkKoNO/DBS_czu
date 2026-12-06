@@ -3,6 +3,10 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.4 – 7 Dec 2026
+
+- The watchdog that stops PostgreSQL after the application closes no longer opens its own empty window.
+
 ## 0.5.3 – 7 Dec 2026
 
 - **PostgreSQL always stops** together with the application, also when you close the console window or end the

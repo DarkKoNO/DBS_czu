@@ -3,6 +3,10 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.5.4 – 7. 12. 2026
+
+- Hlídač, který po zavření aplikace zastaví PostgreSQL, už neotevírá vlastní prázdné okno.
+
 ## 0.5.3 – 7. 12. 2026
 
 - **PostgreSQL se vždy zastaví** spolu s aplikací, i když zavřeš okno konzole nebo aplikaci ukončíš jinak. Dřív
