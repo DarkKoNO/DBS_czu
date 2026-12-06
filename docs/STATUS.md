@@ -162,7 +162,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   mezery mezi řádky a pozadí u každého řádku; v tmavém režimu byla zvýrazněná čísla v tabulkách výsledků
   (`td.num.hl-*`) bílá na světlém pozadí (týkalo se všech stránek). 13 nových nálezů ve slidech (Lecture 10: 7, Lecture 11: 6)
   je v `docs/CONTENT_PLAN.md`, kap. 5.
-- **Další krok:** obsah je kompletní; možná pokračování viz `docs/NEXT_CHAT_BRIEF.md`.
+- **Další krok:** `docs/DB_PLAN.md` (kopie DB pro příklady, přibalený PostgreSQL, NAS na PostgreSQL),
+  zadání v `docs/NEXT_CHAT_BRIEF.md`.
 
 ## 3. Otevřené body
 
@@ -182,6 +183,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest, Lecture 11, Lecture 5, Lab 5, Lecture 9, Lab 8 a Lecture 10 (67 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
 | 14 | stránka `er-model` na mobilu | diagramy se zmenší na šířku stránky (čitelné přes ⤢) |
 | 15 | obrázek relačního schématu (`notation: relational`) nemá zvětšení ⤢ | na mobilu malý; tabulky jde přetáhnout |
+| 16 | `content/topics/dml/insert.yaml` tvrdí, že změny po „Editovat příkaz“ zůstanou v sandboxu; dnes se vrací ROLLBACKem | vyřeší fáze 1 `docs/DB_PLAN.md` |
+| 17 | `test_postgres_examples` padá na transakčních scénářích (`prep.result` je `None`); scénáře `lock-immediate`, `sch-interleaved`, `tx-ddl` se na PostgreSQL chovají jinak | fáze 5 `docs/DB_PLAN.md` |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)
@@ -199,6 +202,7 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | nasazení na NAS přes Portainer stack z GitHubu (image z GHCR) | ano |
 | teorie bez SQL: cvičení typu kvíz s vysvětlením; E-R diagramy vlastním kreslením v notaci Data Modeleru | ano |
 | doplňování obsahu po fázích, každá v novém chatu (`docs/CONTENT_PLAN.md`) | ano |
+| cílový dialekt PostgreSQL: trvalé kopie DB pro příklady, přibalený PostgreSQL lokálně (SQLite záloha), PG na NAS (`docs/DB_PLAN.md`, 6. 12. 2026) | ano |
 | formát E-R diagramů v YAML a vzory; ERD v RA a SQL ve stejné notaci Data Modeleru; srovnání notací na `er-model` | ano (fáze 3) |
 | normalizace: 4 stránky podle plánu + `normalization-practice` (praktický příklad krok za krokem), ukázková DB `normalization`; typ cvičení na FZ jen jako návrh | ano (fáze 6) |
 
