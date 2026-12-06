@@ -68,10 +68,10 @@ app/
   ui/       layout.py           rámec stránky: záhlaví, menu (s oblíbenými), okna tabulek
             context.py          PageContext: jazyk, uživatel, databáze stránky, pokrok, oblíbené
             topic_page.py       stránka tématu (teorie, boxy, příklady, cvičení)
-            example_card.py     karta příkladu (výsledek, zvýraznění, „Upravit a spustit“)
+            example_card.py     karta příkladu (výsledek, zvýraznění, „Editovat příkaz“)
             exercise_card.py    karta cvičení (editor, Zkontrolovat, Nápověda, Řešení)
             quiz_card.py        karta kvízu (type: quiz): možnosti, Zkontrolovat, Zkusit znovu, Řešení
-            card_tools.py       tlačítka Tabulky + ERD u karet
+            card_tools.py       tlačítka Tabulky + Diagram u karet
             buttons.py          st_button: jednotný vzhled všech akčních tlačítek (třída st-btn v theme.py)
             sql_editor.py, ra_editor.py   editory (CodeMirror) a spouštění
             schema_panel.py     seznam tabulek a sloupců (klik vloží název do editoru)

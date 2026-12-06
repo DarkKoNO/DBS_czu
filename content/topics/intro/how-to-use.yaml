@@ -40,7 +40,7 @@ theory:
     5. the **result table** that the database returns.
 
     All results on this site are produced by really running the commands on the sample database
-    (see *Sample database*). You can try everything yourself – every example has the button **Edit and run**,
+    (see *Sample database*). You can try everything yourself – every example has the button **Edit query**,
     and every page ends with exercises.
 
     ## Colours used in the tables
@@ -60,10 +60,11 @@ theory:
 
     ## How to work with the page
 
-    - **Data model (ERD)** at the top of every page shows the tables of the database. Tables used on the page are highlighted.
+    - **Diagram** (at every example and exercise) opens the data model (ERD) in a floating window, with the tables of
+      the task highlighted. **Tables** lists the tables and columns on the left side of the card.
       **Click a table** (in the diagram or a name like [[movie]] in the text) and a floating window shows its columns and data.
       You can open several windows, move them by their title bar, minimize and close them.
-    - **Run again** runs the example once more; **Edit and run** copies the SQL into an editor where you can change it.
+    - **Run again** runs the example once more; **Edit query** copies the SQL into an editor where you can change it.
     - **Exercises**: write your query, press **Run** (or Ctrl+Enter) to see the result and **Check** to compare it with the
       correct solution. **Hint** and **Solution** help when you are stuck. Solved exercises are marked ✓ and remembered.
     - **Playground** (top bar) is a free SQL console.
@@ -103,7 +104,7 @@ theory:
     5. **výsledná tabulka**, kterou databáze vrátí.
 
     Všechny výsledky na tomto webu vznikly skutečným spuštěním příkazů nad ukázkovou databází
-    (viz *Ukázková databáze*). Všechno si můžeš sám vyzkoušet – každý příklad má tlačítko **Upravit a spustit**
+    (viz *Ukázková databáze*). Všechno si můžeš sám vyzkoušet – každý příklad má tlačítko **Editovat příkaz**
     a na konci každé stránky jsou cvičení.
 
     ## Barvy v tabulkách
@@ -123,10 +124,11 @@ theory:
 
     ## Jak se stránkou pracovat
 
-    - **Datový model (ERD)** nahoře na každé stránce ukazuje tabulky databáze. Tabulky použité na stránce jsou zvýrazněné.
+    - **Diagram** (u každého příkladu a cvičení) otevře datový model (ERD) v plovoucím okně, tabulky zadání jsou
+      zvýrazněné. **Tabulky** ukážou seznam tabulek a sloupců vlevo v kartě.
       **Klikni na tabulku** (v diagramu nebo na název v textu, např. [[movie]]) a v plovoucím okně uvidíš její sloupce a data.
       Oken můžeš otevřít víc najednou, přesouvat je za horní lištu, minimalizovat a zavírat.
-    - **Spustit znovu** spustí příklad ještě jednou; **Upravit a spustit** zkopíruje SQL do editoru, kde ho můžeš měnit.
+    - **Spustit znovu** spustí příklad ještě jednou; **Editovat příkaz** zkopíruje SQL do editoru, kde ho můžeš měnit.
     - **Cvičení**: napiš dotaz, stiskni **Spustit** (nebo Ctrl+Enter) a uvidíš výsledek; **Zkontrolovat** ho porovná
       se správným řešením. Když nevíš jak dál, pomůže **Nápověda** a **Řešení**. Vyřešená cvičení jsou označená ✓ a pamatují se.
     - **Playground** (horní lišta) je volná SQL konzole.

@@ -139,10 +139,12 @@ body.body--dark .st-card { background: #1d2127; }
 .solved-badge { color: #2E7D32; font-weight: 700; }
 
 /* action buttons (buttons.st_button): one size, font and shape everywhere on the pages */
-.st-btn.q-btn { min-height: 2rem; height: 2rem; padding: 0 .8rem; font-size: .875rem !important; font-weight: 600;
-  letter-spacing: .01em; line-height: 1; border-radius: 6px; text-transform: none; }
-.st-btn.q-btn .q-icon { font-size: 1.15rem; }
-.st-btn.q-btn .q-icon.on-left { margin-right: .4rem; }
+.st-btn.q-btn { min-height: 2rem; height: 2rem; padding: 0 .8rem; font-size: .875rem !important;
+  font-weight: 500; letter-spacing: .01em; line-height: 1; border-radius: 6px; text-transform: none; }
+/* outlined icons with a thin line (Material Symbols); the gap on its left = the gap between icon and text */
+.st-btn.q-btn .q-icon { font-size: 1.2rem; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+.st-btn.q-btn .q-icon.on-left { margin-right: .6rem; }
+.st-btn.q-btn:has(.q-icon.on-left) { padding-left: .6rem; }
 .st-btn.q-btn--outline::before { border: 1.5px solid currentColor; }
 .st-btn.q-btn--flat { padding: 0 .5rem; }
 .st-btn.q-btn.disabled { opacity: .45 !important; }
@@ -150,15 +152,11 @@ body.body--dark .st-card { background: #1d2127; }
    through its variable on the button itself */
 body.body--dark .st-btn.q-btn--outline, body.body--dark .st-btn.q-btn--flat { --q-primary: #9cc3ea; --q-negative: #ff8a80; }
 body.body--dark .st-btn.q-btn--unelevated { --q-primary: #2E75B6; --q-positive: #2E7D32; }
-/* tool buttons (ERD, Tables): tonal light blue, the colour of the table chips; st-btn-on = the panel is open */
-.st-btn-tool.q-btn { background: #DDEBF7; color: #1F4E79; }
-.st-btn-tool.q-btn::before { border: 1.5px solid #1F4E79; }
-body.body--dark .st-btn-tool.q-btn::before { border-color: #9cc3ea; }
-.st-btn-tool.q-btn:hover { background: #c3dcf3; }
-.st-btn-tool.q-btn.st-btn-on { background: #1F4E79; color: #fff; }
-body.body--dark .st-btn-tool.q-btn { background: #23384f; color: #cfe3f7; }
-body.body--dark .st-btn-tool.q-btn:hover { background: #2b4a6b; }
-body.body--dark .st-btn-tool.q-btn.st-btn-on { background: #5b9bd5; color: #0d1b2a; }
+/* a toggle whose panel is open (buttons.set_open): light blue, the colour of the table chips and the active menu item */
+/* (Quasar sets the outline background to transparent !important in an earlier layer, which wins, so the fill
+   is an inset shadow) */
+.st-btn.q-btn.st-btn-on { box-shadow: inset 0 0 0 100px #DDEBF7 !important; }
+body.body--dark .st-btn.q-btn.st-btn-on { box-shadow: inset 0 0 0 100px #23384f !important; }
 
 /* quiz */
 .quiz-kind { font-size: .72em; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #7a8794; }

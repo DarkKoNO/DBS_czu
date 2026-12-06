@@ -10,7 +10,7 @@ from ..content import markdown
 from ..content.model import TableSpec, Topic
 from ..db.engine import strip_marks
 from ..tables import PreparedExample, TableData
-from .buttons import EXAMPLE_ORDER, arrange, st_button
+from .buttons import EXAMPLE_ORDER, arrange, set_open, st_button
 from .boxes import render_boxes, render_markdown
 from .card_tools import CardTools
 from .erd import erd_tables_attr
@@ -127,8 +127,11 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
 
         editor_holder = ui.column().classes("w-full gap-1")
         state = {"editor": None}
+        btns: dict = {}
 
         def edit() -> None:
+            if "edit" in btns:
+                set_open(btns["edit"], state["editor"] is None, ctx.t("example.edit_close"))
             if state["editor"] is None:
                 with editor_holder:
                     ui.label(ctx.t("example.edit_info")).classes("text-xs text-grey-7")
@@ -141,7 +144,6 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
                 state["editor"] = None
 
         with ui.row().classes("gap-2") as button_row:
-            btns: dict = {}
             if prep.runnable and ex.show_result:
                 btns["rerun"] = st_button(ctx.t("example.run"), "replay", rerun)
             if ex.engines != []:            # display-only examples (DCL …) cannot run anywhere on this site

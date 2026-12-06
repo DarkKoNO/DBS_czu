@@ -203,7 +203,7 @@ theory:
     {{er:cinema-model}}
 
     The same reality as tables is the [sample database](/topic/sample-db). Compare it with the diagram above
-    (button **ERD** on any SQL card):
+    (button **Diagram** on any SQL card):
 
     - each entity became a table (`cinema`, `movie`, `actor`, `copy`, `customer`), its identifier the primary key;
     - the 1:N relationship *is_copy_of* became the **foreign key** `copy.name_m` → `movie`;
@@ -334,7 +334,7 @@ theory:
     {{er:cinema-model}}
 
     Stejná realita v tabulkách je [ukázková databáze](/topic/sample-db). Porovnej ji s diagramem výše (tlačítko
-    **ERD** u kterékoli SQL karty):
+    **Diagram** u kterékoli SQL karty):
 
     - z každé entity je tabulka (`cinema`, `movie`, `actor`, `copy`, `customer`), z identifikátoru primární klíč;
     - vztah 1:N *is_copy_of* se stal **cizím klíčem** `copy.name_m` → `movie`;

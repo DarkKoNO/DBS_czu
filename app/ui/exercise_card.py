@@ -10,7 +10,7 @@ from ..content import markdown
 from ..content.model import Exercise
 from ..db.engine import strip_marks
 from ..tables import TableData
-from .buttons import EXERCISE_ORDER, arrange, st_button
+from .buttons import EXERCISE_ORDER, arrange, set_open, st_button
 from .boxes import render_markdown
 from .context import PageContext
 from .card_tools import CardTools
@@ -100,10 +100,12 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
 
         def toggle(panel: str) -> None:
             extra.clear()
-            if shown["panel"] == panel:
-                shown["panel"] = None
+            shown["panel"] = None if shown["panel"] == panel else panel
+            for key in ("hint", "solution"):          # only one of the two panels is open at a time
+                if key in btns:
+                    set_open(btns[key], shown["panel"] == key, ctx.t(f"exercise.{key}_close"))
+            if shown["panel"] is None:
                 return
-            shown["panel"] = panel
             with extra:
                 if panel == "hint":
                     text = ctx.tr(ex.hint)
@@ -121,7 +123,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
         tools = CardTools(ctx, card, ex.solution)
         btns: dict = {"run": editor.run_btn, "translate": editor.translate_btn}
         with editor.buttons:
-            btns["check"] = st_button(ctx.t("exercise.check"), "task_alt", do_check, kind="primary",
+            btns["check"] = st_button(ctx.t("exercise.check"), "check_circle", do_check, kind="primary",
                                       disable=not runnable)
             if ex.hint:
                 btns["hint"] = st_button(ctx.t("exercise.hint"), "lightbulb", lambda: toggle("hint"))

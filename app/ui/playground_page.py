@@ -47,7 +47,7 @@ async def playground_page(state: AppState, lang: str = "sql") -> None:
             reload_btn = st_button(ctx.t("mydb.reload"), "restart_alt",
                                    lambda: mydb.reload_dialog(ctx).open(), kind="negative")
             reload_btn.set_visibility(ctx.db_choice == "mine")
-            erd_btn = st_button("ERD", "schema", lambda: ctx.windows.open_erd())
+            erd_btn = st_button(ctx.t("card.erd"), "account_tree", lambda: ctx.windows.open_erd())
             erd_btn.tooltip(ctx.t("card.erd_hint"))
         info = ui.label("").classes("text-grey-8")
 

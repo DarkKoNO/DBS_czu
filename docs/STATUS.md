@@ -47,13 +47,15 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   půlčára, vraní noha, příčka u FK v PK; světlý i tmavý režim;
 - **kardinality:** odvozené z omezení;
 - **tlačítka u karet:** u každého příkladu a cvičení jsou tlačítka **Tabulky** (panel vlevo v kartě) a
-  **ERD**; oranžově se zvýrazní tabulky aktivního editoru nebo karty; pořadí tlačítek je jen na jednom
-  místě (`app/ui/buttons.py`: `EXAMPLE_ORDER` = ERD, Tabulky, Spustit znovu, Upravit a spustit;
-  `EXERCISE_ORDER` = Spustit, Zkontrolovat, ERD, Tabulky, Přeložit do SQL, Nápověda, Řešení);
-  barvy: Spustit a Zkontrolovat plná modrá, ERD a Tabulky světle modrá s tmavě modrým rámečkem
-  (`kind="tool"`, otevřený panel Tabulky tmavě modrá), ostatní obrys; karty cvičení mají šedomodrý akcent
-  (#5B7083), nadpis Oblíbené je modrý (hvězdička zlatá); zelená zůstává jen jako „správně / vyřešeno“
-  (✓, hláška Správně, pruh pokroku) a u rámečku Tip;
+  **Diagram** (plovoucí ERD); oranžově se zvýrazní tabulky aktivního editoru nebo karty. Vše v `app/ui/buttons.py`:
+  - pořadí jen na jednom místě: `EXAMPLE_ORDER` = Diagram, Tabulky, Spustit znovu, Editovat příkaz;
+    `EXERCISE_ORDER` = Spustit, Zkontrolovat, Diagram, Tabulky, Přeložit do SQL, Nápověda, Řešení;
+  - barvy: akce (Spustit, Zkontrolovat) plná modrá, ostatní bílé s modrým obrysem; přepínač s otevřeným panelem
+    (Editovat příkaz, Tabulky, Nápověda, Řešení) je světle modrý, má text „Zavřít …“ a ikonu ✕ (`set_open`);
+  - ikony Material Symbols Outlined (součást NiceGUI, fungují offline; `st_button` přidá prefix `sym_o_`),
+    tenká čára, text tloušťky 500, mezera vlevo od ikony = mezera mezi ikonou a textem;
+  - karty cvičení mají šedomodrý akcent (#5B7083), nadpis Oblíbené je modrý (hvězdička zlatá); zelená zůstává jen
+    jako „správně / vyřešeno“ (✓, hláška Správně, pruh pokroku) a u rámečku Tip;
 - **rozmístění:**
   - výchozí rozmístění nastavuje administrátor v editoru (Graphviz automaticky + ruční úpravy);
   - uživatel si tabulky může posunout pro sebe, ↺ vrátí výchozí;

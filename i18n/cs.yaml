@@ -49,7 +49,8 @@ example.result: Výsledek
 example.error_result: Databáze odpoví chybou
 example.run: Spustit znovu
 example.rerun_done: Hotovo – stejný výsledek.
-example.edit: Upravit a spustit
+example.edit: Editovat příkaz
+example.edit_close: Zavřít editaci
 example.edit_info: Tvoje vlastní kopie dotazu – uprav ji a stiskni Spustit. Běží na datech tvého sandboxu.
 example.stored: "výsledek z {engine}"
 example.not_runnable: "Tento příklad nejde v {engine} spustit. Výsledek níže byl spočítán v PostgreSQL."
@@ -59,7 +60,9 @@ exercise.title: "Cvičení {n}"
 exercise.task: Zadání
 exercise.check: Zkontrolovat
 exercise.hint: Nápověda
+exercise.hint_close: Zavřít nápovědu
 exercise.solution: Řešení
+exercise.solution_close: Zavřít řešení
 exercise.solution_info: Jedno správné řešení. Jiné dotazy se stejným výsledkem jsou také správně.
 exercise.copy_solution: Zkopírovat do editoru
 exercise.solved: vyřešeno
@@ -438,6 +441,8 @@ fav.add: Přidat do oblíbených (rychlý přístup nahoře v menu)
 fav.remove: Odebrat z oblíbených
 fav.empty: "Hvězdičkou ☆ u položky menu nebo u nadpisu stránky si přidáte stránku sem."
 card.tables: Tabulky
+card.tables_close: Zavřít tabulky
+card.erd: Diagram
 card.tables_hint: Seznam tabulek a sloupců vlevo – klik vloží název do editoru
 card.erd_hint: Datový model (ERD) v plovoucím okně, tabulky tohoto zadání oranžově
 

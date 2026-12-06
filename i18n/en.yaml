@@ -49,7 +49,8 @@ example.result: Result
 example.error_result: The database answers with an error
 example.run: Run again
 example.rerun_done: Done – same result.
-example.edit: Edit and run
+example.edit: Edit query
+example.edit_close: Close editor
 example.edit_info: Your own copy of the query – change it and press Run. It runs on your sandbox data.
 example.stored: "result from {engine}"
 example.not_runnable: "This example cannot run in {engine}. The result below was computed in PostgreSQL."
@@ -59,7 +60,9 @@ exercise.title: "Exercise {n}"
 exercise.task: Task
 exercise.check: Check
 exercise.hint: Hint
+exercise.hint_close: Close hint
 exercise.solution: Solution
+exercise.solution_close: Close solution
 exercise.solution_info: One correct solution. Other queries giving the same result are correct too.
 exercise.copy_solution: Copy into the editor
 exercise.solved: solved
@@ -438,6 +441,8 @@ fav.add: Add to favorites (quick access at the top of the menu)
 fav.remove: Remove from favorites
 fav.empty: "Add a page here with the ☆ star next to a menu item or a page heading."
 card.tables: Tables
+card.tables_close: Close tables
+card.erd: Diagram
 card.tables_hint: List of tables and columns on the left – a click inserts the name into the editor
 card.erd_hint: Data model (ERD) in a floating window, the tables of this task in orange
 

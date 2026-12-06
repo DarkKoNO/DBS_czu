@@ -48,8 +48,8 @@ boxes:
   - type: tip
     title: {en: "Your own copy of the database", cs: "Tvoje vlastní kopie databáze"}
     text:
-      en: "The tables shown on this page are computed on an unchanged database. When you click **Edit and run**, the command runs in your own copy (sandbox) – the changes stay there. You can restore the original data in *Settings*."
-      cs: "Tabulky na této stránce jsou spočítané nad nezměněnou databází. Když klikneš na **Upravit a spustit**, příkaz poběží ve tvé vlastní kopii (sandboxu) – změny tam zůstanou. Původní data obnovíš v *Nastavení*."
+      en: "The tables shown on this page are computed on an unchanged database. When you click **Edit query**, the command runs in your own copy (sandbox) – the changes stay there. You can restore the original data in *Settings*."
+      cs: "Tabulky na této stránce jsou spočítané nad nezměněnou databází. Když klikneš na **Editovat příkaz**, příkaz poběží ve tvé vlastní kopii (sandboxu) – změny tam zůstanou. Původní data obnovíš v *Nastavení*."
 
 examples:
   - id: insert-customer

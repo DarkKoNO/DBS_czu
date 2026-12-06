@@ -145,8 +145,8 @@ examples:
     show_result: false
     title: {en: "CROSS JOIN – every row with every row", cs: "CROSS JOIN – každý řádek s každým"}
     task:
-      en: "No condition at all: 6 × 6 = 36 rows. Press *Edit and run* if you want to see them."
-      cs: "Žádná podmínka: 6 × 6 = 36 řádků. Pokud je chceš vidět, stiskni *Upravit a spustit*."
+      en: "No condition at all: 6 × 6 = 36 rows. Press *Edit query* if you want to see them."
+      cs: "Žádná podmínka: 6 × 6 = 36 řádků. Pokud je chceš vidět, stiskni *Editovat příkaz*."
     sql: |
       WITH a AS (SELECT name_m, year FROM movie
                  WHERE director IN ('Frič M.', 'Bínovec V.') AND year <= 1940),
