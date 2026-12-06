@@ -1,45 +1,66 @@
 # Zadání pro další chat
 
-**Stav (6. 12. 2026, verze 0.3.0):** fáze 2 + 3 z `docs/DB_PLAN.md` jsou hotové. Lokálně běží **přibalený
-PostgreSQL 19** (`database.engine = "bundled"`, `app/db/bundled.py`), záloha na SQLite s oznámením (E7001–E7012),
-přechod na novou hlavní verzi kopií schémat v Pythonu (`app/db/pg_transfer.py`; balíček zonky nemá `pg_dump`).
-Fáze 1 je ověřená na PostgreSQL (celý `pytest`, STATUS bod 18 zavřený). Předchozí zadání:
-`docs/history/2026-12-06-brief-db-phase-2-3.md`.
+**Stav (6. 12. 2026, verze 0.4.0):** fáze 1–4 z `docs/DB_PLAN.md` jsou hotové.
+- Lokálně i v Dockeru běží **přibalený PostgreSQL 19**. V Dockeru je to jediná databáze (programy jsou v image,
+  bez SQLite). Image je ověřený lokálně v Docker Desktop, na NAS zatím nenasazený.
+- **Více uživatelů** se zapíná přepínačem v Nastavení. Kdo ho zapne, stane se administrátorem. Na NAS je vynucené
+  přes `mode = web`.
+- Účet má e-mail, roli student / učitel / admin a přiřazeného učitele. Učitel vidí menu **Moji studenti**.
+- **Oddělení uživatelů v PostgreSQL:** každý uživatel má vlastní přihlašovací roli.
 
-Nejdřív přečti `CLAUDE.md`, `docs/DB_PLAN.md` (kap. 2–4 a 6), `docs/STATUS.md` (kap. 3, body 17–21),
-`docs/ARCHITECTURE.md` (kap. 4.1, 10) a `docs/OPERATIONS.md` (kap. 2, 3).
+Předchozí zadání: `docs/history/2026-12-06-brief-db-phase-4.md`.
 
-## Úkol: fáze 4 z `docs/DB_PLAN.md` – PostgreSQL na NAS
+Nejdřív přečti:
+- `CLAUDE.md`;
+- `docs/DB_PLAN.md`, kap. 5 a 6;
+- `docs/STATUS.md`, kap. 3, body 17, 19, 22–25;
+- `docs/ARCHITECTURE.md`, kap. 4.1: oddělení rolí. Příklady na PG běží pod rolí uživatele, ne jako administrátor.
 
-- Služba `postgres` (oficiální image **stejné hlavní verze jako přibalená, tj. 19**) v `docker-compose.yml`
-  a `portainer-stack.yml`, svazek s daty, aplikace `SQLTRAINER_DATABASE_ENGINE=postgres` (+ `PG_HOST`, databáze,
-  uživatel, heslo z proměnné stacku). Dnes má `Dockerfile` `SQLTRAINER_DATABASE_ENGINE=sqlite` – rozhodnout,
-  zda výchozí image zůstane na SQLite a PostgreSQL zapne až stack.
-- Uživatel databáze pro aplikaci: vlastník databáze nebo `GRANT CREATE ON DATABASE` (aplikace zakládá schémata).
-- Návod v `docs/OPERATIONS.md` a `README.md`: první nasazení, zálohy (`pg_dump` z kontejneru), přechod na novou
-  hlavní verzi PostgreSQL na NAS (tady `pg_dump` v kontejneru je), co dělat se stávajícími daty SQLite na NAS.
-- Ověřit `docker compose up` lokálně, pokud je Docker k dispozici; jinak aspoň `docker compose config`
-  a CI build.
-- Před začátkem krátce shrň návrh (služby, proměnné, svazky, migrace dat ze SQLite) a nech ho schválit.
+## Úkol: fáze 5 z `docs/DB_PLAN.md` – obsah pro PostgreSQL
+
+- `tests/test_examples.py::test_postgres_examples` dnes padá na transakčních scénářích (`prep.result` je `None`).
+  Scénáře (`ex.steps` → `prep.timeline`) přeskoč nebo ověř zvlášť.
+- Scénáře, které se na PG chovají jinak:
+  - `lock-immediate`: `BEGIN IMMEDIATE` je jen v SQLite;
+  - `sch-interleaved`: PG zamyká řádky, SQLite celou DB;
+  - `tx-ddl`: DDL se v PG vrací ROLLBACKem.
+
+  Doplň variantu pro PG, nebo použij `engines` a uprav text.
+- Projdi příklady `[sqlite]` (EXPLAIN QUERY PLAN, ROWID…) a tam, kde to dává smysl, doplň variantu pro PG. Projdi
+  i příklady `[postgres]`.
+- **Červený rámeček na SQLite:** příklad nebo cvičení, které se na SQLite chová jinak než na PostgreSQL, dostane
+  výrazné upozornění, co se liší. Upozornění je dvojjazyčné, v novém poli YAML. Test hlídá, že každý příklad
+  omezený na jeden engine má rozdíl popsaný.
+- Pozor na oddělení rolí: příklady DCL (`users-roles`, `grant-revoke`, `dcl-setup`) a `catalog` běží na PG pod
+  rolí bez CREATEROLE. Ověř, co v kopii projde, a podle toho uprav text nebo `engines`.
+- Před začátkem krátce shrň návrh (formát pole v YAML, vzhled rámečku, seznam dotčených stránek) a nech ho schválit.
 
 ## Rozhodnutí už schválená (neotevírat znovu)
-- kopie trvalé pro uživatele a příklad, líně při prvním Spustit; „Zkontrolovat“ nad původními daty;
-- úklid časovačem v aplikaci, admin nastaví dny (web 7, lokálně 0); vše v adresáři aplikace; OneDrive jen varováním;
-- hlášky PostgreSQL anglicky; externí PostgreSQL beze změny („pokročilé“);
-- přibalený PostgreSQL: stahuje aplikace, heslo generované (scram), port 54329 + 54330–54339, záloha na SQLite
-  vždy s oznámením; programy v `runtime/`, v cestě s diakritikou v `%LOCALAPPDATA%\SQLTrainer\runtime`;
-- přechod na novou hlavní verzi přibaleného PostgreSQL kopií v Pythonu, nepodporované objekty → zůstane stará verze;
-- PostgreSQL je hlavní databáze; červená upozornění u příkladů na SQLite (fáze 5); na konci fáze 6 vše znovu
-  ověřit na SQLite, přibaleném i „externím“ PostgreSQL.
+- **Kopie příkladů:**
+  - trvalé pro uživatele a příklad, vznikají líně při prvním Spustit;
+  - „Zkontrolovat“ běží nad původními daty;
+  - úklid časovačem; výchozí počet dní je 7 s více uživateli a 0 s jedním.
+- **PostgreSQL je hlavní databáze:**
+  - hlášky PostgreSQL jsou anglicky;
+  - přibalený server lokálně i v Dockeru;
+  - SQLite jen jako záloha na Windows, vždy s oznámením;
+  - externí PostgreSQL je „pokročilé“.
+- **Jeden uživatel je výchozí, více uživatelů přepínačem:**
+  - e-mail je povinný;
+  - učitel zakládá své studenty;
+  - Docker pro sebe = jeden uživatel, port jen na 127.0.0.1.
+- Na konci fáze 6 vše znovu ověřit na SQLite, přibaleném i „externím“ PostgreSQL.
 
 ## Pomůcky
-- `python tools/pg_server.py start | stop | env` – přibalený server ručně, vypíše `SQLTRAINER_TEST_PG_*`.
-- `SQLTRAINER_TEST_BUNDLED=1 pytest tests/test_bundled.py` – testy se skutečným serverem (stáhne ~50 MB).
-- Na tomto PC drží port 8090 jiná instance aplikace; náhled pak přes `sql-trainer-alt` (port 8091).
+- `python tools/pg_server.py start | stop | env`: ruční start a stop přibaleného serveru. `env` vypíše
+  `SQLTRAINER_TEST_PG_*` pro testy.
+- `pytest` s `SQLTRAINER_TEST_PG_*` spustí testy i na PostgreSQL, včetně `tests/test_pg_isolation.py`.
+- `docker compose up -d --build`: lokální test image (Docker Desktop).
 
 ## Postup
-- Po fázi: `pytest` (před commitem; i s PostgreSQL), kontrola, `docs/STATUS.md`, podle změny `ARCHITECTURE.md` /
-  `OPERATIONS.md` / `README.md`.
-- Mění-li se něco, co uživatel uvidí: nová verze (`app/__init__.py` + `CHANGELOG.md`, `CHANGELOG.en.md`).
-- Commit a push na `origin master`.
-- Na konci napiš zadání pro fázi 5 do tohoto souboru (staré přesuň do `docs/history/`).
+1. Spusť `pytest` na SQLite i na PG, a to před commitem.
+2. Zkontroluj aplikaci v prohlížeči.
+3. Aktualizuj `docs/STATUS.md`.
+4. Mění-li se něco, co uživatel uvidí: nová verze (`app/__init__.py` + `CHANGELOG.md`, `CHANGELOG.en.md`).
+5. Commit a push na `origin master`.
+6. Na konci napiš zadání pro fázi 6 do tohoto souboru a staré přesuň do `docs/history/`.
