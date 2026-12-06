@@ -82,7 +82,7 @@ def _favorites_html(ctx: PageContext, active: str | None) -> str:
             items.append(_menu_item_html(ctx, found[1], active, True, "", copy=True))
     return (f'<div class="mnav-fav" data-add="{html.escape(ctx.t("fav.add"), quote=True)}" '
             f'data-remove="{html.escape(ctx.t("fav.remove"), quote=True)}">'
-            f'<div class="mnav-fav-title">★ {html.escape(ctx.t("fav.title"))}</div>'
+            f'<div class="mnav-fav-title"><span class="fav-star">★</span> {html.escape(ctx.t("fav.title"))}</div>'
             f'<div class="mnav-fav-list">{"".join(items)}</div>'
             f'<div class="mnav-fav-empty"{" hidden" if items else ""}>{html.escape(ctx.t("fav.empty"))}</div></div>')
 

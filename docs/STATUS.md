@@ -50,8 +50,10 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   **ERD**; oranžově se zvýrazní tabulky aktivního editoru nebo karty; pořadí tlačítek je jen na jednom
   místě (`app/ui/buttons.py`: `EXAMPLE_ORDER` = ERD, Tabulky, Spustit znovu, Upravit a spustit;
   `EXERCISE_ORDER` = Spustit, Zkontrolovat, ERD, Tabulky, Přeložit do SQL, Nápověda, Řešení);
-  barvy: Spustit a Zkontrolovat plná modrá, ERD a Tabulky světle modrá (`kind="tool"`, otevřený panel
-  Tabulky tmavě modrá), ostatní obrys;
+  barvy: Spustit a Zkontrolovat plná modrá, ERD a Tabulky světle modrá s tmavě modrým rámečkem
+  (`kind="tool"`, otevřený panel Tabulky tmavě modrá), ostatní obrys; karty cvičení mají šedomodrý akcent
+  (#5B7083), nadpis Oblíbené je modrý (hvězdička zlatá); zelená zůstává jen jako „správně / vyřešeno“
+  (✓, hláška Správně, pruh pokroku) a u rámečku Tip;
 - **rozmístění:**
   - výchozí rozmístění nastavuje administrátor v editoru (Graphviz automaticky + ruční úpravy);
   - uživatel si tabulky může posunout pro sebe, ↺ vrátí výchozí;

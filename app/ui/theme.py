@@ -122,7 +122,7 @@ body.body--dark .ov-title, body.body--dark .ov-label { color: #9cc3ea; }
 /* example and exercise cards (same structure, different accent colour) */
 .st-card { --card-accent: #2E75B6; padding: .9em 1.2em 1em !important; margin: .9em 0; border-radius: 8px !important;
   border-left: 4px solid var(--card-accent) !important; }
-.st-card-exercise { --card-accent: #38761D; }
+.st-card-exercise { --card-accent: #5B7083; }
 body.body--dark .st-card { background: #1d2127; }
 .card-head { margin-bottom: .15em; }
 .card-badge { display: inline-block; background: var(--card-accent); color: #fff; font-size: .74em; font-weight: 700;
@@ -152,6 +152,8 @@ body.body--dark .st-btn.q-btn--outline, body.body--dark .st-btn.q-btn--flat { --
 body.body--dark .st-btn.q-btn--unelevated { --q-primary: #2E75B6; --q-positive: #2E7D32; }
 /* tool buttons (ERD, Tables): tonal light blue, the colour of the table chips; st-btn-on = the panel is open */
 .st-btn-tool.q-btn { background: #DDEBF7; color: #1F4E79; }
+.st-btn-tool.q-btn::before { border: 1.5px solid #1F4E79; }
+body.body--dark .st-btn-tool.q-btn::before { border-color: #9cc3ea; }
 .st-btn-tool.q-btn:hover { background: #c3dcf3; }
 .st-btn-tool.q-btn.st-btn-on { background: #1F4E79; color: #fff; }
 body.body--dark .st-btn-tool.q-btn { background: #23384f; color: #cfe3f7; }
@@ -221,7 +223,9 @@ body.body--dark .mnav-sec > summary { color: #9cc3ea; }
 .menu-item:hover .mi-fav { visibility: visible; }
 .mi-fav:hover, .h1-fav:hover { transform: scale(1.2); }
 .mnav-fav { margin: 0 0 .4em; padding: .2em 0 .35em; border-bottom: 1px solid rgba(127,127,127,.25); }
-.mnav-fav-title { font-weight: 700; font-size: .92em; color: #9a7d00; padding: .15em .3em; }
+.mnav-fav-title { font-weight: 700; font-size: .92em; color: #1F4E79; padding: .15em .3em; }
+.mnav-fav-title .fav-star { color: #C9A400; }
+body.body--dark .mnav-fav-title { color: #9cc3ea; }
 .mnav-fav .menu-item { padding-left: 1.2em; }
 .mnav-fav-empty { font-size: .8em; color: #999; padding: .1em .6em .2em 1.2em; }
 .h1-fav { font-size: .6em; color: #C9A400; cursor: pointer; margin-left: .35em; vertical-align: middle;
