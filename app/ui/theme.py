@@ -150,6 +150,13 @@ body.body--dark .st-card { background: #1d2127; }
    through its variable on the button itself */
 body.body--dark .st-btn.q-btn--outline, body.body--dark .st-btn.q-btn--flat { --q-primary: #9cc3ea; --q-negative: #ff8a80; }
 body.body--dark .st-btn.q-btn--unelevated { --q-primary: #2E75B6; --q-positive: #2E7D32; }
+/* tool buttons (ERD, Tables): tonal light blue, the colour of the table chips; st-btn-on = the panel is open */
+.st-btn-tool.q-btn { background: #DDEBF7; color: #1F4E79; }
+.st-btn-tool.q-btn:hover { background: #c3dcf3; }
+.st-btn-tool.q-btn.st-btn-on { background: #1F4E79; color: #fff; }
+body.body--dark .st-btn-tool.q-btn { background: #23384f; color: #cfe3f7; }
+body.body--dark .st-btn-tool.q-btn:hover { background: #2b4a6b; }
+body.body--dark .st-btn-tool.q-btn.st-btn-on { background: #5b9bd5; color: #0d1b2a; }
 
 /* quiz */
 .quiz-kind { font-size: .72em; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #7a8794; }

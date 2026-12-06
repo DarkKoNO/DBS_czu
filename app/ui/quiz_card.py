@@ -159,7 +159,7 @@ def render_quiz(ctx: PageContext, ex: Exercise, number: str, on_solved: Callable
             buttons.clear()
             with buttons:
                 if not answered:
-                    st_button(ctx.t("exercise.check"), "task_alt", check, kind="positive")
+                    st_button(ctx.t("exercise.check"), "task_alt", check, kind="primary")
                     if ex.hint:
                         st_button(ctx.t("exercise.hint"), "lightbulb", hint)
                 else:

@@ -100,9 +100,9 @@ class RaEditor:
         self.toolbar.content = toolbar_html(ctx, self.editor.id)
         self.buttons = ui.row().classes("items-center gap-2")
         with self.buttons:
-            st_button(ctx.t("ra.run"), "play_arrow", self.run, kind="primary") \
+            self.run_btn = st_button(ctx.t("ra.run"), "play_arrow", self.run, kind="primary") \
                 .tooltip(ctx.t("editor.run_hint"))
-            st_button(ctx.t("ra.translate"), "translate", self.translate_only)
+            self.translate_btn = st_button(ctx.t("ra.translate"), "translate", self.translate_only)
         self.output = ui.column().classes("w-full gap-1")
         self.after_run: Callable[[list[StatementResult] | None, Exception | None], Awaitable[None] | None] | None = None
         self.open_sql: Callable[[str], None] | None = None      # "Open in SQL" handler (playground)

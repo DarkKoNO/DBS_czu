@@ -10,7 +10,7 @@ from ..content import markdown
 from ..content.model import Exercise
 from ..db.engine import strip_marks
 from ..tables import TableData
-from .buttons import st_button
+from .buttons import EXERCISE_ORDER, arrange, st_button
 from .boxes import render_markdown
 from .context import PageContext
 from .card_tools import CardTools
@@ -119,9 +119,12 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                     render_markdown(ctx.tr(ex.note))
 
         tools = CardTools(ctx, card, ex.solution)
+        btns: dict = {"run": editor.run_btn, "translate": editor.translate_btn}
         with editor.buttons:
-            st_button(ctx.t("exercise.check"), "task_alt", do_check, kind="positive", disable=not runnable)
+            btns["check"] = st_button(ctx.t("exercise.check"), "task_alt", do_check, kind="primary",
+                                      disable=not runnable)
             if ex.hint:
-                st_button(ctx.t("exercise.hint"), "lightbulb", lambda: toggle("hint"))
-            st_button(ctx.t("exercise.solution"), "visibility", lambda: toggle("solution"))
-            tools.buttons()
+                btns["hint"] = st_button(ctx.t("exercise.hint"), "lightbulb", lambda: toggle("hint"))
+            btns["solution"] = st_button(ctx.t("exercise.solution"), "visibility", lambda: toggle("solution"))
+            btns.update(tools.buttons())
+        arrange(editor.buttons, btns, EXERCISE_ORDER)

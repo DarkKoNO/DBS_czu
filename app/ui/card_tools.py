@@ -32,12 +32,13 @@ class CardTools:
         self.side = None
         self.main = None
 
-    def buttons(self) -> None:
-        """The two buttons (in the current container, e.g. next to Run)."""
+    def buttons(self) -> dict[str, ui.button]:
+        """The two buttons (in the current container, e.g. next to Run), by key for buttons.arrange()."""
         ctx = self.ctx
-        self.tables_btn = st_button(ctx.t("card.tables"), "view_list", self.toggle_tables) \
+        self.tables_btn = st_button(ctx.t("card.tables"), "view_list", self.toggle_tables, kind="tool") \
             .tooltip(ctx.t("card.tables_hint"))
-        st_button("ERD", "schema", self.open_erd).tooltip(ctx.t("card.erd_hint"))
+        erd_btn = st_button("ERD", "schema", self.open_erd, kind="tool").tooltip(ctx.t("card.erd_hint"))
+        return {"tables": self.tables_btn, "erd": erd_btn}
 
     def _layout(self) -> None:
         """Split the card into the side column and the main column (on the first use only)."""
@@ -57,14 +58,14 @@ class CardTools:
         self._layout()
         if self.side.visible:
             self.side.set_visibility(False)
-            self.tables_btn.props(remove="unelevated").props("outline")
+            self.tables_btn.classes(remove="st-btn-on")
             return
         if self.before_tables:
             self.before_tables()           # e.g. open the editor of an example
         infos = await run.io_bound(self.ctx.engine.tables, self.ctx.sandbox)
         self.side.content = schema_html(self.ctx, only_dataset(infos, self.dataset), first=self.dataset)
         self.side.set_visibility(True)
-        self.tables_btn.props(remove="outline").props("unelevated")
+        self.tables_btn.classes(add="st-btn-on")
 
     async def open_erd(self) -> None:
         ctx = self.ctx

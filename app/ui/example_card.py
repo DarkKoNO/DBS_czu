@@ -10,7 +10,7 @@ from ..content import markdown
 from ..content.model import TableSpec, Topic
 from ..db.engine import strip_marks
 from ..tables import PreparedExample, TableData
-from .buttons import st_button
+from .buttons import EXAMPLE_ORDER, arrange, st_button
 from .boxes import render_boxes, render_markdown
 from .card_tools import CardTools
 from .erd import erd_tables_attr
@@ -140,16 +140,18 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
                 editor_holder.clear()
                 state["editor"] = None
 
-        with ui.row().classes("gap-2"):
+        with ui.row().classes("gap-2") as button_row:
+            btns: dict = {}
             if prep.runnable and ex.show_result:
-                st_button(ctx.t("example.run"), "replay", rerun)
+                btns["rerun"] = st_button(ctx.t("example.run"), "replay", rerun)
             if ex.engines != []:            # display-only examples (DCL …) cannot run anywhere on this site
-                st_button(ctx.t("example.edit"), "edit", edit)
+                btns["edit"] = st_button(ctx.t("example.edit"), "edit", edit)
             # Tables opens the editor too (a click in the list inserts a name into it)
             tools = CardTools(ctx, card, ex.sql,
                               before_tables=(lambda: edit() if state["editor"] is None else None)
                               if ex.engines != [] else None)
-            tools.buttons()
+            btns.update(tools.buttons())
+        arrange(button_row, btns, EXAMPLE_ORDER)
         if ex.after:
             render_markdown(ctx.tr(ex.after))
         render_boxes(ctx, ex.boxes)

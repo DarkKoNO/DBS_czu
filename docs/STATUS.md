@@ -47,7 +47,11 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
   půlčára, vraní noha, příčka u FK v PK; světlý i tmavý režim;
 - **kardinality:** odvozené z omezení;
 - **tlačítka u karet:** u každého příkladu a cvičení jsou tlačítka **Tabulky** (panel vlevo v kartě) a
-  **ERD**; oranžově se zvýrazní tabulky aktivního editoru nebo karty;
+  **ERD**; oranžově se zvýrazní tabulky aktivního editoru nebo karty; pořadí tlačítek je jen na jednom
+  místě (`app/ui/buttons.py`: `EXAMPLE_ORDER` = ERD, Tabulky, Spustit znovu, Upravit a spustit;
+  `EXERCISE_ORDER` = Spustit, Zkontrolovat, ERD, Tabulky, Přeložit do SQL, Nápověda, Řešení);
+  barvy: Spustit a Zkontrolovat plná modrá, ERD a Tabulky světle modrá (`kind="tool"`, otevřený panel
+  Tabulky tmavě modrá), ostatní obrys;
 - **rozmístění:**
   - výchozí rozmístění nastavuje administrátor v editoru (Graphviz automaticky + ruční úpravy);
   - uživatel si tabulky může posunout pro sebe, ↺ vrátí výchozí;
