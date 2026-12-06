@@ -8,6 +8,7 @@ import datetime
 import decimal
 import enum
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -57,10 +58,21 @@ class ResetKind(enum.Enum):
 
 @dataclass
 class Sandbox:
-    """A user's own copy of the sample database (or the read-only pristine instance)."""
+    """A user's own copy of the sample database (or the read-only pristine instance).
+
+    copy_key: set for the user's own lasting copy of one example / exercise (engine.example_copy);
+    every run in such a copy records the time of its last use (cleanup of unused copies)."""
     user_id: str
     location: str                 # SQLite: file path, PostgreSQL: schema name
     pristine: bool = False
+    copy_key: str | None = None
+
+
+@dataclass
+class CopyStats:
+    """Number and size of example copies (Settings, cleanup)."""
+    count: int = 0
+    bytes: int = 0
 
 
 @dataclass
@@ -116,6 +128,30 @@ class TableInfo:
     row_count: int | None = None
 
 
+class OpenLocations:
+    """Databases (file / schema) with an open live session: the cleanup of copies leaves them alone."""
+
+    def __init__(self) -> None:
+        self._count: dict[str, int] = {}
+        self._lock = threading.Lock()
+
+    def add(self, location: str) -> None:
+        with self._lock:
+            self._count[location] = self._count.get(location, 0) + 1
+
+    def remove(self, location: str) -> None:
+        with self._lock:
+            n = self._count.get(location, 0) - 1
+            if n > 0:
+                self._count[location] = n
+            else:
+                self._count.pop(location, None)
+
+    def __contains__(self, location: object) -> bool:
+        with self._lock:
+            return location in self._count
+
+
 class LiveSession(Protocol):
     """One open connection that keeps its transaction between runs (TCL pages: sessions A and B)."""
 
@@ -135,7 +171,13 @@ class Engine(Protocol):
     def pristine(self) -> Sandbox: ...
     def reset(self, session: Sandbox, what: ResetKind) -> None: ...
     def load_datasets(self, session: Sandbox, selected: list[str], with_data: bool = True) -> None: ...
-    def drop_sandbox(self, user_id: str) -> None: ...
+    def drop_sandbox(self, user_id: str) -> None: ...          # also drops the user's example copies
+    # the user's lasting copy of one example / exercise (made on the first Run, kept until reset / cleanup)
+    def example_copy(self, user_id: str, key: str, *, create: bool = True) -> Sandbox | None: ...
+    def reset_copy(self, copy: Sandbox) -> None: ...
+    def drop_copies(self, user_id: str) -> CopyStats: ...
+    def copy_stats(self, user_id: str | None = None) -> CopyStats: ...
+    def cleanup_copies(self, max_age_days: float) -> CopyStats: ...   # spares copies open in a live session
     def supports(self, feature: str) -> bool: ...
     def describe(self) -> str: ...
 

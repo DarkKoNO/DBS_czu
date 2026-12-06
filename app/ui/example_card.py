@@ -6,6 +6,7 @@ import html
 from nicegui import run, ui
 
 from .. import tables
+from ..copies import example_key
 from ..content import markdown
 from ..content.model import TableSpec, Topic
 from ..db.engine import strip_marks
@@ -78,7 +79,7 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
             if ex.intro:
                 render_markdown(ctx.tr(ex.intro))
         if ex.steps:
-            _render_scenario(ctx, prep)
+            _render_scenario(ctx, topic, prep)
             return
         src_caption = ctx.tr(ex.source.caption) if ex.source and ex.source.caption else ctx.t("example.source")
         res_caption = ctx.tr(ex.result.caption) if ex.result.caption else ctx.t("example.result")
@@ -138,7 +139,8 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
                     if ex.language == "ra":
                         state["editor"] = RaEditor(ctx, ex.sql.strip())
                     else:
-                        state["editor"] = SqlEditor(ctx, strip_marks(ex.sql).strip())
+                        state["editor"] = SqlEditor(ctx, strip_marks(ex.sql).strip(),
+                                                    copy_key=example_key(topic.id, ex.id))
             else:
                 editor_holder.clear()
                 state["editor"] = None
@@ -150,6 +152,7 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
                 btns["edit"] = st_button(ctx.t("example.edit"), "edit", edit)
             # Tables opens the editor too (a click in the list inserts a name into it)
             tools = CardTools(ctx, card, ex.sql,
+                              copy_key=example_key(topic.id, ex.id) if ex.language != "ra" else None,
                               before_tables=(lambda: edit() if state["editor"] is None else None)
                               if ex.engines != [] else None)
             btns.update(tools.buttons())
@@ -159,7 +162,7 @@ def render_example(ctx: PageContext, topic: Topic, prep: PreparedExample, number
         render_boxes(ctx, ex.boxes)
 
 
-def _render_scenario(ctx: PageContext, prep: PreparedExample) -> None:
+def _render_scenario(ctx: PageContext, topic: Topic, prep: PreparedExample) -> None:
     """Transaction scenario: timeline of sessions A / B (computed with two real connections) + live console."""
     ex = prep.example
     if prep.timeline is not None:
@@ -173,7 +176,8 @@ def _render_scenario(ctx: PageContext, prep: PreparedExample) -> None:
         holder.clear()
         if not state["open"]:
             with holder:
-                TwoSessionConsole(ctx, steps_sql(ex.steps, "A"), steps_sql(ex.steps, "B"))
+                TwoSessionConsole(ctx, example_key(topic.id, ex.id), steps_sql(ex.steps, "A"),
+                                  steps_sql(ex.steps, "B"))
         state["open"] = not state["open"]
 
     st_button(ctx.t("tx.try"), "splitscreen", toggle)

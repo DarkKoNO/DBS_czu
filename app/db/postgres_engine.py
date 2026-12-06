@@ -7,12 +7,13 @@ The engine never creates, changes or drops anything outside these schemas.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from contextlib import contextmanager
 from typing import Any, Iterator
 
 from . import datasets
-from .engine import (SAMPLE_TABLES, ColumnInfo, ForeignKey, ResetKind, data_statements, missing_dataset_tables,
+from .engine import (SAMPLE_TABLES, ColumnInfo, CopyStats, ForeignKey, OpenLocations, ResetKind, data_statements, missing_dataset_tables,
                      Sandbox, SQLError, StatementResult, TableInfo, TclEmulator, is_tcl, split_sql)
 
 try:
@@ -39,6 +40,8 @@ class PostgresEngine:
         self.schema = _ident(schema.lower())
         self.timeout_s = timeout_s
         self.max_rows = max_rows
+        self.open_locations = OpenLocations()
+        self._meta_ready = False
 
     # ------------------------------------------------------------------ connections
     @contextmanager
@@ -131,7 +134,7 @@ class PostgresEngine:
         return Sandbox(user_id, schema)
 
     def drop_sandbox(self, user_id: str) -> None:
-        """Drop the user's schema and its scratch copies (account deleted)."""
+        """Drop the user's schema and all their example copies (account deleted)."""
         schema = self.sandbox_schema(user_id)
         with self._conn() as conn:
             names = [r[0] for r in conn.execute("SELECT nspname FROM pg_namespace WHERE nspname LIKE %s",
@@ -139,7 +142,171 @@ class PostgresEngine:
             for name in names:
                 if (name == schema or name.startswith(schema + "__")) and name.startswith(self.schema + "_sb_"):
                     conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(pgsql.Identifier(name)))
+            if self._meta_exists(conn):
+                conn.execute(pgsql.SQL("DELETE FROM {} WHERE user_id = %s").format(self._usage), (user_id,))
             conn.commit()
+
+    # ------------------------------------------------------------------ example copies
+    # Each copy is a schema <pg_schema>_sb_<user>__<key>_<hash>; the time of its last use is kept in
+    # <pg_schema>_meta.copy_usage (a schema of its own, so it never shows among the student's tables).
+    @property
+    def _meta(self) -> str:
+        return _ident(f"{self.schema}_meta")
+
+    @property
+    def _usage(self) -> Any:
+        return pgsql.Identifier(self._meta, "copy_usage")
+
+    def _meta_exists(self, conn: Any) -> bool:
+        return conn.execute("SELECT to_regclass(%s) IS NOT NULL", (f"{self._meta}.copy_usage",)).fetchone()[0]
+
+    def _ensure_meta(self, conn: Any) -> None:
+        if self._meta_ready:
+            return
+        if not self._meta_exists(conn):
+            conn.execute(pgsql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(pgsql.Identifier(self._meta)))
+            conn.execute(pgsql.SQL("CREATE TABLE IF NOT EXISTS {} (schema_name text PRIMARY KEY, "
+                                   "user_id text NOT NULL, copy_key text NOT NULL, "
+                                   "last_used timestamptz NOT NULL DEFAULT now())").format(self._usage))
+            conn.commit()
+        self._meta_ready = True
+
+    def copy_schema(self, user_id: str, key: str) -> str:
+        base = self.sandbox_schema(user_id) + "__"
+        digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:6]
+        room = 63 - len(base) - len(digest) - 1
+        if room < 4:
+            raise ValueError(f"schema name too long for the copy of {key!r}")
+        slug = re.sub(r"[^a-z0-9_]", "_", key.lower())[:room]
+        return _ident(f"{base}{slug}_{digest}")
+
+    def _record_use(self, conn: Any, copy: Sandbox) -> None:
+        """Store the time of the last use (inside the caller's transaction)."""
+        conn.execute(pgsql.SQL("INSERT INTO {} (schema_name, user_id, copy_key, last_used) "
+                               "VALUES (%s, %s, %s, now()) ON CONFLICT (schema_name) "
+                               "DO UPDATE SET last_used = now()").format(self._usage),
+                     (copy.location, copy.user_id, copy.copy_key))
+
+    def _touch(self, session: Sandbox) -> None:
+        if session.copy_key is None:
+            return
+        try:
+            with self._conn() as conn:
+                self._ensure_meta(conn)
+                self._record_use(conn, session)
+                conn.commit()
+        except psycopg.Error:           # the time of use is not worth an error shown to the student
+            pass
+
+    def _fill_copy(self, conn: Any, copy: Sandbox, *, drop: bool) -> None:
+        ident = pgsql.Identifier(copy.location)
+        conn.execute("SET LOCAL lock_timeout = 5000")
+        if drop:
+            conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
+        conn.execute(pgsql.SQL("CREATE SCHEMA {}").format(ident))
+        self._create_in_schema(conn, copy.location)
+        self._record_use(conn, copy)
+        conn.commit()
+
+    def example_copy(self, user_id: str, key: str, *, create: bool = True) -> Sandbox | None:
+        """The user's lasting copy of one example / exercise; made with all datasets on first use."""
+        copy = Sandbox(user_id, self.copy_schema(user_id, key), copy_key=key)
+        with self._conn() as conn:
+            self._ensure_meta(conn)
+            if self._schema_present(conn, copy.location):
+                return copy
+            if not create:
+                return None
+            try:
+                self._fill_copy(conn, copy, drop=False)
+            except (psycopg.errors.DuplicateSchema, psycopg.errors.UniqueViolation):
+                conn.rollback()                 # made at the same moment by another tab of the same user
+        return copy
+
+    def _prepare_copy(self, copy: Sandbox) -> None:
+        """Before a run: re-create the copy if it disappeared (e.g. dropped by the cleanup while the page
+        was open) and record the time of use - one connection."""
+        self._check_copy(copy)
+        with self._conn() as conn:
+            self._ensure_meta(conn)
+            if not self._schema_present(conn, copy.location):
+                try:
+                    self._fill_copy(conn, copy, drop=False)
+                    return
+                except (psycopg.errors.DuplicateSchema, psycopg.errors.UniqueViolation):
+                    conn.rollback()
+            self._record_use(conn, copy)
+            conn.commit()
+
+    @staticmethod
+    def _schema_present(conn: Any, schema: str) -> bool:
+        return conn.execute("SELECT 1 FROM pg_namespace WHERE nspname = %s", (schema,)).fetchone() is not None
+
+    def _check_copy(self, copy: Sandbox) -> None:
+        if copy.copy_key is None or not _ident(copy.location).startswith(self.schema + "_sb_"):
+            raise ValueError(f"not an example copy: {copy.location}")
+
+    def reset_copy(self, copy: Sandbox) -> None:
+        """Restore the copy to the original data (Reset data)."""
+        self._check_copy(copy)
+        with self._conn() as conn:
+            self._ensure_meta(conn)
+            self._fill_copy(conn, copy, drop=True)
+
+    def _copies(self, conn: Any, user_id: str | None = None, older_than_days: float | None = None
+                ) -> list[tuple[str, int]]:
+        """(schema, size in bytes) of existing copies, optionally of one user / not used for N days."""
+        if not self._meta_exists(conn):
+            return []
+        query = pgsql.SQL(
+            "SELECT u.schema_name, COALESCE((SELECT sum(pg_total_relation_size(c.oid)) FROM pg_class c "
+            "  WHERE c.relnamespace = n.oid AND c.relkind IN ('r', 'm')), 0)::bigint "
+            "FROM {} u JOIN pg_namespace n ON n.nspname = u.schema_name "
+            "WHERE u.schema_name LIKE %s AND (%s::text IS NULL OR u.user_id = %s) "
+            "AND (%s::float8 IS NULL OR u.last_used < now() - make_interval(secs => %s::float8 * 86400)) "
+            "ORDER BY 1").format(self._usage)
+        prefix = self.schema.replace("_", r"\_") + r"\_sb\_%"
+        return [(r[0], int(r[1])) for r in conn.execute(
+            query, (prefix, user_id, user_id, older_than_days, older_than_days))]
+
+    def _drop_copies(self, conn: Any, copies: list[tuple[str, int]]) -> CopyStats:
+        out = CopyStats()
+        for schema, size in copies:
+            if schema in self.open_locations:
+                continue
+            try:
+                conn.execute("SET LOCAL lock_timeout = 2000")
+                conn.execute(pgsql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(pgsql.Identifier(_ident(schema))))
+                conn.execute(pgsql.SQL("DELETE FROM {} WHERE schema_name = %s").format(self._usage), (schema,))
+                conn.commit()
+            except psycopg.errors.LockNotAvailable:      # in use right now: next time
+                conn.rollback()
+                continue
+            out.count += 1
+            out.bytes += size
+        return out
+
+    def drop_copies(self, user_id: str) -> CopyStats:
+        with self._conn() as conn:
+            return self._drop_copies(conn, self._copies(conn, user_id=user_id))
+
+    def copy_stats(self, user_id: str | None = None) -> CopyStats:
+        with self._conn() as conn:
+            copies = self._copies(conn, user_id=user_id)
+            conn.rollback()
+        return CopyStats(len(copies), sum(size for _, size in copies))
+
+    def cleanup_copies(self, max_age_days: float) -> CopyStats:
+        """Drop copies not used for max_age_days (0 = never)."""
+        if max_age_days <= 0:
+            return CopyStats()
+        with self._conn() as conn:
+            out = self._drop_copies(conn, self._copies(conn, older_than_days=max_age_days))
+            if self._meta_exists(conn):       # rows of copies dropped by hand
+                conn.execute(pgsql.SQL("DELETE FROM {} u WHERE NOT EXISTS (SELECT 1 FROM pg_namespace n "
+                                       "WHERE n.nspname = u.schema_name)").format(self._usage))
+            conn.commit()
+            return out
 
     def load_datasets(self, session: Sandbox, selected: list[str], with_data: bool = True) -> None:
         """Wipe the user's schema and fill it with the selected datasets ([] = an empty schema)."""
@@ -168,6 +335,8 @@ class PostgresEngine:
 
     def run(self, sql: str, session: Sandbox, *, rollback: bool = False) -> list[StatementResult]:
         rollback = rollback or session.pristine
+        if session.copy_key is not None:
+            self._prepare_copy(session)
         results: list[StatementResult] = []
         index, stmt = 0, ""
         try:
@@ -207,6 +376,8 @@ class PostgresEngine:
     def open_session(self, session: Sandbox) -> "PostgresLiveSession":
         if session.pristine:
             raise ValueError("live sessions are not allowed on the pristine schema")
+        if session.copy_key is not None:
+            self._prepare_copy(session)
         return PostgresLiveSession(self, session)
 
     # ------------------------------------------------------------------ metadata
@@ -326,12 +497,16 @@ class PostgresLiveSession:
             self.conn.execute(f"SET lock_timeout = {self.LOCK_WAIT_MS}")
         except psycopg.Error as e:
             raise SQLError(engine._message(e)) from None
+        self.session = session
+        self.closed = False
+        engine.open_locations.add(session.location)
 
     @property
     def in_transaction(self) -> bool:
         return self.conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE
 
     def run(self, sql: str) -> list[StatementResult]:
+        self.engine._touch(self.session)
         results: list[StatementResult] = []
         index, stmt = 0, ""
         try:
@@ -353,8 +528,12 @@ class PostgresLiveSession:
         return results
 
     def close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
         try:
             if self.in_transaction:
                 self.conn.rollback()
         finally:
             self.conn.close()
+            self.engine.open_locations.remove(self.session.location)

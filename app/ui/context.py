@@ -29,6 +29,8 @@ class PageContext:
         else:
             self.progress = Progress(FileProgress(cfg.data_dir / "progress.json"))
         self._my_db: Sandbox | None = None
+        # the example copy the user ran SQL in last on this page: table windows show it (ctx.view_db)
+        self.active_copy: Sandbox | None = None
         # which database the page works with: "teaching" = the shared read-only database (every run is
         # rolled back), "mine" = the user's own database. Content pages use "teaching", the playground
         # lets the user choose.
@@ -63,12 +65,16 @@ class PageContext:
             self._my_db = self.engine.create_sandbox(self.user.id)
         return self._my_db
 
-    def scratch_db(self, name: str) -> Sandbox:
-        """A throw-away writable copy with all datasets, fresh on every call (transaction console)."""
-        from ..db import datasets
-        sb = self.engine.create_sandbox(f"{self.user.id}__{name}")
-        self.engine.load_datasets(sb, datasets.names(), True)
-        return sb
+    @property
+    def view_db(self) -> Sandbox:
+        """The database shown by table windows / the data model: the last used example copy, if any."""
+        if self.db_choice == "teaching" and self.active_copy is not None:
+            return self.active_copy
+        return self.sandbox
+
+    def example_copy(self, key: str, *, create: bool = True) -> Sandbox | None:
+        """The user's lasting copy of one example / exercise (blocking: call through run.io_bound)."""
+        return self.engine.example_copy(self.user.id, key, create=create)
 
     def reset_sandbox_handle(self) -> None:
         self._my_db = None

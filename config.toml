@@ -27,7 +27,7 @@ pg_schema = "sql_trainer"
 [limits]
 query_timeout_s = 5
 max_rows = 500
-sandbox_max_age_days = 30 # web: sandboxes not used for this long are deleted at startup
+copies_cleanup_interval_h = 6  # how often unused example copies are deleted (the number of days: Settings)
 
 [auth]                    # web mode always requires a login (accounts in data/app.db)
 # first administrator: env SQLTRAINER_ADMIN_USER + SQLTRAINER_ADMIN_PASSWORD on the first start,

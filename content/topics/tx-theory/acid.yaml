@@ -227,8 +227,8 @@ exercises:
     check_query: SELECT * FROM tx_account ORDER BY account_no;
     hint: {en: "Two UPDATEs between BEGIN and COMMIT: one subtracts, the other adds.", cs: "Dva UPDATE mezi BEGIN a COMMIT: jeden odečítá, druhý přičítá."}
     note:
-      en: "The check is rolled back at the end, so your COMMIT does not change the data of your sandbox."
-      cs: "Kontrola se na konci vrátí zpět, takže tvůj COMMIT data sandboxu nezmění."
+      en: "The check runs on the original data and is rolled back at the end, so your COMMIT changes nothing there. When you press **Run**, the COMMIT really stays in your own copy (**Reset data** undoes it)."
+      cs: "Kontrola běží nad původními daty a na konci se vrátí zpět, takže tvůj COMMIT v ní nic nezmění. Když stiskneš **Spustit**, COMMIT ve tvé vlastní kopii opravdu zůstane (vrátí ho **Obnovit data**)."
 
   - id: acid-quiz-letters
     type: quiz

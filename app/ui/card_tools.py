@@ -20,7 +20,7 @@ from .schema_panel import schema_html
 
 class CardTools:
     def __init__(self, ctx: PageContext, card: ui.card, sql: str, *, keep_first: int = 1,
-                 before_tables: Callable[[], None] | None = None):
+                 before_tables: Callable[[], None] | None = None, copy_key: str | None = None):
         """card: the card element (its children after the first keep_first ones move into the right column);
         sql: the SQL / RA of the card (its tables are highlighted, its dataset is listed)."""
         self.ctx = ctx
@@ -29,6 +29,7 @@ class CardTools:
         self.tables = tables_in(sql)
         self.dataset = next((d for d in (dataset_of(t) for t in self.tables) if d), None) or ctx.erd_dataset
         self.before_tables = before_tables
+        self.copy_key = copy_key if ctx.db_choice == "teaching" else None    # the list shows the copy if made
         self.side = None
         self.main = None
 
@@ -62,7 +63,13 @@ class CardTools:
             return
         if self.before_tables:
             self.before_tables()           # e.g. open the editor of an example
-        infos = await run.io_bound(self.ctx.engine.tables, self.ctx.sandbox)
+        db = self.ctx.sandbox
+        if self.copy_key:
+            try:
+                db = await run.io_bound(self.ctx.example_copy, self.copy_key, create=False) or db
+            except Exception:           # the list of the teaching database is good enough
+                pass
+        infos = await run.io_bound(self.ctx.engine.tables, db)
         self.side.content = schema_html(self.ctx, only_dataset(infos, self.dataset), first=self.dataset)
         self.side.set_visibility(True)
         set_open(self.tables_btn, True, self.ctx.t("card.tables_close"))

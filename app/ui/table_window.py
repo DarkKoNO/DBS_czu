@@ -115,7 +115,8 @@ class TableWindow(FloatWindow):
 
     async def refresh(self) -> None:
         ctx = self.manager.ctx
-        tables = await run.io_bound(ctx.engine.tables, ctx.sandbox)
+        db = ctx.view_db                  # the last used example copy, else the page database
+        tables = await run.io_bound(ctx.engine.tables, db)
         info = next((t for t in tables if t.name.lower() == self.name.lower()), None)
         self.body.clear()
         with self.body:
@@ -125,14 +126,14 @@ class TableWindow(FloatWindow):
                 return
             quoted = '"' + info.name.replace('"', '""') + '"'
             order = ", ".join(f'"{c.name}"' for c in info.columns if c.pk) or "1"
-            data = await run.io_bound(query_sandbox, ctx.engine, ctx.sandbox,
+            data = await run.io_bound(query_sandbox, ctx.engine, db,
                                       f"SELECT * FROM {quoted} ORDER BY {order}")
             if data.error:
                 ui.html(error_html(data.error), sanitize=False)
                 return
             data.columns = [_column_header(info, c) for c in data.columns]
             count = info.row_count if info.row_count is not None else len(data.rows)
-            self.meta.text = ctx.t("window.rows", n=count)
+            self.meta.text = ctx.t("window.rows", n=count) + (f" · {ctx.t('window.copy')}" if db.copy_key else "")
             ui.html(_with_headers(table_html(data, empty_text=ctx.t("result.empty"),
                                              truncated_text=ctx.t("result.truncated", n=len(data.rows)))),
                     sanitize=False)
@@ -152,7 +153,7 @@ class ErdWindow(FloatWindow):
     async def refresh(self) -> None:
         from .erd import ctx_model, erd_html, only_dataset      # erd imports this module's PageContext users
         ctx = self.manager.ctx
-        tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.sandbox), ctx.erd_dataset)
+        tables = only_dataset(await run.io_bound(ctx.engine.tables, ctx.view_db), ctx.erd_dataset)
         self.body.clear()
         with self.body:
             ui.html(erd_html(ctx_model(ctx, tables, ctx.erd_dataset)), sanitize=False).classes("w-full erd")

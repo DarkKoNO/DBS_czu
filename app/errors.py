@@ -9,7 +9,7 @@ The message tells the user to contact the administrator (e-mail from the Setting
 and to quote the code and the text.
 
 Numbering: E1xxx database / My database, E2xxx settings, E3xxx accounts and users, E4xxx content,
-E5xxx data model, E9xxx unexpected errors.
+E5xxx data model, E6xxx example copies, E9xxx unexpected errors.
 """
 from __future__ import annotations
 
@@ -29,6 +29,13 @@ CODES: dict[str, str] = {
     "E3001": "Users: CSV import failed (ui/account_pages.py _import_dialog)",
     "E4001": "Content: a content file of the page has errors (ui/topic_page.py)",
     "E5001": "Data model: saving the default layout failed (ui/erd_editor.py save)",
+    "E6001": "Example copy: creating the user's copy on Run failed (ui/copies.py get_copy)",
+    "E6002": "Example copy: Reset data failed (ui/copies.py reset_copy)",
+    "E6003": "Example copy: the database file stays locked by another program, e.g. OneDrive (ui/copies.py _report)",
+    "E6004": "Settings: deleting all my example copies failed (ui/settings_page.py drop_mine)",
+    "E6005": "Settings: cleanup of example copies (Clean up now) failed (ui/settings_page.py clean_now)",
+    "E6006": "Automatic cleanup of example copies failed; logged and shown in Settings (copies.py periodic)",
+    "E6007": "Settings: saving the number of days for the cleanup of copies failed (ui/settings_page.py save_days)",
     "E9001": "Unexpected error in a page event (main.py on_exception)",
 }
 

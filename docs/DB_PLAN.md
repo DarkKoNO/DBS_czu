@@ -20,6 +20,10 @@ instalace (přibalený), SQLite jen jako záloha, (3) na NAS PostgreSQL v Docker
 
 ## 1. Fáze 1 – kopie příkladů a cvičení (SQLite i PostgreSQL)
 
+**Stav: hotovo 6. 12. 2026** (ověřeno na SQLite; PostgreSQL část má testy v `tests/test_copies.py`, ověří se s
+přibaleným serverem ve fázi 2). Chybové kódy E6001–E6007.
+
+
 - **Kopie pro uživatele a příklad/cvičení**, trvalá (ne dočasná). Vzniká **líně** při prvním „Spustit“ v editoru
   (kdo jen čte, nic nevytvoří). Kopie = výuková DB se všemi datasety.
   - SQLite: soubor `data/sandboxes/<user>/<id příkladu>.db` (lokálně `<user>` = `local`, na webu `u<id>`),
@@ -131,6 +135,22 @@ Návrh:
   - `tx-ddl` (autocommit): poslední krok `relation "note" does not exist` (DDL se v PG vrací ROLLBACKem) –
     ověřit, že to výklad tak říká.
 - Projít příklady `[sqlite]` (EXPLAIN QUERY PLAN, ROWID…) a doplnit PG variantu, kde dává smysl; projít `[postgres]`.
+
+- **PostgreSQL je hlavní databáze.** Když aplikace běží na SQLite (záloha nebo volba), každý příklad / cvičení,
+  jehož výsledek nebo chování se na SQLite liší od PostgreSQL (nebo na SQLite nejde), dostane **výrazné
+  upozornění v červeném rámečku**: co přesně se liší a že důvodem je záloha na SQLite. Podklad: `engines`
+  a nové pole v YAML s popisem rozdílu (cs + en); test hlídá, že každý příklad omezený na jeden engine
+  rozdíl popisuje.
+
+## 6. Fáze 6 – závěrečné ověření na všech databázích (doplněno 6. 12. 2026 na přání vyučujícího)
+
+- Znovu projít **všechny testy** a **všechny příklady a cvičení** na: (a) SQLite, (b) přibaleném PostgreSQL,
+  (c) PostgreSQL připojeném **jako externí** (Nastavení → externí PostgreSQL; pro test se použije přibalený
+  server přes jeho port, jako by to byl cizí server).
+- Doplnit chybějící automatické testy: parametrizace přes enginy (`sqlite`, `pg_bundled`, `pg_external`),
+  test přepnutí na externí PostgreSQL a zpět, test zálohy na SQLite (přibalený PG nedostupný → SQLite
+  + oznámení + červené rámečky u rozdílných příkladů).
+- Ruční kontrola v prohlížeči ve všech třech režimech (světlý i tmavý, > 1440 px).
 
 ## Později
 

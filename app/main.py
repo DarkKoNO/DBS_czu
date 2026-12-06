@@ -11,10 +11,11 @@ import sys
 
 from fastapi import Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
-from nicegui import app, ui
+from nicegui import app, background_tasks, ui
 
 from .config import ROOT, load_config
-from .state import AppState, create_state
+from . import copies
+from .state import AppState, create_state, in_onedrive
 from .ui import theme
 from .ui.erd_editor import erd_editor_page
 from .ui.account_pages import account_page, login_page, login_redirect, logout, safe_next, users_page
@@ -184,6 +185,13 @@ def main() -> None:
         print("Content problems (the affected pages show the details):", file=sys.stderr)
         for e in state.content.errors:
             print("  -", e, file=sys.stderr)
+    if in_onedrive(ROOT):
+        # not moved automatically (approved): a warning in the console and once in the application
+        print("WARNING: the application runs in a OneDrive folder; for reliable operation move it elsewhere "
+              "(OneDrive locks freshly written database files).", file=sys.stderr)
+        state.extra["onedrive"] = os.urandom(4).hex()      # id of this start: the notice once per start
+    # deleting example copies not used for N days (Settings): a timer in the application, no cron
+    app.on_startup(lambda: background_tasks.create(copies.periodic(get_state()), name="copies-cleanup"))
     theme.install(author=not cfg.is_web)
     app.on_exception(_on_exception)
     app.add_static_files("/static", ROOT / "app" / "static")      # erd.js, vendor/viz-standalone.js

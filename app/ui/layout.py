@@ -200,6 +200,11 @@ def frame(state: AppState, active: str | None = None, crumbs: list[str] | None =
                                                       (e.args[0] if e.args else "")))
     if state.engine_error:
         notify_error(ctx, "E1002", "db.fallback", warning=True, error=state.engine_error)
+    start_id = state.extra.get("onedrive")
+    if start_id and ctx.storage.get("onedrive_warned") != start_id:
+        ctx.storage["onedrive_warned"] = start_id
+        ui.notify(ctx.t("app.onedrive_warning"), type="warning", multi_line=True, timeout=0,
+                  close_button=ctx.t("common.close"))
 
     with ui.column().classes("content-col gap-1 px-2 pb-16"):
         yield ctx

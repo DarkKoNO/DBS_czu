@@ -30,7 +30,7 @@ uložené v aplikaci (`data/site.json`).
 | `database.sqlite_path` | soubor výukové databáze (výchozí `data/cinema.db`) |
 | `database.pg_*` | PostgreSQL; heslo jen v `SQLTRAINER_PG_PASSWORD` nebo `secrets.toml` |
 | `limits.query_timeout_s`, `limits.max_rows` | limity dotazů |
-| `limits.sandbox_max_age_days` | web: mazání starých dočasných kopií (databáze účtů zůstávají) |
+| `limits.copies_cleanup_interval_h` | jak často aplikace maže nepoužívané kopie příkladů (výchozí 6 h); počet dní nastaví administrátor v Nastavení |
 | `support.email` | výchozí e-mail v chybových hláškách (v Nastavení ho administrátor změní, uloží se do `data/site.json`) |
 | `update.*` | kontrola aktualizace při startu (local) |
 
@@ -44,7 +44,7 @@ uložené v aplikaci (`data/site.json`).
 | soubor | obsah |
 |---|---|
 | `cinema.db` | výuková databáze |
-| `sandboxes/` | databáze uživatelů |
+| `sandboxes/` | databáze uživatelů (`<user>.db`) a jejich kopie příkladů (`<user>/<klíč>.db`) |
 | `app.db` | účty a pokrok (web) |
 | `progress.json` | pokrok (local) |
 | `site.json` | nastavení z aplikace |
@@ -70,6 +70,7 @@ v `README.md`, sekce „Provoz na NAS (Portainer)“:
 | e-mail pro chybové hlášky | *Nastavení → Kontakt na administrátora* |
 | výchozí rozmístění datového modelu | *Nastavení → Rozmístění datového modelu* (`/erd-editor`) |
 | databáze (SQLite / PostgreSQL) | *Nastavení → Databáze* |
+| úklid kopií příkladů (po N dnech, Uklidit teď, poslední úklid) | *Nastavení → Kopie příkladů* (web výchozí 7 dní, lokálně 0 = nikdy) |
 
 Lokálně se rozmístění diagramu ukládá do `app/db/datasets/<název>/erd_layout.yaml`. Na server (NAS) se dostane
 commitem a pushem na GitHub. Na serveru se ukládá do `data/erd_layouts/` a platí hned.
@@ -95,6 +96,13 @@ a použijte ho jen na jednom místě. Test `tests/test_errors.py` to hlídá.
 | E3001 | Uživatelé: import CSV selhal |
 | E4001 | Obsah: soubor stránky obsahuje chyby (zobrazí se na stránce) |
 | E5001 | Datový model: uložení výchozího rozmístění selhalo |
+| E6001 | Kopie příkladu: vytvoření kopie při Spustit selhalo |
+| E6002 | Kopie příkladu: Obnovit data selhalo |
+| E6003 | Kopie příkladu: soubor databáze drží jiný program (OneDrive, antivir) i po opakování – přesunout aplikaci mimo OneDrive |
+| E6004 | Nastavení: smazání všech mých kopií selhalo |
+| E6005 | Nastavení: Uklidit teď (úklid kopií) selhal |
+| E6006 | automatický úklid kopií selhal (jen log a údaj o posledním úklidu v Nastavení) |
+| E6007 | Nastavení: uložení počtu dní pro úklid kopií selhalo |
 | E9001 | neočekávaná chyba aplikace v události stránky (detail v logu serveru) |
 
 **Rozsah:** chyby ve studentově SQL nebo RA (syntaxe, neexistující tabulka) kód nemají. Jsou to chyby

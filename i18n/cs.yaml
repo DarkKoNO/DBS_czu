@@ -51,7 +51,7 @@ example.run: Spustit znovu
 example.rerun_done: Hotovo – stejný výsledek.
 example.edit: Editovat příkaz
 example.edit_close: Zavřít editaci
-example.edit_info: Tvoje vlastní kopie dotazu – uprav ji a stiskni Spustit. Běží na datech tvého sandboxu.
+example.edit_info: Tvoje vlastní kopie dotazu – uprav ji a stiskni Spustit.
 example.stored: "výsledek z {engine}"
 example.not_runnable: "Tento příklad nejde v {engine} spustit. Výsledek níže byl spočítán v PostgreSQL."
 example.display_only: "Tento příklad se na tomto webu nespouští (důvod uvádí rámeček na stránce). Výsledek níže byl spočítán v PostgreSQL."
@@ -179,7 +179,7 @@ tx.note: Vysvětlení
 tx.locked: "čeká na zámek druhé relace"
 tx.locked_hint: "Druhá relace drží zámek (ještě neprovedla COMMIT ani ROLLBACK). V PostgreSQL by příkaz čekal, dokud druhá relace transakci neukončí; tady čekání po chvíli vzdáme. Ukonči transakci druhé relace a příkaz spusť znovu."
 tx.try: Vyzkoušet ve dvou relacích
-tx.try_info: "Editory jsou předvyplněné prvními kroky scénáře; další příkazy (např. COMMIT) dopiš sám. Dvě samostatná připojení k tvému sandboxu – jako dvě okna pgAdminu. Transakce zůstává otevřená i mezi spuštěními, dokud nenapíšeš COMMIT nebo ROLLBACK. Při odchodu ze stránky se neukončené transakce vrátí (ROLLBACK)."
+tx.try_info: "Editory jsou předvyplněné prvními kroky scénáře; další příkazy (např. COMMIT) dopiš sám. Dvě samostatná připojení k tvé kopii databáze pro tento příklad – jako dvě okna pgAdminu. Potvrzené změny (COMMIT) v kopii zůstávají. Transakce zůstává otevřená i mezi spuštěními, dokud nenapíšeš COMMIT nebo ROLLBACK. Při odchodu ze stránky se neukončené transakce vrátí (ROLLBACK)."
 tx.in_tx: v transakci
 tx.autocommit: autocommit
 tx.close: Ukončit obě relace (ROLLBACK)
@@ -460,3 +460,35 @@ settings.support_failed: "Kontakt se nepodařilo uložit: {error}"
 settings.support_example: "Ukázka hlášky: {example}"
 er.zoom: "Zvětšit diagram (Esc zavře)"
 er.copy_positions: "Zkopírovat souřadnice entit (YAML) – jen pro autora obsahu"
+
+# example copies (each user has a lasting copy of the database for each example / exercise)
+copies.note: "Pracuješ ve vlastní kopii databáze – změny zůstávají i po dalším spuštění."
+copies.exercise_note: "Spustit pracuje ve tvé vlastní kopii databáze (změny zůstávají). Zkontrolovat vždy porovnává nad původními daty."
+copies.reset: Obnovit data
+copies.reset_hint: Smaže tvou kopii a vytvoří ji znovu z původních dat.
+copies.reset_done: Data obnovena.
+copies.create_failed: "Nepodařilo se vytvořit tvou kopii databáze: {error}"
+copies.reset_failed: "Nepodařilo se obnovit data kopie: {error}"
+copies.locked: "Soubor databáze drží jiný program (např. OneDrive nebo antivir), ani po opakování ho nešlo přepsat: {error}. Aplikace běží nejspíš ve složce OneDrive; pro spolehlivý běh ji přesuňte jinam."
+copies.title: Kopie příkladů
+copies.info: "Při prvním spuštění příkladu nebo cvičení dostaneš vlastní kopii databáze; změny v ní zůstávají, dokud nestiskneš Obnovit data. Výsledek v kartě příkladu a Zkontrolovat pracují vždy nad původními daty."
+copies.mine: "Tvoje kopie: {n} ({size})"
+copies.stats_failed: "Počet kopií nelze zjistit: {error}"
+copies.drop_mine: Smazat všechny moje kopie příkladů
+copies.drop_mine_confirm: "Smazat všechny tvoje kopie příkladů a cvičení? Změny v nich se ztratí; při dalším spuštění vzniknou znovu z původních dat."
+copies.dropped: "Smazáno kopií: {n} ({size})."
+copies.drop_failed: "Kopie se nepodařilo smazat: {error}"
+copies.admin_title: Úklid kopií (administrátor)
+copies.total: "Kopie všech uživatelů: {n} ({size})"
+copies.last_never: Úklid zatím neproběhl.
+copies.last: "Poslední úklid: {at}, smazáno {n} ({size})"
+copies.last_error: "Chyba: {error}"
+copies.days: Mazat nepoužívané kopie po N dnech
+copies.days_info: "0 = nikdy. Úklid běží v aplikaci krátce po startu a pak pravidelně (config.toml: copies_cleanup_interval_h). Kopie otevřené v konzoli relací se nemažou."
+copies.days_saved: Uloženo.
+copies.days_failed: "Nastavení se nepodařilo uložit: {error}"
+copies.clean_now: Uklidit teď
+copies.cleaned: "Úklid hotový, smazáno {n} ({size})."
+copies.cleanup_failed: "Úklid kopií selhal: {error}"
+window.copy: tvoje kopie
+app.onedrive_warning: "Aplikace běží ve složce OneDrive; pro spolehlivý běh ji přesuňte jinam. (OneDrive na chvíli zamyká čerstvě zapsané soubory databáze.)"

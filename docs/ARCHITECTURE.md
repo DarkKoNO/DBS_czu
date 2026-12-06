@@ -21,6 +21,7 @@ komunikace přes WebSocket). Má dva režimy:
 | uživatelé | jeden (`local`), bez přihlášení | účty s přihlášením, role student / učitel / admin |
 | pokrok | `data/progress.json` | tabulka `progress` v `data/app.db` (per účet) |
 | vlastní databáze | `data/sandboxes/local.db` | `data/sandboxes/u<id účtu>.db` |
+| kopie příkladů | `data/sandboxes/local/<klíč>.db` | `data/sandboxes/u<id účtu>/<klíč>.db` |
 | nastavení DB | kdokoli | jen administrátor |
 
 **Hlavní zásady:**
@@ -101,7 +102,9 @@ data/     (není v gitu) databáze, účty, sandboxy, nastavení; v Dockeru je t
    `requirements.txt` a spustí `python -m app.main`. V Dockeru se volá `app.main` přímo.
 2. **`app/main.py: main()`**:
    - načte konfiguraci a ve webovém režimu odmítne start bez silného `storage_secret`;
-   - vytvoří `AppState` (`state.create_state`): engine, obsah, účty, prvního administrátora a úklid starých sandboxů;
+   - vytvoří `AppState` (`state.create_state`): engine, obsah, účty a prvního administrátora;
+   - ze složky OneDrive vypíše varování (`state.in_onedrive`; v aplikaci jednou za start, `layout.frame`);
+   - zaregistruje časovač úklidu kopií příkladů (`copies.periodic` v `app.on_startup`);
    - nainstaluje CSS a JS (`theme.install`), zaregistruje `/static` a globální zachycení chyb a spustí `ui.run`.
 3. **Každá stránka** je funkce s `@ui.page`. Ve webovém režimu nejdřív projde `guard()`: bez přihlášení
    přesměruje na `/login`, při vynucené změně hesla na `/account`, podle role omezí přístup. Pak se zavolá
@@ -128,22 +131,24 @@ polohu oken, posuny tabulek v diagramu a oblíbené. Přihlášení je tam jako 
 ### 4.1 Engine a sandboxy
 `Engine` (Protocol v `db/engine.py`) poskytuje `run(sql, session, rollback=…)`, `tables(session)`,
 `create_sandbox(user_id)`, `pristine()`, `load_datasets(session, selected, with_data)`, `drop_sandbox(user_id)`,
-`open_session()` (živé spojení pro TCL), `reset(...)` a `describe()`.
+`open_session()` (živé spojení pro TCL), `reset(...)` a `describe()`. Kopie příkladů: `example_copy(user_id, key,
+create=True)`, `reset_copy(copy)`, `drop_copies(user_id)`, `copy_stats(user_id=None)`, `cleanup_copies(max_age_days)`
+(výsledek `CopyStats`: počet, bajty). `Sandbox.copy_key` označuje kopii příkladu.
 
 | databáze | co to je | zápis |
 |---|---|---|
 | **výuková** (`engine.pristine()`) | šablona se všemi ukázkovými databázemi; stránky s výkladem | každé spuštění končí ROLLBACK (`run` vynutí `rollback` pro pristine) |
 | **moje databáze** (`ctx.my_db`) | sandbox uživatele (`local`, `u<id>`) | trvalý; „Vymazat a nahrát…“ = `load_datasets` |
-| **dočasná kopie** (`ctx.scratch_db("tx")`) | konzole transakcí | nová při každém otevření konzole |
+| **kopie příkladu / cvičení** (`ctx.example_copy(key)`) | Spustit v editoru příkladu a cvičení, konzole A/B | trvalá; vzniká líně při prvním Spustit; Obnovit data = `reset_copy`; maže ji úklid |
 
 O tom, kterou databázi stránka používá, rozhoduje `ctx.db_choice` (`teaching` / `mine`). Obsahové stránky
 používají výukovou databázi, playground si ji nechá vybrat.
 
 **SQLite:**
 - šablona `data/cinema.db` (vytvoří se ze všech datasetů);
-- sandbox = kopie souboru v `data/sandboxes/`; dočasné kopie (`<user>__<název>`, konzole transakcí) jsou v lokálním
-  režimu ve složce `%TEMP%\SQLTrainer\scratch` (`scratch_dir`), protože `data/` může být v OneDrivu, který čerstvě
-  zapsané soubory na chvíli zamyká (WinError 32) a zpomaluje SQLite; ve webovém režimu zůstávají v `data/sandboxes/`;
+- sandbox = kopie souboru v `data/sandboxes/<user>.db`; kopie příkladu `data/sandboxes/<user>/<klíč>.db` (vše v `data/`,
+  aby šla aplikace přenést; `%TEMP%` se už nepoužívá). Čas posledního použití = čas souboru, `run` / `open_session`
+  ho obnoví (`os.utime`), protože čtení ho nemění. Úklid smaže i soubory `<user>__*.db` ze starších verzí;
 - dočasná kopie se všemi datasety = kopie souboru šablony (rychlé), ne stavba ze skriptů;
 - přepsání souboru databáze je atomické (`copy_database` / `create_database`: jedinečný `.tmp`, `os.replace`
   s opakováním, když soubor drží jiný proces);
@@ -151,8 +156,26 @@ používají výukovou databázi, playground si ji nechá vybrat.
 - timeout přes progress handler, limit řádků `max_rows`;
 - česká collation `cs` (`db/collation.py`).
 
-**PostgreSQL:** výuková data jsou ve schématu `<pg_schema>`, sandboxy ve schématech `<pg_schema>_sb_<user>`.
+**PostgreSQL:** výuková data jsou ve schématu `<pg_schema>`, sandboxy ve schématech `<pg_schema>_sb_<user>`,
+kopie příkladů ve schématech `<pg_schema>_sb_<user>__<klíč>_<hash>` (klíč zkrácený na limit 63 znaků, hash
+rozliší klíče lišící se jen znaky, které název schématu neunese). Časy použití kopií jsou v tabulce
+`<pg_schema>_meta.copy_usage` (vlastní schéma, aby se studentovi neukázala mezi tabulkami); podle ní pracuje úklid
+i statistiky.
 Engine nikdy nesahá mimo tato schémata. Nahrávání datasetů a mazání účtů s PostgreSQL **není ověřené** (viz STATUS).
+
+**Kopie příkladů a cvičení** (`docs/DB_PLAN.md`, fáze 1):
+- klíč: příklad `<id stránky>.<id příkladu>`, cvičení `exercise.<id cvičení>` (`app/copies.py`);
+- „Editovat příkaz“ → `SqlEditor(copy_key=…)`: Spustit běží v kopii (`ui/copies.get_copy`), pod editorem popisek
+  a **Obnovit data**. Výsledek v kartě příkladu se dál počítá nad výukovou DB;
+- cvičení: Spustit v kopii, **Zkontrolovat** vždy nad výukovou DB (s ROLLBACKem);
+- konzole A/B: obě relace v kopii příkladu; Obnovit data nejdřív relace ukončí. Engine si pamatuje kopie otevřené
+  v živé relaci (`OpenLocations`) a úklid je přeskočí;
+- okna tabulek a datový model ukazují poslední použitou kopii na stránce (`ctx.view_db`, v záhlaví „tvoje kopie“);
+  panel Tabulky v kartě ukáže kopii, pokud už existuje;
+- úklid: `app/copies.py` – počet dní v `data/site.json` (`copies_max_age_days`, výchozí web 7, lokálně 0 = nikdy),
+  časovač 30 s po startu a pak každých `limits.copies_cleanup_interval_h` hodin (`run.io_bound`, nikdy při načtení
+  stránky); výsledek posledního úklidu v `copies_last_cleanup`. Nastavení: uživatel „Smazat všechny moje kopie“,
+  administrátor dny, „Uklidit teď“, souhrn.
 
 ### 4.2 Ukázkové databáze (datasety)
 Ukázkové databáze jsou ve složkách `app/db/datasets/<název>/`:
@@ -287,8 +310,8 @@ nejdřív přeloží do SQL (`app/ra`).
   - student: výuka, cvičení, vlastní databáze;
   - učitel: navíc `/users` jen ke čtení, s pokrokem;
   - admin: navíc správa účtů, nastavení DB, editor rozmístění, e-mail pro chybové hlášky.
-- **Úklid sandboxů:** sandboxy existujících účtů (`u<číslo>`) a `local` se nemažou, dočasné kopie ano.
-  Smazání účtu smaže i jeho databázi (`drop_sandbox`).
+- **Úklid:** „moje databáze“ účtů se nemaže; kopie příkladů nepoužité N dní ano (časovač v aplikaci, `app/copies.py`).
+  Smazání účtu smaže jeho databázi i všechny kopie (`drop_sandbox`).
 
 ## 9. Chybové hlášky
 

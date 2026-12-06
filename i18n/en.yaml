@@ -51,7 +51,7 @@ example.run: Run again
 example.rerun_done: Done – same result.
 example.edit: Edit query
 example.edit_close: Close editor
-example.edit_info: Your own copy of the query – change it and press Run. It runs on your sandbox data.
+example.edit_info: Your own copy of the query – change it and press Run.
 example.stored: "result from {engine}"
 example.not_runnable: "This example cannot run in {engine}. The result below was computed in PostgreSQL."
 example.display_only: "This example does not run on this site (the box on this page explains why). The result below was computed in PostgreSQL."
@@ -179,7 +179,7 @@ tx.note: Explanation
 tx.locked: "waits for a lock of the other session"
 tx.locked_hint: "The other session holds a lock (it has not done COMMIT or ROLLBACK yet). PostgreSQL would wait until the other session ends its transaction; here we give up after a moment. End the transaction of the other session and run the command again."
 tx.try: Try it in two sessions
-tx.try_info: "The editors are prefilled with the first steps of the scenario; type the next commands (e.g. COMMIT) yourself. Two separate connections to your sandbox – like two pgAdmin windows. The transaction stays open between runs until you write COMMIT or ROLLBACK. When you leave the page, unfinished transactions are rolled back."
+tx.try_info: "The editors are prefilled with the first steps of the scenario; type the next commands (e.g. COMMIT) yourself. Two separate connections to your copy of the database for this example – like two pgAdmin windows. Committed changes (COMMIT) stay in the copy. The transaction stays open between runs until you write COMMIT or ROLLBACK. When you leave the page, unfinished transactions are rolled back."
 tx.in_tx: in a transaction
 tx.autocommit: autocommit
 tx.close: End both sessions (ROLLBACK)
@@ -460,3 +460,35 @@ settings.support_failed: "The contact could not be saved: {error}"
 settings.support_example: "Example message: {example}"
 er.zoom: "Enlarge the diagram (Esc closes)"
 er.copy_positions: "Copy the entity positions (YAML) – for content authors"
+
+# example copies (each user has a lasting copy of the database for each example / exercise)
+copies.note: "You work in your own copy of the database – changes stay for the next run."
+copies.exercise_note: "Run works in your own copy of the database (changes stay). Check always checks on the original data."
+copies.reset: Reset data
+copies.reset_hint: Deletes your copy and makes it again from the original data.
+copies.reset_done: Data reset.
+copies.create_failed: "Your copy of the database could not be created: {error}"
+copies.reset_failed: "The data of the copy could not be reset: {error}"
+copies.locked: "The database file is held by another program (e.g. OneDrive or an antivirus) and could not be replaced even after retries: {error}. The application probably runs in a OneDrive folder; for reliable operation move it elsewhere."
+copies.title: Example copies
+copies.info: "The first run of an example or exercise gives you your own copy of the database; changes in it stay until you press Reset data. The result in the example card and Check always work on the original data."
+copies.mine: "Your copies: {n} ({size})"
+copies.stats_failed: "The number of copies cannot be found out: {error}"
+copies.drop_mine: Delete all my example copies
+copies.drop_mine_confirm: "Delete all your copies of examples and exercises? Changes in them are lost; the next run makes them again from the original data."
+copies.dropped: "Copies deleted: {n} ({size})."
+copies.drop_failed: "The copies could not be deleted: {error}"
+copies.admin_title: Cleanup of copies (administrator)
+copies.total: "Copies of all users: {n} ({size})"
+copies.last_never: No cleanup yet.
+copies.last: "Last cleanup: {at}, deleted {n} ({size})"
+copies.last_error: "Error: {error}"
+copies.days: Delete copies not used for N days
+copies.days_info: "0 = never. The cleanup runs in the application shortly after the start and then regularly (config.toml: copies_cleanup_interval_h). Copies open in the session console are not deleted."
+copies.days_saved: Saved.
+copies.days_failed: "The setting could not be saved: {error}"
+copies.clean_now: Clean up now
+copies.cleaned: "Cleanup done, deleted {n} ({size})."
+copies.cleanup_failed: "The cleanup of copies failed: {error}"
+window.copy: your copy
+app.onedrive_warning: "The application runs in a OneDrive folder; for reliable operation move it elsewhere. (OneDrive locks freshly written database files for a moment.)"

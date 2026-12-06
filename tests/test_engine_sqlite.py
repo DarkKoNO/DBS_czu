@@ -278,19 +278,6 @@ def test_erd_tables_of_editor(content):
     assert sum(1 for ex in exercises if tables_in(ex.solution)) > 0.9 * len(exercises)
 
 
-def test_scratch_copies_live_in_scratch_dir(tmp_path):
-    eng = SQLiteEngine(tmp_path / "c.db", tmp_path / "sb", scratch_dir=tmp_path / "scratch")
-    assert eng.sandbox_path("local").parent == tmp_path / "sb"
-    assert eng.sandbox_path("local__tx").parent == tmp_path / "scratch"
-    from app.db import datasets
-    sb = eng.create_sandbox("local__tx")
-    eng.load_datasets(sb, datasets.names(), True)            # all datasets: a copy of the template
-    assert (tmp_path / "scratch" / "local__tx.db").read_bytes() == (tmp_path / "c.db").read_bytes()
-    assert not list((tmp_path / "scratch").glob("*.tmp"))
-    eng.drop_sandbox("local")
-    assert not (tmp_path / "scratch" / "local__tx.db").exists()
-
-
 def test_replace_waits_for_a_locked_file(tmp_path, monkeypatch):
     """Windows: OneDrive / an antivirus may hold a fresh file for a moment (WinError 32)."""
     from app.db import sqlite_engine

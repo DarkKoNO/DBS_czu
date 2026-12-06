@@ -68,8 +68,10 @@ theory:
     - **Exercises**: write your query, press **Run** (or Ctrl+Enter) to see the result and **Check** to compare it with the
       correct solution. **Hint** and **Solution** help when you are stuck. Solved exercises are marked ✓ and remembered.
     - **Playground** (top bar) is a free SQL console.
-    - Everything you run works on **your own copy** of the database (a *sandbox*). You cannot break anything –
-      and if you do, **Settings → Restore data** brings the original data back.
+    - The results of the examples are computed on the teaching database, which never changes. What you run yourself
+      (**Run** in the editor of an example or exercise) works on **your own copy** of the database for that example –
+      changes stay there between runs. You cannot break anything: **Reset data** under the editor brings the original
+      data back. **Check** always compares on the original data.
   cs: |
     Tento web provází celým předmětem Databázové systémy: konceptuální modelování, převod na relace, relační algebra,
     SQL (od úplně prvního dotazu po tabulky, uživatele a oprávnění), normalizace, transakce a fyzické uložení dat.
@@ -132,8 +134,10 @@ theory:
     - **Cvičení**: napiš dotaz, stiskni **Spustit** (nebo Ctrl+Enter) a uvidíš výsledek; **Zkontrolovat** ho porovná
       se správným řešením. Když nevíš jak dál, pomůže **Nápověda** a **Řešení**. Vyřešená cvičení jsou označená ✓ a pamatují se.
     - **Playground** (horní lišta) je volná SQL konzole.
-    - Všechno, co spustíš, běží ve **tvé vlastní kopii** databáze (*sandbox*). Nic nerozbiješ –
-      a kdyby ano, **Nastavení → Obnova dat** vrátí původní data.
+    - Výsledky příkladů se počítají nad výukovou databází, která se nemění. Co spustíš sám (**Spustit** v editoru
+      příkladu nebo cvičení), běží ve **tvé vlastní kopii** databáze pro tento příklad – změny v ní zůstávají i mezi
+      spuštěními. Nic nerozbiješ: **Obnovit data** pod editorem vrátí původní data. **Zkontrolovat** vždy porovnává
+      nad původními daty.
 
 boxes:
   - type: remember

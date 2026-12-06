@@ -76,8 +76,12 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 - bootstrap pro Windows (venv mimo OneDrive, nabídka instalace Pythonu);
 - aktualizace z GitHubu: git i ZIP; repozitář je **veřejný**, ZIP aktualizace je ověřená vyučujícím; dotaz na
   aktualizaci ukazuje jen počet souborů ke stažení (soubory ke smazání se mažou bez výpisu);
-- konzole transakcí (lokálně): dočasná kopie DB je v `%TEMP%\SQLTrainer\scratch` (mimo OneDrive) a vzniká kopií
-  souboru šablony; opraveno E9001 `WinError 32` na `local__tx.tmp` a prodlevy až 15 s po „Ukončit obě relace“;
+- **kopie příkladů a cvičení** (6. 12. 2026, `docs/DB_PLAN.md` fáze 1): každý uživatel má pro každý příklad /
+  cvičení vlastní trvalou kopii DB, vzniká líně při prvním Spustit (editor příkladu, Spustit u cvičení, konzole A/B);
+  Obnovit data; Zkontrolovat nad původními daty; okna tabulek ukazují kopii; úklid časovačem v aplikaci
+  (Nastavení: dny, Uklidit teď, poslední úklid; uživatel: Smazat moje kopie); vše v `data/` (`%TEMP%` zrušen);
+  varování při běhu z OneDrive; kódy E6001–E6007. Ověřeno na SQLite; **na PostgreSQL zatím neověřeno**
+  (testy `tests/test_copies.py` se bez serveru přeskočí);
 - Docker:
   - běží bez roota, healthcheck;
   - GitHub Actions sestaví image pro amd64 a arm64 do GHCR;
@@ -170,8 +174,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | # | bod | poznámka |
 |---|---|---|
 | 1 | **nasazení na NAS** přes Portainer | připravené (README, `portainer-stack.yml`), zatím nenasazené |
-| 2 | okna tabulek na stránce o transakcích ukazují výukovou DB, ne kopii konzole | změny z konzole v nich nejsou vidět |
-| 3 | konzole transakcí ve dvou záložkách jednoho uživatele sdílí kopii | okrajové |
+| 2 | ~~okna tabulek na stránce o transakcích ukazují výukovou DB, ne kopii konzole~~ | **vyřešeno fází 1**: okna ukazují poslední použitou kopii (v záhlaví „tvoje kopie“) |
+| 3 | ~~konzole transakcí ve dvou záložkách jednoho uživatele sdílí kopii~~ | **záměr**: kopie je jedna pro uživatele a příklad (schváleno) |
 | 4 | diagram nečte UNIQUE (vztah 1:1 jen když je FK celý PK) | v ukázkových DB nevadí |
 | 5 | webová verze v Dockeru po posledních změnách neověřená | editor rozmístění (`data/erd_layouts`), karty s tlačítky, chybové kódy |
 | 6 | PostgreSQL: nahrávání datasetů do vlastní DB, mazání účtu | kód je, test chybí (není server) |
@@ -183,7 +187,8 @@ obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci
 | 12 | věcné chyby v Lab 6, Lecture -1, Lecture 2, Lab 1, Lab 2, MidTermTest, Lecture 11, Lecture 5, Lab 5, Lecture 9, Lab 8 a Lecture 10 (67 nálezů) | `docs/CONTENT_PLAN.md`, kap. 5; souhrn pro autora slidů je v dokumentu [Nesrovnalosti v prezentacích](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj) (předat kolegovi); v aplikaci opravené |
 | 14 | stránka `er-model` na mobilu | diagramy se zmenší na šířku stránky (čitelné přes ⤢) |
 | 15 | obrázek relačního schématu (`notation: relational`) nemá zvětšení ⤢ | na mobilu malý; tabulky jde přetáhnout |
-| 16 | `content/topics/dml/insert.yaml` tvrdí, že změny po „Editovat příkaz“ zůstanou v sandboxu; dnes se vrací ROLLBACKem | vyřeší fáze 1 `docs/DB_PLAN.md` |
+| 16 | ~~`insert.yaml`: změny po „Editovat příkaz“ se vracely ROLLBACKem~~ | **vyřešeno fází 1**; upraveny i texty v „Jak používat tento web“, COMMIT/ROLLBACK a ACID |
+| 18 | kopie příkladů na PostgreSQL neověřené | kód je, `tests/test_copies.py` čeká na server (fáze 2 přibalí PostgreSQL) |
 | 17 | `test_postgres_examples` padá na transakčních scénářích (`prep.result` je `None`); scénáře `lock-immediate`, `sch-interleaved`, `tx-ddl` se na PostgreSQL chovají jinak | fáze 5 `docs/DB_PLAN.md` |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 

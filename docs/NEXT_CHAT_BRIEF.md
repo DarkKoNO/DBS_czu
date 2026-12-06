@@ -10,7 +10,7 @@ Nejdřív přečti `CLAUDE.md`, `docs/DB_PLAN.md`, `docs/STATUS.md` (kap. 3) a `
 
 ## Úkol
 
-Postupuj po fázích z `docs/DB_PLAN.md`: **1 → 2 + 3 → 4 → 5**. Začni fází 1.
+Postupuj po fázích z `docs/DB_PLAN.md`: **1 → 2 + 3 → 4 → 5 → 6** (6 = závěrečné ověření na SQLite, přibaleném i externím PostgreSQL). Začni fází 1.
 - Před každou fází krátce shrň technický návrh (hlavně změny rozhraní `Engine`, nová nastavení, nové chybové
   kódy) a nech ho schválit; drobnosti rozhodni sám a napiš, co jsi zvolil.
 - Rozhodnutí už schválená (neotevírat znovu): kopie trvalé pro uživatele a příklad, líně při prvním Spustit;

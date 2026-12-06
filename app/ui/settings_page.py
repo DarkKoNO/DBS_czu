@@ -6,7 +6,7 @@ from typing import Awaitable, Callable
 
 from nicegui import app, background_tasks, run, ui
 
-from .. import __version__, i18n, tables
+from .. import __version__, copies, i18n, tables
 from ..db.engine import SQLError
 from ..state import AppState, build_engine
 from . import mydb
@@ -122,6 +122,10 @@ async def settings_page(state: AppState) -> None:
             ui.button(ctx.t("mydb.reload"), icon="restart_alt",
                       on_click=lambda: mydb.reload_dialog(ctx, lambda: background_tasks.create(show_content())).open())                 .props("outline color=negative no-caps")
 
+        # 4b. example copies: the user's own, and the cleanup (administrator)
+        with section(ctx.t("copies.title")):
+            await _copies_section(ctx, state)
+
         # 5. progress
         with section(ctx.t("settings.progress")):
             solved = len(ctx.progress.solved_ids())
@@ -164,6 +168,84 @@ async def settings_page(state: AppState) -> None:
                     ui.label(str(v)).classes("font-mono text-sm")
             for e in ctx.content.errors:
                 ui.label("• " + e).classes("text-negative text-sm font-mono")
+
+
+async def _copies_section(ctx, state: AppState) -> None:
+    ui.label(ctx.t("copies.info")).classes("text-sm text-grey-8")
+    mine = ui.label("").classes("text-sm")
+
+    async def show_mine() -> None:
+        try:
+            stats = await run.io_bound(ctx.engine.copy_stats, ctx.user.id)
+            mine.text = ctx.t("copies.mine", n=stats.count, size=copies.format_size(stats.bytes))
+        except Exception as e:          # statistics only; the buttons still work
+            mine.text = ctx.t("copies.stats_failed", error=str(e))
+
+    await show_mine()
+
+    async def drop_mine() -> None:
+        try:
+            stats = await run.io_bound(ctx.engine.drop_copies, ctx.user.id)
+        except Exception as e:
+            notify_error(ctx, "E6004", "copies.drop_failed", error=str(e))
+            return
+        ctx.active_copy = None
+        ui.notify(ctx.t("copies.dropped", n=stats.count, size=copies.format_size(stats.bytes)), type="positive")
+        await show_mine()
+
+    ui.button(ctx.t("copies.drop_mine"), icon="delete",
+              on_click=lambda: confirm(ctx, ctx.t("copies.drop_mine_confirm"), drop_mine)) \
+        .props("outline color=negative no-caps")
+
+    if not ctx.can_admin:
+        return
+    ui.separator()
+    ui.label(ctx.t("copies.admin_title")).classes("font-medium")
+    total = ui.label("").classes("text-sm")
+    last = ui.label("").classes("text-sm whitespace-pre-line")
+
+    async def show_admin() -> None:
+        try:
+            stats = await run.io_bound(ctx.engine.copy_stats)
+            total.text = ctx.t("copies.total", n=stats.count, size=copies.format_size(stats.bytes))
+        except Exception as e:
+            total.text = ctx.t("copies.stats_failed", error=str(e))
+        info = copies.last_cleanup(state)
+        if info is None:
+            last.text = ctx.t("copies.last_never")
+        else:
+            last.text = ctx.t("copies.last", at=str(info.get("at", "")).replace("T", " "),
+                              n=info.get("count", 0), size=copies.format_size(int(info.get("bytes", 0))))
+            if info.get("error"):
+                last.text += "\n" + ctx.t("copies.last_error", error=info["error"])
+
+    await show_admin()
+    with ui.row().classes("items-center gap-2"):
+        days = ui.number(ctx.t("copies.days"), value=copies.max_age_days(state), min=0, max=3650, step=1,
+                         format="%g").props("outlined dense").classes("w-72")
+
+        def save_days() -> None:
+            try:
+                state.site.set(copies.KEY_DAYS, max(0.0, float(days.value or 0)))
+            except (OSError, ValueError) as e:
+                notify_error(ctx, "E6007", "copies.days_failed", error=str(e))
+                return
+            ui.notify(ctx.t("copies.days_saved"), type="positive")
+
+        ui.button(ctx.t("users.save"), icon="save", on_click=save_days).props("unelevated no-caps")
+    ui.label(ctx.t("copies.days_info")).classes("text-xs text-grey-7")
+
+    async def clean_now() -> None:
+        try:
+            stats = await run.io_bound(copies.cleanup, state)
+        except Exception as e:
+            notify_error(ctx, "E6005", "copies.cleanup_failed", error=str(e))
+            return
+        ui.notify(ctx.t("copies.cleaned", n=stats.count, size=copies.format_size(stats.bytes)), type="positive")
+        await show_admin()
+        await show_mine()
+
+    ui.button(ctx.t("copies.clean_now"), icon="cleaning_services", on_click=clean_now).props("outline no-caps")
 
 
 def _database_section(ctx, state: AppState) -> None:

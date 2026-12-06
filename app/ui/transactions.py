@@ -10,6 +10,7 @@ from ..db.engine import LiveSession, SQLError, StatementResult, changes_data, fo
 from ..tables import StepResult
 from .buttons import st_button
 from .context import PageContext
+from .copies import copy_note, get_copy
 from .result_table import table_html
 from .sql_editor import show_results
 
@@ -92,6 +93,8 @@ class _SessionPane:
         try:
             if self.session is None:
                 sandbox = await self.console.scratch()
+                if sandbox is None:             # the error is already shown
+                    return
                 self.session = await run.io_bound(ctx.engine.open_session, sandbox)
             results = await run.io_bound(self.session.run, sql)
         except SQLError as e:
@@ -117,22 +120,32 @@ class _SessionPane:
 
 
 class TwoSessionConsole:
-    """Two live sessions on the user's sandbox; transactions survive between runs."""
+    """Two live sessions on the user's lasting copy of the example; transactions survive between runs."""
 
-    def __init__(self, ctx: PageContext, sql_a: str = "", sql_b: str = "") -> None:
+    def __init__(self, ctx: PageContext, copy_key: str, sql_a: str = "", sql_b: str = "") -> None:
         self.ctx = ctx
-        self.sandbox = None           # own writable copy (the teaching database is read-only)
+        self.copy_key = copy_key
+        self.sandbox = None           # the copy of the example (the teaching database is read-only)
         ui.label(ctx.t("tx.try_info")).classes("text-xs text-grey-7")
         with ui.element("div").classes("tx-console w-full"):
             self.panes = [_SessionPane(self, "A", sql_a), _SessionPane(self, "B", sql_b)]
-        st_button(ctx.t("tx.close"), "close", self.close_all)
+        with ui.row().classes("items-center gap-2"):
+            st_button(ctx.t("tx.close"), "close", self.close_all)
+            # Reset data ends both sessions first (their transactions are rolled back)
+            copy_note(ctx, copy_key, before_reset=self.close_sessions)
         ui.context.client.on_disconnect(self.close_quietly)
 
     async def scratch(self):
-        """The copy both sessions share; made fresh when the first session opens."""
-        if self.sandbox is None or not any(p.session for p in self.panes):
-            self.sandbox = await run.io_bound(self.ctx.scratch_db, "tx")
-        return self.sandbox
+        """The copy both sessions share (made on the first run, it stays)."""
+        copy = await get_copy(self.ctx, self.copy_key)
+        if copy is not None:
+            self.sandbox = copy
+            self.ctx.data_changed()         # table windows show the copy
+        return copy
+
+    def close_sessions(self) -> None:
+        for p in self.panes:
+            p.close()
 
     def close_quietly(self) -> None:
         for p in self.panes:

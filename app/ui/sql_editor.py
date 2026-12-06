@@ -10,13 +10,18 @@ from ..db.engine import SQLError, StatementResult, changes_data
 from ..tables import TableData, last_rows
 from .buttons import st_button
 from .context import PageContext
+from .copies import copy_note, get_copy
 from .result_table import error_html, table_html
 
 
 class SqlEditor:
     def __init__(self, ctx: PageContext, value: str = "", *, height: int = 150,
-                 placeholder_key: str = "editor.placeholder") -> None:
+                 placeholder_key: str = "editor.placeholder", copy_key: str | None = None,
+                 note_key: str = "copies.note") -> None:
+        """copy_key: Run works in the user's own lasting copy of the example / exercise (on content pages,
+        where the page database is the read-only teaching one); a note with Reset data is shown."""
         self.ctx = ctx
+        self.copy_key = copy_key if ctx.db_choice == "teaching" else None
         language = "PostgreSQL" if ctx.engine.name == "postgres" else "SQLite"
         theme = "basicDark" if ctx.dark else "basicLight"
         self.editor = ui.codemirror(value, language=language, theme=theme, line_wrapping=True,
@@ -27,6 +32,8 @@ class SqlEditor:
             self.run_btn = st_button(ctx.t("editor.run"), "play_arrow", self.run, kind="primary") \
                 .tooltip(ctx.t("editor.run_hint"))
         self.translate_btn: ui.button | None = None          # only the RA editor has it
+        if self.copy_key:
+            copy_note(ctx, self.copy_key, note_key)
         self.output = ui.column().classes("w-full gap-1")
         self.after_run: Callable[[list[StatementResult] | None, SQLError | None], Awaitable[None] | None] | None = None
 
@@ -44,20 +51,28 @@ class SqlEditor:
             with self.output:
                 ui.label(self.ctx.t("editor.empty")).classes("text-grey-7 text-sm")
             return
+        sandbox = self.ctx.sandbox
+        switched = False
+        if self.copy_key:
+            before = self.ctx.active_copy
+            sandbox = await get_copy(self.ctx, self.copy_key)
+            if sandbox is None:                 # the error is already shown
+                return
+            switched = before is None or before.location != sandbox.location
         results: list[StatementResult] | None = None
         error: SQLError | None = None
         try:
-            results = await run.io_bound(self.ctx.engine.run, sql, self.ctx.sandbox)
+            results = await run.io_bound(self.ctx.engine.run, sql, sandbox)
         except SQLError as e:
             error = e
         done = results if results is not None else (error.results if error else [])
         show_results(self.ctx, self.output, done, error)
-        if any(changes_data(r.sql) for r in done):
-            if self.ctx.read_only:              # the teaching database: the change was rolled back
-                with self.output:
-                    ui.label(self.ctx.t("db.readonly_note")).classes("text-xs text-orange-9")
-            else:
-                self.ctx.data_changed()
+        changed = any(changes_data(r.sql) for r in done)
+        if changed and sandbox.pristine:        # the teaching database: the change was rolled back
+            with self.output:
+                ui.label(self.ctx.t("db.readonly_note")).classes("text-xs text-orange-9")
+        elif changed or switched:               # table windows show this copy now
+            self.ctx.data_changed()
         if self.after_run:
             res = self.after_run(results, error)
             if res is not None:

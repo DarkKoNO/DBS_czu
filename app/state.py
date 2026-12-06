@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -29,12 +28,15 @@ def build_engine(cfg: Config) -> Engine:
             engine.initialize()
         return engine
     from .db.sqlite_engine import SQLiteEngine
-    # local mode: throw-away copies (transaction console) go to the system temp folder, not to data/, which
-    # may be inside a OneDrive folder (OneDrive locks freshly written files: WinError 32, delays)
-    scratch = None if cfg.is_web else Path(tempfile.gettempdir()) / "SQLTrainer" / "scratch"
+    # everything stays in data/ (portable); a OneDrive folder is only warned about (in_onedrive)
     return SQLiteEngine(cfg.resolve(db["sqlite_path"]), cfg.data_dir / "sandboxes",
                         timeout_s=limits["query_timeout_s"], max_rows=limits["max_rows"],
-                        restricted=cfg.is_web, scratch_dir=scratch)
+                        restricted=cfg.is_web)
+
+
+def in_onedrive(path: Path) -> bool:
+    """OneDrive locks freshly written files for a moment (WinError 32) and slows SQLite down."""
+    return "onedrive" in str(path).lower()
 
 
 @dataclass
@@ -76,9 +78,5 @@ def create_state(cfg: Config | None = None) -> AppState:
             print(f"First administrator account created: {created[0]} / {created[1]}  "
                   "(change the password after the first login)", file=sys.stderr, flush=True)
     auth = make_auth(cfg.mode, accounts)
-    if cfg.is_web and hasattr(engine, "cleanup_sandboxes"):
-        # the databases of existing accounts stay; old scratch copies and orphans are removed
-        engine.cleanup_sandboxes(cfg.limits.get("sandbox_max_age_days", 30),
-                                 keep=lambda name: name == "local" or name.startswith("u") and name[1:].isdigit())
     site = SiteSettings(cfg.data_dir / "site.json", {"support_email": cfg.support.get("email", "")})
     return AppState(cfg, engine, load_content(), auth, error, accounts=accounts, site=site)

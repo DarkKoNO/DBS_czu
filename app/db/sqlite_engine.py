@@ -10,7 +10,7 @@ import uuid
 from pathlib import Path
 
 from . import collation, datasets
-from .engine import (SAMPLE_TABLES, ColumnInfo, ForeignKey, ResetKind,
+from .engine import (SAMPLE_TABLES, ColumnInfo, CopyStats, ForeignKey, OpenLocations, ResetKind,
                      Sandbox, SQLError, StatementResult, TableInfo, TclEmulator, data_statements, is_tcl,
                      missing_dataset_tables, split_sql)
 
@@ -22,6 +22,12 @@ SETTING_PRAGMAS = {"foreign_keys", "case_sensitive_like"}     # may be read, not
 def _safe_id(user_id: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_-]", "", user_id)[:64]
     return cleaned or "anonymous"
+
+
+def _safe_key(key: str) -> str:
+    """File name of an example copy (key = "<page>.<example>" or an exercise id)."""
+    cleaned = re.sub(r"[^A-Za-z0-9_.-]", "_", key)[:120].strip(".")
+    return cleaned or "copy"
 
 
 def _tmp_path(path: Path) -> Path:
@@ -81,12 +87,11 @@ class SQLiteEngine:
     name = "sqlite"
 
     def __init__(self, template_path: Path, sandbox_dir: Path, *, timeout_s: float = 5,
-                 max_rows: int = 500, restricted: bool = False, scratch_dir: Path | None = None):
-        """scratch_dir: where the throw-away copies ("<user>__<name>", e.g. the transaction console) live;
-        local mode puts them outside the project folder, which may be synchronised by OneDrive."""
+                 max_rows: int = 500, restricted: bool = False):
+        """sandbox_dir: "my database" of each user (<user>.db) and the example copies (<user>/<key>.db)."""
         self.template_path = Path(template_path)
         self.sandbox_dir = Path(sandbox_dir)
-        self.scratch_dir = Path(scratch_dir) if scratch_dir else self.sandbox_dir
+        self.open_locations = OpenLocations()
         self.timeout_s = timeout_s
         self.max_rows = max_rows
         self.restricted = restricted          # web mode: stricter authorizer
@@ -131,8 +136,7 @@ class SQLiteEngine:
         return Sandbox("pristine", str(self.template_path), pristine=True)
 
     def sandbox_path(self, user_id: str) -> Path:
-        sid = _safe_id(user_id)
-        return (self.scratch_dir if "__" in sid else self.sandbox_dir) / f"{sid}.db"
+        return self.sandbox_dir / f"{_safe_id(user_id)}.db"
 
     def create_sandbox(self, user_id: str) -> Sandbox:
         path = self.sandbox_path(user_id)
@@ -160,25 +164,102 @@ class SQLiteEngine:
         return missing_dataset_tables(existing)
 
     def drop_sandbox(self, user_id: str) -> None:
-        """Delete the user's database and its scratch copies (account deleted)."""
+        """Delete the user's database and all their example copies (account deleted)."""
         sid = _safe_id(user_id)
-        for f in [self.sandbox_path(user_id), *self.sandbox_dir.glob(f"{sid}__*.db"),
-                  *self.scratch_dir.glob(f"{sid}__*.db")]:
+        self.sandbox_path(user_id).unlink(missing_ok=True)
+        self.drop_copies(user_id)
+        for f in self.sandbox_dir.glob(f"{sid}__*.db"):        # throw-away copies of older versions
             f.unlink(missing_ok=True)
+        try:
+            (self.sandbox_dir / sid).rmdir()
+        except OSError:
+            pass
 
-    def cleanup_sandboxes(self, max_age_days: float, keep=None) -> int:
-        """Delete sandbox files not used for max_age_days (web mode); keep(name) -> True spares a file."""
+    # ------------------------------------------------------------------ example copies
+    def copy_path(self, user_id: str, key: str) -> Path:
+        return self.sandbox_dir / _safe_id(user_id) / f"{_safe_key(key)}.db"
+
+    def example_copy(self, user_id: str, key: str, *, create: bool = True) -> Sandbox | None:
+        """The user's lasting copy of one example / exercise; made from the template on first use."""
+        path = self.copy_path(user_id, key)
+        if not path.exists():
+            if not create:
+                return None
+            copy_database(self.template_path, path)
+        return Sandbox(user_id, str(path), copy_key=key)
+
+    def reset_copy(self, copy: Sandbox) -> None:
+        """Restore the copy to the original data (Reset data)."""
+        if copy.copy_key is None:
+            raise ValueError("not an example copy")
+        copy_database(self.template_path, Path(copy.location))
+
+    def _copy_files(self, user_id: str | None = None) -> list[Path]:
         if not self.sandbox_dir.exists():
-            return 0
-        limit = time.time() - max_age_days * 86400
-        removed = 0
-        for f in self.sandbox_dir.glob("*.db"):
-            if keep is not None and keep(f.stem):
+            return []
+        pattern = f"{_safe_id(user_id)}/*.db" if user_id is not None else "*/*.db"
+        return list(self.sandbox_dir.glob(pattern))
+
+    def _delete(self, files: list[Path]) -> CopyStats:
+        out = CopyStats()
+        for f in files:
+            if str(f) in self.open_locations:
                 continue
-            if f.stat().st_mtime < limit:
-                f.unlink(missing_ok=True)
-                removed += 1
-        return removed
+            try:
+                size = f.stat().st_size
+                f.unlink()
+            except OSError:            # in use right now (Windows) or already gone
+                continue
+            out.count += 1
+            out.bytes += size
+        return out
+
+    def drop_copies(self, user_id: str) -> CopyStats:
+        return self._delete(self._copy_files(user_id))
+
+    def copy_stats(self, user_id: str | None = None) -> CopyStats:
+        out = CopyStats()
+        for f in self._copy_files(user_id):
+            try:
+                out.bytes += f.stat().st_size
+                out.count += 1
+            except OSError:
+                pass
+        return out
+
+    def cleanup_copies(self, max_age_days: float) -> CopyStats:
+        """Delete copies not used for max_age_days (0 = never) and throw-away copies of older versions."""
+        if max_age_days <= 0:
+            return CopyStats()
+        limit = time.time() - max_age_days * 86400
+        old = []
+        for f in self._copy_files():
+            try:
+                if f.stat().st_mtime < limit:
+                    old.append(f)
+            except OSError:
+                pass
+        if self.sandbox_dir.exists():
+            old += list(self.sandbox_dir.glob("*__*.db"))
+        return self._delete(old)
+
+    @staticmethod
+    def _touch(session: Sandbox) -> None:
+        """Remember the last use (reading does not change the file's time)."""
+        if session.copy_key is not None:
+            try:
+                os.utime(session.location)
+            except OSError:
+                pass
+
+    def _ensure(self, session: Sandbox) -> None:
+        """Re-create a database that disappeared (e.g. a copy deleted by the cleanup while the page was open)."""
+        if session.pristine or Path(session.location).exists():
+            return
+        if session.copy_key is not None:
+            copy_database(self.template_path, Path(session.location))
+        else:
+            self.create_sandbox(session.user_id)
 
     # ------------------------------------------------------------------ running SQL
     @staticmethod
@@ -196,10 +277,8 @@ class SQLiteEngine:
         return out
 
     def run(self, sql: str, session: Sandbox, *, rollback: bool = False) -> list[StatementResult]:
-        if not session.pristine:
-            Path(session.location).parent.mkdir(parents=True, exist_ok=True)
-            if not Path(session.location).exists():
-                self.create_sandbox(session.user_id)
+        self._ensure(session)
+        self._touch(session)
         rollback = rollback or session.pristine
         conn = self._connect(session.location, user=True)
         results: list[StatementResult] = []
@@ -241,8 +320,8 @@ class SQLiteEngine:
         return results
 
     def open_session(self, session: Sandbox) -> "SQLiteLiveSession":
-        if not session.pristine and not Path(session.location).exists():
-            self.create_sandbox(session.user_id)
+        self._ensure(session)
+        self._touch(session)
         return SQLiteLiveSession(self, session)
 
     # ------------------------------------------------------------------ metadata
@@ -286,8 +365,7 @@ class SQLiteEngine:
             raise ValueError("the pristine database cannot be reset")
         path = Path(session.location)
         if what is ResetKind.ALL or not path.exists():
-            path.unlink(missing_ok=True)
-            self.create_sandbox(session.user_id)
+            copy_database(self.template_path, path)
             return
         conn = self._connect(path, user=False)
         try:
@@ -364,6 +442,9 @@ class SQLiteLiveSession:
         conn.set_authorizer(engine._authorizer)
         conn.set_progress_handler(lambda: 1 if time.monotonic() > self.deadline else 0, 2000)
         self.conn = conn
+        self.session = session
+        engine.open_locations.add(session.location)
+        self.closed = False
 
     @property
     def in_transaction(self) -> bool:
@@ -371,6 +452,7 @@ class SQLiteLiveSession:
 
     def run(self, sql: str) -> list[StatementResult]:
         self.deadline = time.monotonic() + self.engine.timeout_s
+        self.engine._touch(self.session)
         results: list[StatementResult] = []
         index, stmt = 0, ""
         try:
@@ -393,8 +475,12 @@ class SQLiteLiveSession:
         return results
 
     def close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
         try:
             if self.conn.in_transaction:
                 self.conn.execute("ROLLBACK")
         finally:
             self.conn.close()
+            self.engine.open_locations.remove(self.session.location)

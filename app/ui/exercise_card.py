@@ -6,6 +6,7 @@ from typing import Callable
 from nicegui import run, ui
 
 from .. import checker
+from ..copies import exercise_key
 from ..content import markdown
 from ..content.model import Exercise
 from ..db.engine import strip_marks
@@ -50,7 +51,8 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
         if not runnable:
             ui.label(not_runnable_text(ctx, ex.engines, "exercise")).classes("text-sm text-purple-8")
         start = ctx.progress.last_sql(ex.id) if prefill else ""
-        editor = RaEditor(ctx, start, height=110) if ex.language == "ra" else SqlEditor(ctx, start, height=110)
+        # Run works in the user's own copy of the exercise, Check always on the original data
+        editor = RaEditor(ctx, start, height=110) if ex.language == "ra" else             SqlEditor(ctx, start, height=110, copy_key=exercise_key(ex.id), note_key="copies.exercise_note")
         feedback = ui.column().classes("w-full gap-1")
         extra = ui.column().classes("w-full gap-1")
 
@@ -120,7 +122,7 @@ def render_exercise(ctx: PageContext, ex: Exercise, number: str, on_solved: Call
                 if ex.note:
                     render_markdown(ctx.tr(ex.note))
 
-        tools = CardTools(ctx, card, ex.solution)
+        tools = CardTools(ctx, card, ex.solution, copy_key=exercise_key(ex.id) if ex.language != "ra" else None)
         btns: dict = {"run": editor.run_btn, "translate": editor.translate_btn}
         with editor.buttons:
             btns["check"] = st_button(ctx.t("exercise.check"), "check_circle", do_check, kind="primary",
