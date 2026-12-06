@@ -1,40 +1,46 @@
-# SQL Trainer configuration (written by the Settings page).
-mode = "local"
+# SQL Trainer configuration.
+# Every value can be overridden by an environment variable SQLTRAINER_<SECTION>_<KEY>,
+# e.g. SQLTRAINER_SERVER_PORT=9000 or SQLTRAINER_MODE=web.
+# The Settings page rewrites this file (without these comments); values given only by environment
+# variables are not written into it.
+
+mode = "local"            # "local" | "web"
 
 [server]
-host = "127.0.0.1"
-port = 8091
-open_browser = false
-storage_secret = ""
+host = "127.0.0.1"        # web: "0.0.0.0"
+port = 8080
+open_browser = true       # local only
+storage_secret = ""       # empty: generated once into data/storage_secret
 
 [ui]
 default_language = "cs"
 font_scale = 1.0
 
 [database]
-engine = "bundled"
+engine = "bundled"        # "bundled" (PostgreSQL bundled with the app) | "sqlite" | "postgres" (external)
 sqlite_path = "data/cinema.db"
-bundled_port = 54329
+bundled_port = 54329      # first port tried; then the next 10
 bundled_start_timeout_s = 30
 pg_host = ""
 pg_port = 5432
 pg_database = ""
 pg_user = ""
 pg_schema = "sql_trainer"
+# password: env SQLTRAINER_PG_PASSWORD or secrets.toml ([database] pg_password = "...")
 
 [limits]
 query_timeout_s = 5
 max_rows = 500
-copies_cleanup_interval_h = 6
+copies_cleanup_interval_h = 6  # how often unused example copies are deleted (the number of days: Settings)
 
-[auth]
+[auth]                    # more users: switched on in Settings (accounts in data/app.db)
 provider = "password"
 
-[support]
-email = ""
+[support]                 # contact shown in error messages; the administrator can change it in Settings
+email = ""                # (saved in data/site.json, which wins over this value)
 
-[update]
-check = false
-mode = "ask"
+[update]                  # local mode: start.bat / start.sh check GitHub for a newer version
+check = true
+mode = "ask"              # "ask" (Y/n question) | "auto" (update without asking) | "off"
 repo = "DarkKoNO/DBS_czu"
 branch = "master"

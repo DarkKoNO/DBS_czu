@@ -23,6 +23,11 @@
 `SQLTRAINER_<SEKCE>_<KLÍČ>` (např. `SQLTRAINER_SERVER_PORT=9000`, `SQLTRAINER_MODE=web`) → nastavení
 uložené v aplikaci (`data/site.json`).
 
+Stránka *Nastavení* přepisuje `config.toml` celý (bez komentářů). Hodnotu, která přišla jen z proměnné prostředí
+(např. port a vypnutý prohlížeč náhledu v `.claude/launch.json`), do souboru **nezapíše**; zapíše ji jen tehdy,
+když ji uživatel v aplikaci změnil. `config.toml` je v gitu a je to, co dostane čistá instalace: musí mít výchozí
+hodnoty (`port = 8080`, `open_browser = true`, `[update] check = true`), hlídá to `tests/test_config.py`.
+
 | sekce / klíč | význam |
 |---|---|
 | `mode` | `local` (jeden uživatel; více uživatelů zapne administrátor v Nastavení) / `web` (více uživatelů vynuceně, NAS) |

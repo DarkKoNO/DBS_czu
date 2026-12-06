@@ -61,7 +61,7 @@ def build_engine(cfg: Config, bundled: "BundledServer | None" = None) -> Engine:
 
 def sqlite_fallback(cfg: Config) -> Engine:
     fallback = Config(data={**cfg.data, "database": {**cfg.database, "engine": "sqlite"}},
-                      pg_password=cfg.pg_password, path=cfg.path)
+                      pg_password=cfg.pg_password, path=cfg.path, env_overrides=cfg.env_overrides)
     return build_engine(fallback)
 
 

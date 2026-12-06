@@ -1,4 +1,4 @@
-# Stav projektu (k 6. 12. 2026, verze 0.5.1)
+# Stav projektu (k 7. 12. 2026, verze 0.5.2)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
@@ -238,6 +238,7 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
 | 6 | ~~PostgreSQL: nahrávání datasetů do vlastní DB~~ | **ověřeno fází 6**: `test_engines.py::test_load_datasets_into_own_database` na všech třech databázích; mazání účtu `test_copies.py` |
 | 7 | mobil: panel tabulek v kartě na úzké obrazovce | CSS je, neověřené |
 | 8 | throttling podle IP za reverse proxy | limit 30 pokusů na IP by platil pro proxy; doplnit čtení skutečné adresy podle použité proxy |
+| 9 | `config.toml` je v gitu, aktualizace přepíše, co si uživatel uložil v Nastavení | od 0.5.2 se do něj aspoň nezapisují proměnné prostředí (dřív tak omylem vypnul prohlížeč a aktualizace); čistší řešení: v gitu jen vzor, vlastní `config.toml` ignorovat – navrhnout |
 | 9 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |

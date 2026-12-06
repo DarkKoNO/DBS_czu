@@ -3,6 +3,11 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.5.2 – 7. 12. 2026
+
+- Opraveno: po spuštění se zase **otevře okno prohlížeče**, aplikace běží na adrese `http://localhost:8080`
+  a při startu se znovu **kontrolují aktualizace**. Od verze 0.3.0 to omylem vypínal přibalený `config.toml`.
+
 ## 0.5.1 – 6. 12. 2026
 
 - Vedle **Spustit** je tlačítko **Reset databáze** (vrátí tvou kopii na původní data); vysvětlení, že pracuješ ve

@@ -54,8 +54,12 @@ def _coerce(text: str, like: Any) -> Any:
     return text
 
 
-def _apply_env(data: dict, env: dict[str, str]) -> None:
+def _apply_env(data: dict, env: dict[str, str]) -> dict[tuple[str, ...], tuple[Any, Any]]:
+    """Override values by SQLTRAINER_* variables. Returns {path: (value from the file / default, value from
+    the environment)}, so that save() does not write the environment into config.toml."""
+    overrides: dict[tuple[str, ...], tuple[Any, Any]] = {}
     if "SQLTRAINER_MODE" in env:
+        overrides[("mode",)] = (data["mode"], env["SQLTRAINER_MODE"])
         data["mode"] = env["SQLTRAINER_MODE"]
     for section, values in data.items():
         if not isinstance(values, dict):
@@ -64,6 +68,8 @@ def _apply_env(data: dict, env: dict[str, str]) -> None:
             name = f"SQLTRAINER_{section}_{key}".upper()
             if name in env:
                 values[key] = _coerce(env[name], value)
+                overrides[(section, key)] = (value, values[key])
+    return overrides
 
 
 @dataclass
@@ -71,6 +77,7 @@ class Config:
     data: dict = field(default_factory=lambda: copy.deepcopy(DEFAULTS))
     pg_password: str = ""
     path: Path = CONFIG_PATH
+    env_overrides: dict = field(default_factory=dict)   # {path: (file value, environment value)}
 
     # --- convenient accessors
     @property
@@ -122,8 +129,18 @@ class Config:
         return ROOT / "data"
 
     def save(self) -> None:
-        """Write the current values to config.toml (the password is never written there)."""
-        self.path.write_text(dump_toml(self.data), encoding="utf-8")
+        """Write the current values to config.toml (the password is never written there). A value that only
+        comes from an environment variable (e.g. the port of a preview server) keeps its value from the file;
+        a value changed in the application since the start is written."""
+        data = copy.deepcopy(self.data)
+        for path, (file_value, env_value) in self.env_overrides.items():
+            *sections, key = path
+            target = data
+            for section in sections:
+                target = target[section]
+            if target.get(key) == env_value:
+                target[key] = file_value
+        self.path.write_text(dump_toml(data), encoding="utf-8")
 
     def save_password(self, password: str) -> None:
         self.pg_password = password
@@ -136,14 +153,14 @@ def load_config(path: Path = CONFIG_PATH, env: dict[str, str] | None = None) -> 
     if path.exists():
         with path.open("rb") as f:
             _merge(data, tomllib.load(f))
-    _apply_env(data, env)
+    overrides = _apply_env(data, env)
     password = env.get("SQLTRAINER_PG_PASSWORD", "")
     if not password and SECRETS_PATH.exists():
         with SECRETS_PATH.open("rb") as f:
             password = tomllib.load(f).get("database", {}).get("pg_password", "")
     if data["mode"] not in ("local", "web"):
         raise ValueError(f"config.toml: mode must be 'local' or 'web', not {data['mode']!r}")
-    return Config(data=data, pg_password=password, path=path)
+    return Config(data=data, pg_password=password, path=path, env_overrides=overrides)
 
 
 # ------------------------------------------------------------------ tiny TOML writer

@@ -3,6 +3,11 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.2 – 7 Dec 2026
+
+- Fixed: the **browser window opens** again after the start, the application runs on `http://localhost:8080` and
+  the start **checks for updates** again. Since version 0.3.0 the shipped `config.toml` switched this off by mistake.
+
 ## 0.5.1 – 6 Dec 2026
 
 - Next to **Run** there is a **Reset database** button (your copy gets the original data back); the note that you
