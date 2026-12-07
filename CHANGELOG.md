@@ -3,6 +3,10 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.5.6 – 7. 12. 2026
+
+- Okno příkazového řádku po startu česky i anglicky vysvětlí, že musí zůstat otevřené a jak se aplikace ukončí.
+
 ## 0.5.5 – 7. 12. 2026
 
 - **Zavřením okna prohlížeče se aplikace ukončí** (asi do 15 sekund) a zavře se i černé okno příkazového řádku.

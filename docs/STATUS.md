@@ -1,4 +1,4 @@
-# Stav projektu (k 7. 12. 2026, verze 0.5.5)
+# Stav projektu (k 7. 12. 2026, verze 0.5.6)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).

@@ -3,6 +3,11 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.6 – 7 Dec 2026
+
+- After the start the command line window explains in English and Czech that it must stay open and how the
+  application ends.
+
 ## 0.5.5 – 7 Dec 2026
 
 - **Closing the browser window ends the application** (within about 15 seconds) and closes the black command line

@@ -44,3 +44,10 @@ def test_waits_for_the_first_browser():
 
 def test_more_users_never_stop():
     assert _run([True] + [False] * 10, active=False) is None
+
+
+def test_console_notice_in_both_languages():
+    text = browser_exit.console_notice(True)
+    assert "Keep this window open" in text and "Toto okno nechte otevřené" in text
+    assert f"{browser_exit.GRACE_TICKS} seconds" in text and f"{browser_exit.GRACE_TICKS} sekund" in text
+    assert "seconds" not in browser_exit.console_notice(False)

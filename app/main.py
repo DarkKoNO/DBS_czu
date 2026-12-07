@@ -239,7 +239,9 @@ def main() -> None:
     # deleting example copies not used for N days (Settings): a timer in the application, no cron
     app.on_startup(lambda: background_tasks.create(copies.periodic(get_state()), name="copies-cleanup"))
     # local, one user: closing the browser window ends the application (and the console window of start.bat)
-    if cfg.server.get("exit_on_browser_close", True) and not cfg.is_web and not cfg.in_docker:
+    local = not cfg.is_web and not cfg.in_docker
+    exit_on_close = local and bool(cfg.server.get("exit_on_browser_close", True))
+    if exit_on_close:
         app.on_startup(lambda: background_tasks.create(
             browser_exit.watch(lambda: not get_state().multi_user), name="browser-exit"))
     theme.install(author=not state.multi_user and not cfg.in_docker)
@@ -250,6 +252,8 @@ def main() -> None:
     users = "more users" if state.multi_user else "one user"
     print(f"SQL Trainer running on http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}  "
           f"({users}, engine {state.engine.name})")
+    if local:                   # the console window of start.bat: keep it open; how the application ends
+        print(browser_exit.console_notice(exit_on_close and not state.multi_user), flush=True)
     ui.run(
         title="Database systems PEF CZU",
         host=host,

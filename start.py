@@ -213,7 +213,7 @@ def main() -> None:
     VENV.parent.mkdir(parents=True, exist_ok=True)
     ensure_venv()
     ensure_packages()
-    print("Starting SQL Trainer ... (close this window to stop it)")
+    print("Starting SQL Trainer ... / Spouštím SQL Trainer ...")
     try:
         code = subprocess.call([str(venv_python()), "-m", "app.main", *app_args], cwd=ROOT)
     except KeyboardInterrupt:

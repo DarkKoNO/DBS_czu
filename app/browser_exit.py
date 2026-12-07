@@ -23,6 +23,24 @@ GRACE_TICKS = 15
 TICK_S = 1.0
 
 
+def console_notice(exit_on_close: bool) -> str:
+    """What the console window of start.bat says at the start (local mode), in English and Czech."""
+    line = "-" * 78
+    if exit_on_close:
+        en = (" Keep this window open: the web application runs in it.\n"
+              f" When you close the browser window, the application stops after about {GRACE_TICKS} seconds\n"
+              " and this window closes by itself. You can also close this window yourself.")
+        cs = (" Toto okno nechte otevřené: běží v něm webová aplikace.\n"
+              f" Po zavření okna prohlížeče se aplikace asi za {GRACE_TICKS} sekund ukončí\n"
+              " a toto okno se samo zavře. Můžete ho zavřít i ručně.")
+    else:
+        en = (" Keep this window open: the web application runs in it.\n"
+              " To stop the application, close this window.")
+        cs = (" Toto okno nechte otevřené: běží v něm webová aplikace.\n"
+              " Aplikaci ukončíte zavřením tohoto okna.")
+    return f"{line}\n{en}\n\n{cs}\n{line}"
+
+
 def any_browser() -> bool:
     return any(c.has_socket_connection for c in list(Client.instances.values()))
 
