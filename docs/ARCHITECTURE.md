@@ -145,7 +145,9 @@ Nastavení ukáže stav a **Zkusit znovu** (E7012). Server se zastaví v `app.on
 Správce úloh, pád), zastaví ho **hlídač** `app/db/pg_watchdog.py`: po každém startu / převzetí serveru se spustí
 jako samostatný proces (přes mezikrok, aby nebyl potomkem aplikace a nezabilo ho ukončení stromu procesů; na Windows přes `pythonw.exe`, takže nemá okno), čeká na
 konec procesu aplikace a pak zavolá `pg_ctl stop -m fast`, jen když `postmaster.pid` pořád patří tomu serveru.
-V Dockeru se nespouští. Kdyby server přesto běžel, další start ho najde (`postmaster.pid` + stejný obsah přes
+V Dockeru se nespouští. Lokálně s jedním uživatelem se aplikace sama ukončí, když po zavření okna prohlížeče
+15 ticků (s) za sebou není připojený žádný prohlížeč (`app/browser_exit.py`, `server.exit_on_browser_close`;
+ticky místo času, aby uspání počítače aplikaci neukončilo). Kdyby server přesto běžel, další start ho najde (`postmaster.pid` + stejný obsah přes
 `pg_read_binary_file`) a použije. Docker má `SQLTRAINER_DATABASE_ENGINE=bundled` a zálohu na SQLite nepoužívá
 (kap. 10).
 

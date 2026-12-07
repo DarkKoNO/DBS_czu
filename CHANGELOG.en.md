@@ -3,6 +3,12 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.5 – 7 Dec 2026
+
+- **Closing the browser window ends the application** (within about 15 seconds) and closes the black command line
+  window too. Reloading a page or moving between pages does not. Applies to the application on your own computer
+  with one user; it can be switched off in `config.toml` (`exit_on_browser_close = false`).
+
 ## 0.5.4 – 7 Dec 2026
 
 - The watchdog that stops PostgreSQL after the application closes no longer opens its own empty window.

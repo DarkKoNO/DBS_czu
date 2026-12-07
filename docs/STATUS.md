@@ -1,4 +1,4 @@
-# Stav projektu (k 7. 12. 2026, verze 0.5.4)
+# Stav projektu (k 7. 12. 2026, verze 0.5.5)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
@@ -239,7 +239,7 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
 | 7 | mobil: panel tabulek v kartě na úzké obrazovce | CSS je, neověřené |
 | 8 | throttling podle IP za reverse proxy | limit 30 pokusů na IP by platil pro proxy; doplnit čtení skutečné adresy podle použité proxy |
 | 9 | ~~`config.toml` v gitu~~ | **vyřešeno v 0.5.3**: v gitu jen `config.example.toml`, `config.toml` vzniká při prvním startu; Nastavení nezapisuje proměnné prostředí (0.5.2) |
-| 10 | ~~přibalený PostgreSQL zůstával běžet po zavření okna aplikace~~ | **vyřešeno v 0.5.3**: hlídač `app/db/pg_watchdog.py`, ověřeno tvrdým zabitím aplikace |
+| 10 | ~~přibalený PostgreSQL zůstával běžet po zavření okna aplikace~~ | **vyřešeno v 0.5.3**: hlídač `app/db/pg_watchdog.py` (od 0.5.4 bez okna), ověřeno tvrdým zabitím aplikace; od 0.5.5 zavření prohlížeče aplikaci ukončí (`app/browser_exit.py`) |
 | 11 | GitHub Actions: akce `docker/*` hlásí Node 20 | GitHub je spouští na Node 24, funguje; při další verzi akcí aktualizovat |
 | 10 | stránky a obsah „připravuje se“ | viz kap. 2 a `docs/CONTENT_PLAN.md` |
 | 11 | ~~převod SQL → RA: nejednoznačný atribut (`pat.pid` × `missing.pid`)~~ | **opraveno 5. 12. 2026**: převodník sleduje kvalifikátory odvozených relací a kolidující tabulce dá vlastní proměnnou (`pat2 := pat`); týká se i `IN` nad stejnou tabulkou a CTE použitého dvakrát |

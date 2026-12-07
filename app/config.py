@@ -14,7 +14,8 @@ SECRETS_PATH = ROOT / "secrets.toml"
 
 DEFAULTS: dict[str, Any] = {
     "mode": "local",
-    "server": {"host": "127.0.0.1", "port": 8080, "open_browser": True, "storage_secret": ""},
+    "server": {"host": "127.0.0.1", "port": 8080, "open_browser": True, "exit_on_browser_close": True,
+               "storage_secret": ""},
     "ui": {"default_language": "cs", "font_scale": 1.0},
     "database": {
         "engine": "bundled",          # "bundled" (PostgreSQL bundled with the app) | "sqlite" | "postgres" (external)

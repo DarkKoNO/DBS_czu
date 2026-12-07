@@ -11,6 +11,7 @@
   vytvoří databázi a spustí server (asi 20 s); další starty < 1 s. Při zavření aplikace se server zastaví
   (`pg_ctl stop -m fast`, pár sekund), i když se aplikace ukončí násilím (zavřené okno, Správce úloh): to zařídí
   hlídač `app/db/pg_watchdog.py`. Po zavření aplikace tedy nemá běžet žádný `postgres.exe`.
+- **Ukončení:** zavřít okno prohlížeče (aplikace skončí asi do 15 s, `app/browser_exit.py`) nebo okno `start.bat`.
   Bez internetu / při chybě běží aplikace na SQLite a napíše kód E70xx s důvodem.
 - **Prohlížeč:** otevře se `http://localhost:8080`.
 - **Vývoj:**
@@ -40,6 +41,7 @@ když ji uživatel v aplikaci změnil.
 | `mode` | `local` (jeden uživatel; více uživatelů zapne administrátor v Nastavení) / `web` (více uživatelů vynuceně, NAS) |
 | `server.host`, `server.port` | adresa a port; jiná adresa než 127.0.0.1 platí jen s více uživateli (v Nastavení *Přístup z jiných počítačů*, v Dockeru vždy `0.0.0.0`) |
 | `server.open_browser` | local: otevřít prohlížeč |
+| `server.exit_on_browser_close` | local, jeden uživatel: zavření okna prohlížeče aplikaci ukončí (asi po 15 s bez připojeného prohlížeče; obnovení a přechod mezi stránkami nevadí), zavře se i okno `start.bat`; výchozí `true` |
 | `server.storage_secret` | podepisuje cookies přihlášení; nepovinné: prázdné = vygeneruje se jednou do `data/storage_secret`; je-li zadané, aspoň 16 znaků a ne zástupný text |
 | `ui.default_language`, `ui.font_scale` | výchozí jazyk a velikost písma |
 | `database.engine` | `bundled` (přibalený PostgreSQL, výchozí) / `sqlite` / `postgres` (externí, pokročilé) |

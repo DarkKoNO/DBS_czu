@@ -3,6 +3,12 @@
 Každá nová verze aplikace sem dostane krátký záznam (nejnovější nahoře). Číslo verze je i v *Nastavení → O aplikaci*.
 English version: [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 0.5.5 – 7. 12. 2026
+
+- **Zavřením okna prohlížeče se aplikace ukončí** (asi do 15 sekund) a zavře se i černé okno příkazového řádku.
+  Obnovení stránky ani přechod mezi stránkami to nespustí. Platí pro aplikaci na vlastním počítači s jedním
+  uživatelem; vypnout jde v `config.toml` (`exit_on_browser_close = false`).
+
 ## 0.5.4 – 7. 12. 2026
 
 - Hlídač, který po zavření aplikace zastaví PostgreSQL, už neotevírá vlastní prázdné okno.

@@ -16,7 +16,7 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 from nicegui import app, background_tasks, ui
 
 from .config import ROOT, load_config
-from . import copies
+from . import browser_exit, copies
 from .state import AppState, create_state, in_onedrive
 from .ui import theme
 from .ui.erd_editor import erd_editor_page
@@ -238,6 +238,10 @@ def main() -> None:
     atexit.register(state.stop_bundled)
     # deleting example copies not used for N days (Settings): a timer in the application, no cron
     app.on_startup(lambda: background_tasks.create(copies.periodic(get_state()), name="copies-cleanup"))
+    # local, one user: closing the browser window ends the application (and the console window of start.bat)
+    if cfg.server.get("exit_on_browser_close", True) and not cfg.is_web and not cfg.in_docker:
+        app.on_startup(lambda: background_tasks.create(
+            browser_exit.watch(lambda: not get_state().multi_user), name="browser-exit"))
     theme.install(author=not state.multi_user and not cfg.in_docker)
     app.on_exception(_on_exception)
     app.add_static_files("/static", ROOT / "app" / "static")      # erd.js, vendor/viz-standalone.js

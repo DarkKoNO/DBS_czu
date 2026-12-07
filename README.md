@@ -16,6 +16,7 @@ Seznam změn: [CHANGELOG.md](CHANGELOG.md) · Changelog: [CHANGELOG.en.md](CHANG
      (<https://www.python.org/downloads/>, zaškrtnout *Add python.exe to PATH*). Potřeba je **Python 3.11+**.
 3. Při prvním spuštění se vytvoří `.venv` a stáhnou balíčky (několik minut, průběh je vidět v okně).
    Pak se otevře prohlížeč na <http://localhost:8080>. Další spuštění trvá pár sekund.
+   Ukončení: zavři okno prohlížeče (aplikace skončí asi do 15 s a zavře se i okno `start.bat`), nebo okno `start.bat`.
    - Je-li složka synchronizovaná (OneDrive) a `.venv` vytvořil jiný počítač, použije se místo něj prostředí
      v `%LOCALAPPDATA%\SQLTrainer\venv`; `.venv` zůstane beze změny.
 
