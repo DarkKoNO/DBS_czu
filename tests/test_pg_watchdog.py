@@ -38,10 +38,12 @@ def test_postmaster_pid_missing(tmp_path):
     assert pg_watchdog.spawn(Path("pg_ctl"), tmp_path) is False
 
 
-def test_windows_watchdog_has_no_console_window(monkeypatch, tmp_path):
-    """Windows: the watchdog runs on pythonw.exe; python.exe of a venv would open an empty console window."""
-    monkeypatch.setattr(pg_watchdog.os, "name", "nt")
+def test_windows_watchdog_has_no_console_window(tmp_path):
+    """Windows: the watchdog runs on pythonw.exe; python.exe of a venv would open an empty console window.
+    (No monkeypatching of os.name: on Linux pathlib would then build WindowsPath and fail.)"""
     (tmp_path / "python.exe").write_bytes(b"")
+    exe = str(tmp_path / "python.exe")
+    assert pg_watchdog.python_exe(exe, windows=False) == exe
+    assert pg_watchdog.python_exe(exe, windows=True) == exe          # no pythonw.exe next to it
     (tmp_path / "pythonw.exe").write_bytes(b"")
-    monkeypatch.setattr(pg_watchdog.sys, "executable", str(tmp_path / "python.exe"))
-    assert pg_watchdog.python_exe() == str(tmp_path / "pythonw.exe")
+    assert pg_watchdog.python_exe(exe, windows=True) == str(tmp_path / "pythonw.exe")

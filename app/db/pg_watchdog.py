@@ -33,16 +33,18 @@ def postmaster_pid(cluster: Path) -> int | None:
         return None
 
 
-def python_exe() -> str:
+def python_exe(executable: str | None = None, windows: bool | None = None) -> str:
     """Windows: pythonw.exe, the Python without a console. python.exe of a virtual environment is only a
     launcher that starts the real Python as another process; detached from any console, that one would open
-    a new, empty console window."""
-    exe = Path(sys.executable)
-    if os.name == "nt" and exe.name.lower() == "python.exe":
+    a new, empty console window. (Parameters for the tests, which also run on Linux.)"""
+    executable = executable or sys.executable
+    windows = os.name == "nt" if windows is None else windows
+    exe = Path(executable)
+    if windows and exe.name.lower() == "python.exe":
         windowless = exe.with_name("pythonw.exe")
         if windowless.exists():
             return str(windowless)
-    return sys.executable
+    return executable
 
 
 def _popen_detached(args: list[str]) -> None:
