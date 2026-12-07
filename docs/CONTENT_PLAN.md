@@ -149,6 +149,9 @@ Souhrn pro autora slidů (s návrhy oprav a závažností) je v dokumentu
 [Nesrovnalosti v prezentacích – Databázové systémy](https://claude.ai/artifact/48uZhPz5FZgw55JHapx3Zj).
 Každá další fáze do něj nové nálezy doplní. V obsahu aplikace jsou všechny nálezy opravené.
 
+**Úplný seznam** (tento i chyby z L6–L8, seřazený podle přednášek a cvičení) je v
+`podklady/chyby_v_prezentacich.md` (jen lokálně, není v gitu). Nový nález zapsat tam i sem.
+
 Lab 6 (SQL I):
 - „patients who were at least on three visits“ má v řešení `having count(did) > 3`, tedy *více než tři*
   (vrátí jen ALLEN a SCOTT); správně `>= 3` (ALLEN, SCOTT, TURNER, JAMES, MILLER).
