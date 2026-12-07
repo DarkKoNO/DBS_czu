@@ -1,4 +1,4 @@
-# Stav projektu (k 7. 12. 2026, verze 0.5.6)
+# Stav projektu (k 7. 12. 2026, verze 0.5.7)
 
 Záznam toho, co je hotové, co chybí a co se s vyučujícím dohodlo. Při další práci ho aktualizujte. Přehled
 obsahu se generuje příkazem `python tools/content_report.py` (tabulka na konci).
@@ -108,6 +108,10 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
   - běží bez roota (tini, entrypoint doplní uživatele PUID), healthcheck; záloha `python -m app.backup` (pg_dump);
   - GitHub Actions: pytest → kouřový test image (jeden i více uživatelů, záloha) → image pro amd64 a arm64 do GHCR.
     Lokálně ověřeno v Docker Desktop (build, start, záloha, web mód, restart).
+- **GitHub Codespaces** (0.5.7, 7. 12. 2026): `.devcontainer/` – při vytvoření instalace (`start.py --prepare`),
+  při připojení automatický start a otevření portu 8080 v prohlížeči; odkaz `codespaces.new` v README. Ověřeno
+  v Dockeru na obrazu `devcontainers/python:3.12` (Linux amd64: přibalený PostgreSQL běží, dotaz v Playgroundu);
+  v samotném Codespaces neověřeno (bod 27).
 
 **Chyby:**
 - jedinečné kódy `E####`;
@@ -249,7 +253,7 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
 | 16 | ~~`insert.yaml`: změny po „Editovat příkaz“ se vracely ROLLBACKem~~ | **vyřešeno fází 1**; upraveny i texty v „Jak používat tento web“, COMMIT/ROLLBACK a ACID |
 | 18 | ~~kopie příkladů na PostgreSQL neověřené~~ | **vyřešeno 6. 12. 2026**: celý `pytest` na přibaleném PostgreSQL 19 prošel (kromě bodu 17) |
 | 19 | přibalený PostgreSQL: přechod na novou hlavní verzi kopíruje jen běžné objekty | tabulky, data, klíče, CHECK, indexy, pohledy (i materializované), sekvence, identity, funkce, triggery, collation; doménu, enum, pravidla, politiky, dědičnost, partitioning odmítne **před** zápisem (E7011, běží dál stará verze). Test 18 → 19 v `tests/test_bundled.py` (`SQLTRAINER_TEST_BUNDLED=1`) |
-| 20 | přibalený PostgreSQL neověřený na macOS / Linuxu, pod účtem administrátora a s antivirem jiným než Defender | balíčky a SHA-1 pro macOS / Linux jsou v kódu; Windows 11 (běžný uživatel, Defender) ověřen |
+| 20 | přibalený PostgreSQL neověřený na macOS, pod účtem administrátora a s antivirem jiným než Defender | balíčky a SHA-1 pro macOS / Linux jsou v kódu; Windows 11 (běžný uživatel, Defender) ověřen; Linux amd64 ověřen v Dockeru (image i obraz pro Codespaces) |
 | 21 | data přibaleného PostgreSQL ve složce OneDrive | v tomto projektu funguje (testy, aplikace); OneDrive synchronizuje cluster (stovky souborů, WAL omezený na 128 MB) – trvá doporučení přesunout aplikaci mimo OneDrive |
 | 17 | ~~`test_postgres_examples` padá na transakčních scénářích; scénáře se na PostgreSQL chovají jinak~~ | **vyřešeno fází 5**: test ověřuje i scénáře (časovou osu, `expect_error`); scénáře mají verzi PG i SQLite; `tx-ddl` se chová stejně (DDL se vrací ROLLBACKem v obou) |
 | 26 | scénáře na PG: krok, který čeká na zámek, se pozná po 0,5 s | při velmi pomalém serveru by se pomalý (nečekající) krok mohl označit jako „čekal“; na přibaleném PG nenastává |
@@ -257,6 +261,7 @@ Testy `tests/test_pg_isolation.py`. Bez oddělení (DB bez práva zakládat role
 | 23 | PostgreSQL: běh v kopii otevírá 2 spojení (SCRAM), asi 70 ms | stačí; při zátěži pool spojení per role |
 | 24 | v Dockeru se `config.toml` nepřenáší (není ve svazku) | nastavení přes proměnné prostředí a `data/site.json`; zatím nevadí |
 | 25 | učitel: zatím jen přehled pokroku | testy / zadání pro studenty jsou další rozvoj |
+| 27 | Codespaces ověřené jen v Dockeru na stejném obrazu | po pushi jednou otevřít codespace z README a zkontrolovat automatické otevření karty a běh dotazů přes přesměrovaný port |
 | 13 | ~~tlačítka s obrysem mají v tmavém režimu nízký kontrast~~ | **opraveno**: všechna tlačítka na stránkách jdou přes `buttons.st_button` (stejná velikost, písmo, bez verzálek), v tmavém režimu světlá barva |
 
 ## 4. Rozhodnutí s vyučujícím (výběr)

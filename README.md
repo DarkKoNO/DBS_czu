@@ -20,6 +20,16 @@ Seznam změn: [CHANGELOG.md](CHANGELOG.md) · Changelog: [CHANGELOG.en.md](CHANG
    - Je-li složka synchronizovaná (OneDrive) a `.venv` vytvořil jiný počítač, použije se místo něj prostředí
      v `%LOCALAPPDATA%\SQLTrainer\venv`; `.venv` zůstane beze změny.
 
+### Spuštění v prohlížeči (GitHub Codespaces)
+Bez instalace, stačí účet na GitHubu: [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/DarkKoNO/DBS_czu?quickstart=1)
+(nebo na GitHubu *Code → Codespaces → Create codespace on master*).
+1. Vytvoření trvá napoprvé pár minut: nainstalují se balíčky a stáhne se PostgreSQL (`.devcontainer/`).
+2. Aplikace se pak spustí sama v terminálu *sql-trainer* a otevře se v nové kartě prohlížeče. Když karta
+   nevyskočí (blokování oken), otevři záložku **PORTS** a u portu 8080 klikni na ikonu zeměkoule.
+3. Adresa je soukromá (jen pro tvůj účet). Zastavení: Ctrl+C v terminálu, znovu `./start.sh`. Codespace se po
+   nečinnosti sám uspí; po otevření se aplikace spustí znovu a data (`data/`) zůstanou.
+   Bezplatná kvóta GitHubu má omezený počet hodin měsíčně; nepotřebný codespace smaž v <https://github.com/codespaces>.
+
 ### Aktualizace
 Při každém spuštění se `start` podívá na GitHub, jestli je novější verze, a zeptá se *Aktualizovat teď? [A/n]*.
 - Složka z `git clone`: aktualizuje se přes `git` (fast-forward). Funguje i se soukromým repozitářem, když je na
@@ -138,6 +148,12 @@ PostgreSQL, downloaded on the first start (about 25 MB, SHA-1 checked) and run o
 127.0.0.1; if it cannot start, the application uses SQLite and says why (*Settings → Database → Try again*).
 Every start checks GitHub for a newer version and asks before updating (git clone: fast-forward; ZIP: changed
 files only). `config.toml`, `data/` and `.venv` are never touched. `--update` / `--no-update`, or `[update]` in `config.toml`.
+
+### Run in the browser (GitHub Codespaces)
+No installation, a GitHub account is enough: [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/DarkKoNO/DBS_czu?quickstart=1).
+The first creation takes a few minutes (packages, bundled PostgreSQL); then the application starts by itself in the
+terminal *sql-trainer* and opens in a new browser tab (otherwise: the **PORTS** tab, port 8080, globe icon). The
+address is private to your account. Stop: Ctrl+C, start again: `./start.sh`. Data in `data/` stay in the codespace.
 
 ### Run in your own Docker
 `docker compose up -d --build`, then <http://localhost:8080>: the same as the installation on a computer (one user,

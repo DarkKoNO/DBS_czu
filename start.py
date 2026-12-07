@@ -15,7 +15,8 @@ Where the environment lives:
   untouched, so it keeps working on that computer.
 SQLTRAINER_VENV overrides the location.
 
-Options (also for start.bat / start.sh): --update  update without asking · --no-update  skip the check.
+Options (also for start.bat / start.sh): --update  update without asking · --no-update  skip the check ·
+--prepare  only install (environment, packages, bundled PostgreSQL), do not start.
 Every other argument is passed to the application.
 """
 from __future__ import annotations
@@ -195,6 +196,16 @@ def check_for_update(args: list[str]) -> list[str]:
     sys.exit(subprocess.call([sys.executable, str(ROOT / "start.py"), *app_args], cwd=ROOT, env=env))
 
 
+def prepare() -> int:
+    """--prepare: only install (environment, packages, bundled PostgreSQL programs), do not start.
+    Used when a GitHub Codespace is created (.devcontainer), so the first start is quick."""
+    print("Downloading the bundled PostgreSQL / Stahuji přibalený PostgreSQL ...")
+    code = ("from app.config import load_config; from app.state import make_bundled; "
+            "cfg = load_config(); "
+            "cfg.database['engine'] == 'bundled' and make_bundled(cfg).ensure_runtime()")
+    return subprocess.call([str(venv_python()), "-c", code], cwd=ROOT)
+
+
 def main() -> None:
     try:                          # messages appear in order even when the output goes to a log file
         sys.stdout.reconfigure(line_buffering=True)
@@ -213,6 +224,8 @@ def main() -> None:
     VENV.parent.mkdir(parents=True, exist_ok=True)
     ensure_venv()
     ensure_packages()
+    if "--prepare" in app_args:
+        sys.exit(prepare())
     print("Starting SQL Trainer ... / Spouštím SQL Trainer ...")
     try:
         code = subprocess.call([str(venv_python()), "-m", "app.main", *app_args], cwd=ROOT)

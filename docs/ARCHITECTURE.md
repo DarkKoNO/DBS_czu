@@ -35,7 +35,8 @@ komunikace přes WebSocket). Má dva režimy:
 ## 2. Mapa adresářů
 
 ```
-start.py, start.bat, start.sh   bootstrap: Python, venv, balíčky, kontrola aktualizace, spuštění
+start.py, start.bat, start.sh   bootstrap: Python, venv, balíčky, kontrola aktualizace, spuštění (--prepare: jen instalace)
+.devcontainer/                  GitHub Codespaces: instalace při vytvoření, automatický start (start-app.sh)
 updater.py                      aktualizace z GitHubu (git fast-forward / ZIP přes GitHub API)
 config.toml                     výchozí konfigurace (přepíše ji env SQLTRAINER_<SEKCE>_<KLÍČ>)
 app/

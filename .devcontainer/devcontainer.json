@@ -1,0 +1,37 @@
+{
+  // GitHub Codespaces (and VS Code Dev Containers): SQL Trainer starts by itself in the browser.
+  // On creation: packages and the bundled PostgreSQL are installed (start.py --prepare);
+  // on every attach: the application starts (.devcontainer/start-app.sh) and port 8080 opens in a browser tab.
+  "name": "SQL Trainer",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "containerEnv": {
+    // the browser is opened by Codespaces (portsAttributes), not by the application;
+    // a closed tab must not end the application; updates come through git (Codespaces = a git clone)
+    "SQLTRAINER_SERVER_OPEN_BROWSER": "false",
+    "SQLTRAINER_SERVER_EXIT_ON_BROWSER_CLOSE": "false",
+    "SQLTRAINER_UPDATE_CHECK": "false"
+  },
+  "postCreateCommand": "python3 start.py --no-update --prepare",
+  "postAttachCommand": {
+    "sql-trainer": "sh .devcontainer/start-app.sh"
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "SQL Trainer",
+      "onAutoForward": "openBrowser"
+    },
+    "54329-54339": {
+      "label": "PostgreSQL (internal)",
+      "onAutoForward": "silent"
+    }
+  },
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["README.md"]
+    },
+    "vscode": {
+      "extensions": ["ms-python.python"]
+    }
+  }
+}

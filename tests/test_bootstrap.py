@@ -42,3 +42,21 @@ def test_docker_files():
     docker = (root / "Dockerfile").read_text(encoding="utf-8")
     assert "HEALTHCHECK" in docker and "ENTRYPOINT" in docker
     assert "SQLTRAINER_DOCKER=1" in docker and "SQLTRAINER_DATABASE_ENGINE=bundled" in docker
+
+
+def test_devcontainer():
+    """GitHub Codespaces: the variables name real config keys, the commands use existing files and options,
+    the start script keeps LF line endings."""
+    import json
+    import re
+    from app.config import DEFAULTS
+    root = Path(__file__).resolve().parent.parent
+    text = (root / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
+    dc = json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))          # JSON with comments
+    names = {f"SQLTRAINER_{s}_{k}".upper() for s, v in DEFAULTS.items() if isinstance(v, dict) for k in v}
+    names |= {"SQLTRAINER_UPDATE_CHECK", "SQLTRAINER_UPDATE_MODE"}         # read by updater.py ([update])
+    assert set(dc["containerEnv"]) <= names
+    assert "--prepare" in dc["postCreateCommand"] and "--prepare" in (root / "start.py").read_text(encoding="utf-8")
+    script = dc["postAttachCommand"]["sql-trainer"].split()[-1]
+    assert b"\r" not in (root / script).read_bytes()
+    assert "8080" in dc["portsAttributes"] and DEFAULTS["server"]["port"] == 8080

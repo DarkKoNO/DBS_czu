@@ -19,6 +19,20 @@
   - konfigurace pro náhled jsou v `.claude/launch.json`: `sql-trainer` na portu 8090 (local) a
     `sql-trainer-web` na portu 8092 (web, vývojový secret).
 
+### GitHub Codespaces
+- `.devcontainer/devcontainer.json`: obraz `mcr.microsoft.com/devcontainers/python:3.12` (uživatel `vscode`, ne root,
+  což PostgreSQL potřebuje). Odkaz pro studenty: `https://codespaces.new/DarkKoNO/DBS_czu?quickstart=1` (README).
+- **Vytvoření** (`postCreateCommand`): `python3 start.py --no-update --prepare` = venv, balíčky a stažení PostgreSQL
+  bez spuštění aplikace.
+- **Každé připojení** (`postAttachCommand`): `.devcontainer/start-app.sh` spustí `start.py --no-update` v terminálu
+  *sql-trainer*; když už aplikace odpovídá na `/healthz`, jen napíše, kde je (druhé okno nespustí druhou kopii).
+- Port 8080 se přesměruje a otevře v prohlížeči (`portsAttributes`, `openBrowser`); porty PostgreSQL 54329–54339
+  tiše. Aplikace dál poslouchá jen na 127.0.0.1 (režim local, jeden uživatel); přesměrovaný port je soukromý.
+- Proměnné v kontejneru: `SQLTRAINER_SERVER_OPEN_BROWSER=false`, `SQLTRAINER_SERVER_EXIT_ON_BROWSER_CLOSE=false`
+  (zavřená karta aplikaci neukončí), `SQLTRAINER_UPDATE_CHECK=false` (codespace je git clone, aktualizace `git pull`).
+- Ověřeno v Dockeru na stejném obrazu (instalace, start, dotaz v Playgroundu přes přesměrovaný port); v samotném
+  Codespaces se automatické otevření karty ověří až po pushi.
+
 ## 2. Konfigurace
 
 **Pořadí priorit:** výchozí hodnoty v kódu (`app/config.py`) → `config.toml` → proměnné prostředí

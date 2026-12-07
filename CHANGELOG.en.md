@@ -3,6 +3,11 @@
 Every new version of the application gets a short entry here (newest first). The version number is also shown in
 *Settings → About*. Česká verze: [CHANGELOG.md](CHANGELOG.md).
 
+## 0.5.7 – 7 Dec 2026
+
+- **Run in the browser with GitHub Codespaces**, no installation: the link in the README creates the environment,
+  installs the packages and PostgreSQL, then starts the application and opens it in a new tab.
+
 ## 0.5.6 – 7 Dec 2026
 
 - After the start the command line window explains in English and Czech that it must stay open and how the
